@@ -1,10 +1,11 @@
+import { SudhaarLogo } from '../logo'
 import { SMS_TEXT, outcomeFor, useStore, useT } from '../store'
 import type { Application, CaseId, L } from '../engine/types'
 import { deskName, directOf, isExample } from '../engine/cases'
 import { TODAY } from '../engine/rules'
 import { Sky } from '../art'
 import { Check } from './Check'
-import { Btn, SudhaarName, SudhaarPanel, KeyDates, Notice, Officer, Origin, Tag, Timeline, Tracker, fmt, nextStep, useRead } from '../ui'
+import { Btn, SudhaarPanel, KeyDates, Notice, Officer, Origin, Tag, Timeline, Tracker, fmt, nextStep, useRead } from '../ui'
 import { draftFor, Correction, Guidance, Issued, Question, Receipt, type Nav } from '../flows'
 
 export function useNav(id: CaseId): Nav {
@@ -63,7 +64,7 @@ export function Home() {
                 <button type="button" data-case={c.id} onClick={() => go({ t: 'scenario', id: c.id })}>
                   <span className="which"><b>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</b><small>{c.ref}</small></span>
                   <span className="what"><Status c={c} /><q>{(o => show(o.text, o.reading).text)(c.reply?.text ?? c.remark)}</q></span>
-                  <span className="todo">{c.stage !== 'resubmitted' && c.stage !== 'issued' && <SudhaarName />}<b>{nextStep(c, outcomeFor(s, c.id), t).title}</b></span>
+                  <span className="todo">{c.stage !== 'resubmitted' && c.stage !== 'issued' && <SudhaarLogo />}<b>{nextStep(c, outcomeFor(s, c.id), t).title}</b></span>
                 </button>
               </li>
             ))}

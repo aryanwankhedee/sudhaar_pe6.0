@@ -1,3 +1,4 @@
+import { SudhaarLogo } from './logo'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Application, CaseId, Check, Field, L, Lang, OfficerText, Outcome, Rule } from './engine/types'
 import { PROBLEMS } from './reader/problems'
@@ -238,16 +239,15 @@ export function nextStep(c: Application, o: Outcome | undefined, t: (en: string,
   return { title: t('Compare before you do anything', 'काहीही करण्यापूर्वी तुलना करा') }
 }
 
-/** The two names on the page: the portal, and the part of it that Sudhaar adds. Plain text, never the portal's own logo. */
+/** The portal's name in plain text, never its own logo. */
 export const PortalName = () => { const { s } = useStore(); return <><span lang="mr" className={s.lang === 'mr' ? undefined : 'long'}>आपले सरकार</span> <span lang="en" className={s.lang === 'en' ? undefined : 'long'}>Aaple Sarkar</span></> }
-export const SudhaarName = () => <span className="sudhaar-name"><span lang="mr">सुधार</span> <span lang="en">Sudhaar</span></span>
 
 /** Sudhaar's place on a portal page. Everything inside is Sudhaar. Everything outside is the portal. */
 export function SudhaarPanel({ title, more, children }: { title?: string; more?: string; children: React.ReactNode }) {
   const { do: go } = useStore(), t = useT()
   return (
     <section className="sudhaar" aria-label={t('Sudhaar, help with this remark', 'सुधार, या शेऱ्यासाठी मदत')}>
-      <header><SudhaarName /><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('How it decides', 'निर्णय कसा होतो')}</button></header>
+      <header><SudhaarLogo /><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('How Sudhaar decides', 'सुधार निर्णय कसा घेते')}</button></header>
       <div className="sudhaar-body">
         {title && <div><h2 className="step-title">{title}</h2>{more && <p className="lead">{more}</p>}</div>}
         {children}

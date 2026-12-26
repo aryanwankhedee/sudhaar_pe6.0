@@ -54,7 +54,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await click('#return-again'); await p.select('#r-part', 'address_proof'); await click('#r-own'); await type('#r-words', 'Address proof not p'); await shot('09-office-remark'); await p.$eval('#r-words', e => e.select()); await type('#r-words', 'Address proof not proper'); await wait(300); await click('#send-reply')
 
   // 4. Sudhaar opens on that document, inside the same file.
-  await role('home'); await nav('mine'); await shot('10-mine'); await click('[data-case^=own]'); if (!(await p.$('[data-part=address_proof] .sudhaar'))) errs.push('Sudhaar is not on the flagged document'); if ((await p.$$('.part.sent-back')).length !== 1) errs.push('not exactly one flagged part'); await shot('11-file-returned'); 
+  await role('home'); if (await p.$('.sudhaar-logo')) errs.push('the logo is on an ordinary page'); await nav('mine'); await shot('10-mine'); await click('[data-case^=own]'); if (!(await p.$('[data-part=address_proof] .sudhaar'))) errs.push('Sudhaar is not on the flagged document'); if (!(await p.$('.sudhaar > header .sudhaar-logo'))) errs.push('no logo on the Sudhaar panel'); if ((await p.$$('.part.sent-back')).length !== 1) errs.push('not exactly one flagged part'); await shot('11-file-returned'); 
   if (!(await p.$('[data-part=address_proof] #send-question'))) errs.push('the question is not inside the file'); if (await p.$('.look-once :checked')) errs.push('an observation is chosen in advance'); await click('#seems-found'); await shot('12-file-ask'); await click('#send-question'); await has('Reference Q-'); await shot('13-file-asked')
 
   // 5. The officer answers with one choice. The citizen corrects it in place and the certificate is issued.

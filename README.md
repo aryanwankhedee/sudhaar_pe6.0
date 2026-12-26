@@ -16,7 +16,7 @@ The applicant always makes the final choice, and only the Revenue Department dec
 
 | File | What it shows |
 |---|---|
-| [`prototype/Sudhaar-in-Aaple-Sarkar.html`](prototype/Sudhaar-in-Aaple-Sarkar.html) | **The current one (5.2).** The Aaple Sarkar portal in our own design: search, services, apply, track, my applications. Sudhaar opens inside a returned application, on the document the officer flagged |
+| [`prototype/Sudhaar-in-Aaple-Sarkar.html`](prototype/Sudhaar-in-Aaple-Sarkar.html) | **The current one (5.3).** The Aaple Sarkar portal in our own design: search, services, apply, track, my applications. Sudhaar opens inside a returned application, on the document the officer flagged |
 | [`prototype/Sudhaar-prototype.html`](prototype/Sudhaar-prototype.html) | The earlier version (4.3), kept as it was. It opens on the list of applications |
 
 Download either file and double-click it. Each is one file, works offline in a current browser, and needs no installation or account.
@@ -194,7 +194,7 @@ The [test report](docs/test-report.md) has the full results, and [requirements](
 
 ## About this project
 
-Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typeface is Mukta by Ek Type, which covers English and Marathi.
+Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typeface is Mukta by Ek Type, which covers English and Marathi. The [सुधार logo](docs/logo/sudhaar-logo.svg) is drawn from Tillana by Indian Type Foundry (SIL Open Font License) and marks every place where Sudhaar is at work.
 
 Sources cited in the Round 1 deck. The ones behind the portal's own pages are in [research](docs/research.md).
 

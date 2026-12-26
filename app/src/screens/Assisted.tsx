@@ -1,10 +1,11 @@
+import { SudhaarLogo } from '../logo'
 import { useEffect, useState } from 'react'
 import { SMS_TEXT, outcomeFor, useStore, useT, type AssistStep } from '../store'
 import type { CaseId } from '../engine/types'
 import { isExample } from '../engine/cases'
 import { Slip } from './Applicant'
 import { AddForm } from './Check'
-import { SudhaarName, Btn, LangSwitch, Notice, Officer } from '../ui'
+import { Btn, LangSwitch, Notice, Officer } from '../ui'
 import { Correction, Guidance, Question, Receipt, type Nav } from '../flows'
 
 const ORDER: AssistStep[][] = [['start', 'permission'], ['new', 'read'], ['alert', 'away'], ['permission2', 'reply', 'entry'], ['correct', 'receipt']]
@@ -52,7 +53,7 @@ export function Assisted() {
 
           {step === 'read' && id && (
             <div className="stack">
-              <SudhaarName />
+              <SudhaarLogo />
               <h2>{t('Read this aloud to the applicant', 'हे अर्जदाराला मोठ्याने वाचून दाखवा')}</h2>
               <Officer text={s.cases[id].remark} big />
               {!asking && <Guidance id={id} nav={nav} assisted />}
@@ -86,7 +87,7 @@ export function Assisted() {
 
           {step === 'reply' && id && (
             <div className="stack">
-              <SudhaarName />
+              <SudhaarLogo />
               <h2>{t('Read the reply aloud', 'उत्तर मोठ्याने वाचून दाखवा')}</h2>
               <Question id={id} nav={nav} assisted />
               {s.cases[id].stage === 'sent' && <div className="actions"><Btn id="to-alert" onClick={to('alert')}>{t('Next: offer an alert', 'पुढे: संदेशाबद्दल विचारा')}</Btn></div>}

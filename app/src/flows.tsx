@@ -1,10 +1,11 @@
+import { SudhaarLogo } from './logo'
 import { useEffect, useRef, useState } from 'react'
 import type { Application, CaseId, CheckId, Direct, L, Lang, Outcome } from './engine/types'
 import { deskName, directOf, isDocument, isExample } from './engine/cases'
 import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
-import { AiCard, Btn, SudhaarName, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
+import { AiCard, Btn, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
 import { HOW_TO, LOOKS_FINE, PROBLEMS } from './reader/problems'
 import { withFindings } from './reader/compose'
 import { Confetti, Fly, PagePicture } from './art'
@@ -318,7 +319,7 @@ export const Sent = ({ id, named }: { id: CaseId; named?: boolean }) => {
         </details>
       )}
       {q && <section className="sent">
-        <header><span>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}</span><small>{q.at}</small>{named && <SudhaarName />}</header>
+        <header><span>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}</span><small>{q.at}</small>{named && <SudhaarLogo />}</header>
         <p lang={asked!.lang}>“{asked!.text}”</p>
         <Origin shown={asked!} text={q.text} />
       </section>}

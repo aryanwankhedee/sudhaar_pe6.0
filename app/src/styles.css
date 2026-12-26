@@ -108,13 +108,15 @@ html { scroll-padding-top: 40px }
 .under-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; padding-top: 20px }
 .list button { width: 100%; display: grid; grid-template-columns: 210px minmax(0, 1fr) minmax(0, 330px) 12px; gap: 4px 32px; align-items: start; border: 0; background: none; padding: 20px 0; text-align: left; line-height: 1.45 } .list button:hover { background: var(--tint); box-shadow: 0 0 0 16px var(--tint); clip-path: inset(0 -16px) }
 .list button::after { content: ''; width: 10px; height: 10px; border: solid var(--blue); border-width: 2px 2px 0 0; transform: rotate(45deg); align-self: center; transition: translate .18s } .list button:hover::after { translate: 5px 0 }
-.what .tag, .what q, .todo .sudhaar-name { display: block } .what q { color: var(--muted); margin-top: 2px; overflow-wrap: anywhere } .which b { white-space: nowrap }
+.what .tag, .what q, .todo .sudhaar-logo { display: block } .todo .sudhaar-logo { margin-bottom: 6px } .what q { color: var(--muted); margin-top: 2px; overflow-wrap: anywhere } .which b { white-space: nowrap }
 
 /* Sudhaar's place inside the portal */
 .notice-line { position: sticky; top: 0; z-index: 8; background: #fff; border-bottom: 1px solid var(--line); max-width: none; text-align: center; font-size: 16px; line-height: 1.4; padding: 4px 16px } .notice-line span { font-weight: 600 } footer a { color: var(--blue); padding-block: 8px; text-underline-offset: 4px }
-.sudhaar-name { font-size: 17px; font-weight: 600; line-height: 1.4; color: var(--blue); white-space: nowrap }
-.sudhaar { border: 2px solid var(--blue); border-radius: 8px } .sudhaar > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--tint); border-radius: 6px 6px 0 0; padding: 3px 26px } .sudhaar > header .sudhaar-name { font-size: 21px } .sudhaar-body { padding: 22px 26px 28px; display: grid; gap: 24px }
-.sent header .sudhaar-name { margin-left: auto }
+/* Sudhaar's logo: white on blue, always the same block. In a panel it fills the top left corner; beside other work it sits in the top right. */
+.sudhaar-logo { width: 78px; height: 32px; display: block; flex: none; background: var(--blue); fill: #fff; border-radius: 6px } .sudhaar-logo .hook { fill: #ff9466 } .marked { position: relative } .marked > .sudhaar-logo { position: absolute; top: 0; right: 0 } .wrap.marked > .sudhaar-logo { top: 6px; right: 24px }
+@media (prefers-reduced-motion: no-preference) { .sudhaar > header .hook { transform-box: fill-box; transform-origin: 100% 0; animation: hook .5s .25s cubic-bezier(.2, 1.5, .4, 1) backwards } @keyframes hook { from { transform: rotate(-70deg) scale(0) } } }
+.sudhaar { border: 2px solid var(--blue); border-radius: 8px } .sudhaar > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--tint); border-radius: 6px 6px 0 0; padding: 0 26px 0 0 } .sudhaar > header .sudhaar-logo { width: 122px; height: 50px; border-radius: 4px 0 8px 0 } .sudhaar-body { padding: 22px 26px 28px; display: grid; gap: 24px }
+.sent header .sudhaar-logo { margin-left: auto }
 .step-title { font-size: 29px; line-height: 1.25 }
 .which b { display: block; color: var(--blue); text-decoration: underline; text-underline-offset: 4px } .which small { display: block } .todo b { display: block } .todo q { color: var(--muted); font-size: 17px }
 
@@ -308,7 +310,7 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
   .sections .wrap { gap: 16px } .sections .duo { display: none } .display { margin-left: auto } .top .wrap { min-height: 60px } .appeals { min-width: 680px !important }
   .long { display: none } .short { display: inline } .top:not(.slim) .wrap { flex-wrap: wrap; gap: 0 20px; justify-content: space-between } .top nav { order: 3; width: 100%; margin: 0; gap: 26px }
   .list button { grid-template-columns: minmax(0, 1fr) 12px; padding: 18px 0; gap: 8px 14px } .list button > span { grid-column: 1 } .list button::after { grid-area: 1 / 2 / span 3 } .sheet-card { margin-inline: -6px; padding: 2px 18px 20px } .under-list .btn { width: 100% }
-  .sudhaar { margin-inline: -8px } .sudhaar > header { padding-inline: 16px } .sudhaar-body { padding: 18px 16px 22px } .step-title { font-size: 25px } .notice-line { font-size: 15px; padding-inline: 8px }
+  .sudhaar { margin-inline: -8px } .sudhaar > header { padding-right: 16px } .sudhaar-body { padding: 18px 16px 22px } .step-title { font-size: 25px } .notice-line { font-size: 15px; padding-inline: 8px }
   .two-up { grid-template-columns: minmax(0, 1fr) }
   .versus { grid-template-columns: minmax(0, 1fr); gap: 4px } .versus .said { padding-top: 0 } .versus p { font-size: 23px } .officer blockquote, .officer blockquote:lang(mr) { font-size: 26px } .officer.big blockquote, .officer.big .reading { font-size: 28px } .instruction, .instruction:lang(mr) { font-size: 21px }
   .compare-pages, .photo-check { grid-template-columns: minmax(0, 1fr); gap: 24px } .compare-pages > div:first-child:not(:only-child) .page svg { width: 110px } .lens { height: 300px } .lens img { max-height: 300px } .actions > .btn, .choices button, .btn.wide { width: 100% } .photo-check .choices { flex-wrap: nowrap }
@@ -327,3 +329,5 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
 #draft-so-far, .sent p, .preview { white-space: pre-line }
 .true-of-you { border: 0; padding: 0; margin-top: 16px; min-width: 0 } .true-of-you legend { font-weight: 600; font-size: 18px; margin-bottom: 2px; padding: 0 } .true-of-you .tick { padding-block: 5px; min-height: 40px; line-height: 1.4 }
 .wording .origin { font-size: 16.5px }
+
+@container app (max-width: 640px) { .wrap.marked > .sudhaar-logo { position: static; margin-bottom: 10px } }

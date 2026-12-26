@@ -1,3 +1,4 @@
+import { SudhaarLogo } from '../logo'
 import { useEffect, useState } from 'react'
 import { FAIL_REASON, useStore, useT } from '../store'
 import type { Application, Desk, Field, Outcome } from '../engine/types'
@@ -10,7 +11,7 @@ import { HOW_TO } from '../reader/problems'
 import { withFindings } from '../reader/compose'
 import { completion } from '../translate/suggest'
 import { RemarkBox } from '../Remark'
-import { Btn, Listen, RuleCard, SudhaarName } from '../ui'
+import { Btn, Listen, RuleCard } from '../ui'
 
 const EMPTY = { field: 'income_proof' as Field, remark: '', ref: '', desk: '', applied: '', returned: '', needBy: '', needFor: '' }
 type Form = typeof EMPTY
@@ -119,7 +120,7 @@ function Live({ text, o, hidden, typing, found, tick }: { text: string; o: Outco
   const how = clear ? HOW_TO[o.rule.action] ?? [] : [], lines = o.kind === 'ask' ? withFindings(o.lines, o.steps, found).lines : []
   return (
     <div className="answer" id="live" data-kind={o.kind} aria-live="polite" role="region" aria-label={t('What the remark means', 'शेऱ्याचा अर्थ')}>
-      <SudhaarName />
+      <SudhaarLogo />
       <header><span>{t('The remark', 'शेरा')}</span>{hidden && <span>{t('Numbers and names are kept from AI', 'क्रमांक आणि नावे AI ला दिली जात नाहीत')}</span>}</header>
       <blockquote>“{text}”</blockquote>
       <div className="rise">

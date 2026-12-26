@@ -1,3 +1,4 @@
+import { SudhaarLogo } from '../logo'
 import { useMemo, useState } from 'react'
 import { others, useStore } from '../store'
 import { REUSABLE } from '../engine/replies'
@@ -28,7 +29,8 @@ export function Console() {
   const tabs: [Tab, string][] = [['remarks', 'Remarks'], ['incidents', `Reports (${open} open)`], ['checks', `Failed checks (${s.failedChecks.length})`], ['rules', 'Rules'], ['tests', 'Tests']]
   return (
     <div className="console">
-      <div className="band"><div className="wrap wide">
+      <div className="band"><div className="wrap wide marked">
+        <SudhaarLogo />
         <h1>Review team</h1>
         <p className="lead">For portal and Revenue staff. {stale} expired {stale === 1 ? 'rule' : 'rules'}, {off} switched off.</p>
         <div className="tabs" role="tablist">

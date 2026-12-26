@@ -1,3 +1,4 @@
+import { SudhaarLogo } from '../logo'
 import { useState } from 'react'
 import { CHECK_NAMES, FAIL_REASON, useStore, useT } from '../store'
 import type { Field, L } from '../engine/types'
@@ -37,7 +38,8 @@ export function How() {
   }[o.kind]
   return (
     <div className="how">
-      <div className="band"><div className="wrap">
+      <div className="band"><div className="wrap marked">
+        <SudhaarLogo />
         <h1>{t('How a remark is decided', 'शेऱ्यावर निर्णय कसा होतो')}</h1>
         <p className="lead">{t('Write any remark and follow it step by step. AI only reads the words. Fixed rules decide what may be shown.', 'कोणताही शेरा लिहा आणि प्रत्येक पायरी पाहा. AI फक्त शब्द वाचते. काय दाखवायचे ते ठरलेले नियम ठरवतात.')}</p>
       </div></div>
