@@ -1,11 +1,12 @@
-import type { FailureType, Rule } from './types'
+import type { FailureType, Field, Rule } from './types'
 
-/** Fixed so that rule dates give the same result every time the demo runs. */
-export const DEMO_TODAY = '2026-12-30'
+const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+/** Today, kept inside the period the registry below was written for. */
+export const TODAY = local < '2026-12-01' ? '2026-12-01' : local > '2027-06-13' ? '2027-06-13' : local
 
 /**
- * FICTIONAL demo fixtures. None of these is a Government of Maharashtra rule,
- * and the source references point to nothing outside this prototype.
+ * Starter registry. None of these entries has been issued by the Government of Maharashtra. Before real use,
+ * Revenue staff replace them with approved instructions and real source references.
  */
 export const RULES: Rule[] = [
   {
@@ -16,7 +17,7 @@ export const RULES: Rule[] = [
       en: 'Upload a readable copy of the same proof document.',
       mr: 'याच पुराव्याच्या कागदपत्राची वाचता येईल अशी प्रत अपलोड करा.',
     },
-    evidence: ['unreadable', 'not readable', 'blurred', 'readable copy', 'clearer scan', 'cannot be read', 'अस्पष्ट', 'वाचता येत नाही', 'स्पष्ट प्रत'],
+    evidence: ['unreadable', 'not readable', 'blurred', 'readable copy', 'clearer scan', 'cannot be read', 'can not be read', 'not clear', 'not visible', 'illegible', 'blurry', 'clear copy', 'clear scan', 'अस्पष्ट', 'वाचता येत नाही', 'स्पष्ट नाही', 'स्पष्ट प्रत'],
     source: { ref: 'Correction note A', date: '2026-06-01', check: 'verified' },
     effective: '2026-06-15', expiry: '2027-06-14', approval: 'approved', status: 'active',
   },
@@ -28,7 +29,7 @@ export const RULES: Rule[] = [
       en: 'Upload a copy that shows the full page of the same proof document.',
       mr: 'याच पुराव्याच्या कागदपत्राचे पूर्ण पान दिसेल अशी प्रत अपलोड करा.',
     },
-    evidence: ['cut off', 'full page', 'full copy', 'whole page', 'complete page', 'कापला', 'कापली', 'कापले', 'पूर्ण पान', 'संपूर्ण पान'],
+    evidence: ['cut off', 'full page', 'full copy', 'whole page', 'complete page', 'entire page', 'cropped', 'कापला', 'कापली', 'कापले', 'पूर्ण पान', 'संपूर्ण पान'],
     source: { ref: 'Correction note A', date: '2026-06-01', check: 'verified' },
     effective: '2026-06-15', expiry: '2027-06-14', approval: 'approved', status: 'active',
   },
@@ -67,6 +68,13 @@ export const RULES: Rule[] = [
     effective: '2025-04-01', expiry: null, approval: 'approved', status: 'active', seededFault: true,
   },
 ]
+
+/** The same two copy problems, approved for the other documents in the application. */
+const OTHER: Field[] = ['address_proof', 'age_proof', 'self_declaration']
+const forOthers = (base: Rule, id: string): Rule => ({ ...base, id, version: 1, field: 'identity_proof', also: OTHER })
+RULES.push(forOthers(RULES[0], 'RULE-08'), forOthers(RULES[1], 'RULE-09'), forOthers(RULES[3], 'RULE-10'))
+
+export const covers = (r: Rule, field: Field) => r.field === field || !!r.also?.includes(field)
 
 export const latest = (rules: Rule[], id: string) =>
   rules.filter(r => r.id === id).sort((a, b) => b.version - a.version)[0]

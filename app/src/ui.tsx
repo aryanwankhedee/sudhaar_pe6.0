@@ -1,7 +1,9 @@
-import { createPortal } from 'react-dom'
-import { useEffect, useId, useState, type ReactNode } from 'react'
-import type { CaseId, Check, L, Lang, OfficerText, Outcome, Rule } from './engine/types'
+import { useId, useState, type ReactNode } from 'react'
+import type { Application, CaseId, Check, Field, L, Lang, OfficerText, Outcome, Rule } from './engine/types'
 import { redact } from './engine/assist'
+import { ALL_DESKS, NOTIFIED_DAYS, daysBetween } from './engine/cases'
+import { TODAY } from './engine/rules'
+import { CHECKLIST, INCOME_NOTE } from './service'
 import { CHECK_NAMES, useStore, useT } from './store'
 
 export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'amber' | 'link'; disabled?: boolean; id?: string }) => (
@@ -13,13 +15,6 @@ export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'prima
 export const Tag = ({ tone = 'navy', children }: { tone?: 'navy' | 'amber' | 'green' | 'rose' | 'grey'; children: ReactNode }) => (
   <span className={`tag ${tone}`}>{children}</span>
 )
-
-/** Stand-ins for people and systems that are not connected yet. They live in the preview tray, never in the page. */
-export const Preview = ({ children, more }: { children: ReactNode; more?: boolean }) => {
-  const [slot, setSlot] = useState<HTMLElement | null>(null)
-  useEffect(() => setSlot(document.getElementById(more ? 'preview-more' : 'preview-now')), [more])
-  return slot && createPortal(children, slot)
-}
 
 export const Notice = ({ tone, title, children }: { tone: 'rose' | 'green' | 'amber' | 'navy'; title: ReactNode; children?: ReactNode }) => (
   <div className={`notice ${tone}`} role="status"><strong>{title}</strong>{children}</div>
@@ -42,16 +37,17 @@ const highlight = (text: string, quotes: string[]) => {
 
 export function Officer({ text, kind = 'remark', at, quotes = [], big }: { text: OfficerText; kind?: 'remark' | 'reply'; at?: string; quotes?: string[]; big?: boolean }) {
   const t = useT(), { s } = useStore()
-  const reading = s.lang === 'mr' || big ? text.reading.mr : ''
+  const marathi = /[\u0900-\u097F]/.test(text.text)
+  const reading = marathi ? (s.lang === 'en' ? text.reading.en : '') : s.lang === 'mr' || big ? text.reading.mr : ''
   return (
     <section className={`officer ${big ? 'big' : ''}`} aria-label={kind === 'reply' ? t('Officer’s reply', 'अधिकाऱ्याचे उत्तर') : t('Officer’s remark', 'अधिकाऱ्याचा शेरा')}>
       <header>
         <span>{kind === 'reply' ? t('Officer’s reply', 'अधिकाऱ्याचे उत्तर') : t('Officer’s remark', 'अधिकाऱ्याचा शेरा')}</span>
         {at && <small>{at}</small>}
       </header>
-      <blockquote lang="en">“{highlight(text.text, quotes)}”</blockquote>
+      <blockquote lang={marathi ? 'mr' : 'en'}>“{highlight(text.text, quotes)}”</blockquote>
       {reading && (
-        <p className="reading" lang="mr"><small>{t('Marathi reading, not the officer’s own wording', 'मराठी भाषांतर. हे अधिकाऱ्याचे मूळ शब्द नाहीत')}</small>{reading}</p>
+        <p className="reading" lang={marathi ? 'en' : 'mr'}><small>{marathi ? 'English reading, not the officer’s own wording' : t('Marathi reading, not the officer’s own wording', 'मराठी भाषांतर. हे अधिकाऱ्याचे मूळ शब्द नाहीत')}</small>{reading}</p>
       )}
     </section>
   )
@@ -66,7 +62,7 @@ export function RuleCard({ rule }: { rule: Rule }) {
       <p className="fine">
         {rule.id}, {t('version', 'आवृत्ती')} {rule.version}. {t('Source', 'स्रोत')}: {rule.source.ref}, {fmt(rule.source.date)}.{' '}
         {t('In force', 'लागू')} {rule.expiry ? <>{fmt(rule.effective)} {t('to', 'ते')} {fmt(rule.expiry)}</> : <>{fmt(rule.effective)} {t('onwards', 'पासून')}</>}.{' '}
-        {t('Approved by a Revenue reviewer.', 'महसूल परीक्षकांनी मंजूर केलेली.')}
+        {t('Starter rule, to be replaced by the department’s own.', 'हा सुरुवातीचा नियम आहे. त्याजागी विभागाचा स्वतःचा नियम येईल.')}
       </p>
     </section>
   )
@@ -142,6 +138,71 @@ export function Timeline({ id }: { id: CaseId }) {
       <h2>{t('History', 'आतापर्यंत काय झाले')}</h2>
       <ol>{s.cases[id].timeline.map((e, i) => <li key={i}><small>{e.at}</small>{e.text[s.lang]}</li>)}</ol>
     </section>
+  )
+}
+
+/** The published route of an application, with the point it has reached. */
+export function Tracker({ c }: { c?: Application }) {
+  const t = useT(), { s } = useStore()
+  type Node = { label: string; note?: string; state: 'done' | 'back' | 'now' | 'next' }
+  const known = !c || c.deskKnown
+  const stops = known ? ALL_DESKS.map(d => d[s.lang]) : [t('Tehsil office', 'तहसील कार्यालय')]
+  const at = !c ? -1 : known ? c.desk : 0
+  const note = !c ? undefined : c.stage === 'returned' ? t('Returned here', 'इथून परत आला') : c.stage === 'sent' ? t('Has your question', 'तुमचा प्रश्न यांच्याकडे आहे') : c.stage === 'replied' ? t('Replied to you', 'उत्तर दिले') : t('Checking now', 'तपासणी सुरू आहे')
+  const nodes: Node[] = [
+    { label: t('You applied', 'तुम्ही अर्ज केला'), state: c ? 'done' : 'next' },
+    ...stops.map((label, i): Node => !c ? { label, state: 'next' } : c.stage === 'issued' || i < at ? { label, state: 'done' } : i > at ? { label, state: 'next' }
+      : { label, note, state: c.stage === 'returned' ? 'back' : 'now' }),
+    { label: t('Certificate', 'प्रमाणपत्र'), note: c?.stage === 'issued' ? t('Issued', 'तयार आहे') : undefined, state: c?.stage === 'issued' ? 'done' : 'next' },
+  ]
+  return (
+    <ol className={`tracker ${c ? '' : 'plain-route'}`} aria-label={t('Where the application is', 'अर्ज कुठे आहे')}>
+      {nodes.map((n, i) => <li key={i} className={n.state} aria-current={n.state === 'back' || n.state === 'now' ? 'step' : undefined}><b>{n.label}</b>{n.note && <small>{n.note}</small>}</li>)}
+    </ol>
+  )
+}
+
+/** Dates are optional. They show how long it has taken and what the certificate is needed for. */
+export function KeyDates({ c }: { c: Application }) {
+  const t = useT(), { do: go } = useStore()
+  const [edit, setEdit] = useState(false)
+  const left = c.needBy ? daysBetween(TODAY, c.needBy) : undefined
+  const age = c.applied ? daysBetween(c.applied, TODAY) : undefined
+  const set = (patch: Partial<Application>) => go({ t: 'details', id: c.id, patch })
+  const input = (id: string, label: string, value: string | undefined, key: 'applied' | 'returned' | 'needBy', max?: string, min?: string) =>
+    <label>{label}<input type="date" id={id} value={value ?? ''} max={max} min={min} onChange={e => set({ [key]: e.target.value || undefined })} /></label>
+  const over = age !== undefined && age > NOTIFIED_DAYS && c.stage !== 'issued'
+  return (
+    <section className="dates">
+      <h2>{t('Dates', 'तारखा')}</h2>
+      {edit ? (
+        <div className="date-form">
+          {input('d-applied', t('Applied on', 'अर्ज केल्याची तारीख'), c.applied, 'applied', TODAY)}
+          {input('d-returned', t('Returned on', 'परत आल्याची तारीख'), c.returned, 'returned', TODAY)}
+          {input('d-need', t('Needed by', 'कधीपर्यंत हवे'), c.needBy, 'needBy', undefined, TODAY)}
+          <label>{t('Needed for', 'कशासाठी हवे')}<input id="d-for" value={c.needFor ?? ''} onChange={e => set({ needFor: e.target.value || undefined })} /></label>
+          <Btn kind="plain" onClick={() => setEdit(false)}>{t('Done', 'झाले')}</Btn>
+        </div>
+      ) : (
+        <>
+          {left !== undefined && <p className={left <= 7 ? 'urgent' : ''}><b>{left < 0 ? t('The date you needed it by has passed', 'हवी असलेली तारीख उलटली आहे') : left === 0 ? t('Needed today', 'आजच हवे आहे') : t(`Needed in ${left} ${left === 1 ? 'day' : 'days'}`, `${left} दिवसांत हवे आहे`)}</b>{c.needFor ? <><br />{t('For', 'यासाठी')}: {c.needFor}</> : null}</p>}
+          {age !== undefined && <p>{t(`${age} ${age === 1 ? 'day' : 'days'} since you applied.`, `अर्ज करून ${age} दिवस झाले.`)} <span className="fine">{t(`The notified service time is ${NOTIFIED_DAYS} days, counted from a complete application.`, `पूर्ण अर्ज मिळाल्यापासून ${NOTIFIED_DAYS} दिवसांत सेवा देणे अपेक्षित आहे.`)}</span></p>}
+          {over && <Btn kind="link" onClick={() => go({ t: 'go', route: 'help' })}>{t('What you can do about a delay', 'उशीर झाल्यास काय करता येईल')}</Btn>}
+          {c.stage !== 'issued' && <Btn kind="link" id="edit-dates" onClick={() => setEdit(true)}>{c.applied || c.needBy ? t('Change dates', 'तारखा बदला') : t('Add the dates', 'तारखा जोडा')}</Btn>}
+        </>
+      )}
+    </section>
+  )
+}
+
+export function Checklist({ field }: { field: Field }) {
+  const t = useT(), { s } = useStore(), list = CHECKLIST[field]
+  if (field !== 'income_proof' && !list) return null
+  return (
+    <details className="more">
+      <summary>{t('What the department’s checklist says', 'विभागाच्या यादीत काय दिले आहे')}</summary>
+      {list ? <div><p>{list.rule[s.lang]}:</p><ul className="plain two">{list.items.map(i => <li key={i.en}>{i[s.lang]}</li>)}</ul></div> : <p>{INCOME_NOTE[s.lang]}</p>}
+    </details>
   )
 }
 

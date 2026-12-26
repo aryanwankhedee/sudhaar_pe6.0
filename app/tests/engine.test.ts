@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { RELEASE_TESTS, runReleaseTests } from '../src/engine/releaseTests'
 import { forcedAssist, redact } from '../src/engine/assist'
 import { decide } from '../src/engine/pipeline'
-import { DEMO_TODAY, RULES } from '../src/engine/rules'
-import { CASES } from '../src/engine/cases'
-import type { AssistLayer } from '../src/engine/types'
-import { initial, isReported, outcomeFor, reduce, type Action, type State } from '../src/store'
+import { TODAY, RULES } from '../src/engine/rules'
+import { CASES, FIELDS, asOfficerText, isDocument, type NewCase } from '../src/engine/cases'
+import type { AssistLayer, Field } from '../src/engine/types'
+import { initial, isReported, withExamples, outcomeFor, reduce, type Action, type State } from '../src/store'
 
+/** The officer's reply that comes with each example application. */
+const reply = (id: string): Action => ({ t: 'answer', id, text: CASES()[id].scriptedReply! })
 const run = (s: State, ...a: Action[]) => a.reduce(reduce, s)
 
 describe('60 synthetic release tests', () => {
@@ -20,10 +22,10 @@ describe('60 synthetic release tests', () => {
 })
 
 describe('case routes', () => {
-  const s = initial()
+  const s = withExamples()
   it('known code uses the rule and never calls AI', () => {
     const c = CASES().code
-    const o = decide({ officer: c.remark, service: c.service, field: c.field, rules: RULES, today: DEMO_TODAY, assist: { interpret() { throw new Error('AI was called') } } })
+    const o = decide({ officer: c.remark, service: c.service, field: c.field, rules: RULES, today: TODAY, assist: { interpret() { throw new Error('AI was called') } } })
     expect(o).toMatchObject({ kind: 'rule', aiUsed: false })
   })
   it('clear remark is quoted exactly', () => {
@@ -47,7 +49,7 @@ describe('case routes', () => {
 
 describe('applicant control', () => {
   it('nothing is sent or resubmitted without the explicit action', () => {
-    let s = run(initial(), { t: 'view', id: 'code' }, { t: 'observe', id: 'code' })
+    let s = run(withExamples(), { t: 'view', id: 'code' }, { t: 'observe', id: 'code' })
     expect(s.cases.code.stage).toBe('returned')
     s = run(s, { t: 'resubmit', id: 'code' }); expect(s.cases.code.receipt).toBeUndefined()
     s = run(s, { t: 'pick', id: 'code', page: 'other' }, { t: 'resubmit', id: 'code' }); expect(s.cases.code.receipt).toBeUndefined()
@@ -55,19 +57,19 @@ describe('applicant control', () => {
     s = run(s, { t: 'resubmit', id: 'code' }); expect(s.cases.code.receipt).toMatch(/^RCPT/)
   })
   it('a reply cannot appear before a question is sent, and stays with its own case', () => {
-    let s = run(initial(), { t: 'reply', id: 'unclear' }); expect(s.cases.unclear.reply).toBeUndefined()
-    s = run(s, { t: 'send', id: 'unclear', text: 'Which copy?', edited: true }, { t: 'reply', id: 'unclear' })
+    let s = run(withExamples(), reply('unclear')); expect(s.cases.unclear.reply).toBeUndefined()
+    s = run(s, { t: 'send', id: 'unclear', text: 'Which copy?', edited: true }, reply('unclear'))
     expect(s.cases.unclear.sent?.text).toBe('Which copy?'); expect(s.cases.unclear.reply).toBeDefined(); expect(s.cases.clear.reply).toBeUndefined()
     expect(outcomeFor(s, 'unclear').kind).toBe('explain')
   })
   it('clearing the shared session keeps the case', () => {
-    const s = run(initial(), { t: 'openCase', id: 'assist' }, { t: 'send', id: 'assist', text: 'x', edited: true }, { t: 'clearSession' })
+    const s = run(withExamples(), { t: 'openCase', id: 'assist' }, { t: 'send', id: 'assist', text: 'x', edited: true }, { t: 'clearSession' })
     expect(s.session.caseId).toBeNull(); expect(s.session.clock).toBeNull(); expect(s.cases.assist.sent?.text).toBe('x')
   })
 })
 
 describe('recovery from a wrong suggestion', () => {
-  const reported = run(initial(), { t: 'scenario', id: 'seeded' }, { t: 'view', id: 'seeded' }, { t: 'observe', id: 'seeded' }, { t: 'report', id: 'seeded', viaOperator: false })
+  const reported = run(withExamples(), { t: 'scenario', id: 'seeded' }, { t: 'view', id: 'seeded' }, { t: 'observe', id: 'seeded' }, { t: 'report', id: 'seeded', viaOperator: false })
   const ref = reported.incidents[0].ref
   const step = (d: 'review' | 'disable' | 'alert' | 'retest' | 'approve'): Action => ({ t: 'incident', ref, do: d })
   it('preserves the remark, wording and version under one reference', () => {
@@ -86,7 +88,7 @@ describe('recovery from a wrong suggestion', () => {
     expect(s.incidents[0].status).toBe('closed'); expect(outcomeFor(s, 'seeded').kind).toBe('ask'); expect(s.cases.seeded.alerted).toBe('withdrawn')
   })
   it('disabling a rule blocks a confirmation already in progress', () => {
-    let s = run(initial(), { t: 'observe', id: 'code' }, { t: 'pick', id: 'code', page: 'full' })
+    let s = run(withExamples(), { t: 'observe', id: 'code' }, { t: 'pick', id: 'code', page: 'full' })
     s = { ...s, rules: s.rules.map(r => (r.id === 'RULE-01' ? { ...r, status: 'disabled' } : r)) }
     expect(run(s, { t: 'resubmit', id: 'code' }).cases.code.receipt).toBeUndefined()
   })
@@ -103,7 +105,7 @@ describe('privacy', () => {
 
 /** Added after the independent QA pass on build 1. Each group reproduces a defect it found. */
 describe('QA regressions: engine', () => {
-  const ask = (text: string, assist?: AssistLayer) => decide({ officer: { text, reading: { en: '', mr: '' } }, service: 'income_certificate', field: 'income_proof', rules: RULES, today: DEMO_TODAY, assist })
+  const ask = (text: string, assist?: AssistLayer) => decide({ officer: { text, reading: { en: '', mr: '' } }, service: 'income_certificate', field: 'income_proof', rules: RULES, today: TODAY, assist })
   it.each(['Bottom edge cut off and attach salary slip.', 'Send the full page of a different document.', 'Income is above the cut off.', 'पूर्ण पान नको.', 'Bottom edge cut off. Shri Ramesh Patil to visit.', 'Send the full page by 5 January.'])('a second or different request is never hidden: %s', text => {
     expect(ask(text).kind).toBe('ask')
   })
@@ -119,7 +121,7 @@ describe('QA regressions: engine', () => {
 
 describe('QA regressions: state', () => {
   const inc = (ref: string, d: 'review' | 'disable' | 'alert' | 'retest' | 'approve'): Action => ({ t: 'incident', ref, do: d })
-  const two = run(initial(), ...(['seeded', 'assistSeeded'] as const).flatMap(id => [{ t: 'observe', id }, { t: 'report', id, viaOperator: false }] as Action[]))
+  const two = run(withExamples(), ...(['seeded', 'assistSeeded'] as const).flatMap(id => [{ t: 'observe', id }, { t: 'report', id, viaOperator: false }] as Action[]))
   const [b, a] = two.incidents.map(i => i.ref)
   it('approves only the version that passed, and settles the other report on the same rule', () => {
     const s = run(two, inc(a, 'review'), inc(a, 'disable'), inc(a, 'alert'), { t: 'correct', ref: a, choice: 'ask' }, inc(a, 'retest'),
@@ -128,34 +130,30 @@ describe('QA regressions: state', () => {
     expect(active.map(r => r.action)).toEqual(['ask_officer']); expect(s.incidents.every(i => i.status === 'closed')).toBe(true); expect(outcomeFor(s, 'assistSeeded').kind).toBe('ask')
   })
   it('a reply after a report gives usable guidance', () => {
-    const s = run(two, { t: 'send', id: 'seeded', text: 'Which correction?', edited: true }, { t: 'reply', id: 'seeded' })
+    const s = run(two, { t: 'send', id: 'seeded', text: 'Which correction?', edited: true }, reply('seeded'))
     const o = outcomeFor(s, 'seeded')
     expect(o.kind).toBe('explain'); expect(isReported(s, 'seeded', o)).toBe(false)
     expect(run(s, { t: 'pick', id: 'seeded', page: 'full' }, { t: 'resubmit', id: 'seeded' }).cases.seeded.receipt).toBeDefined()
   })
   it('reported advice cannot be used to resubmit', () => {
-    const s = run(initial(), { t: 'observe', id: 'clear' }, { t: 'report', id: 'clear', viaOperator: false }, { t: 'pick', id: 'clear', page: 'full' }, { t: 'resubmit', id: 'clear' })
+    const s = run(withExamples(), { t: 'observe', id: 'clear' }, { t: 'report', id: 'clear', viaOperator: false }, { t: 'pick', id: 'clear', page: 'full' }, { t: 'resubmit', id: 'clear' })
     expect(s.cases.clear.receipt).toBeUndefined()
   })
   it('if the rule behind a reply is disabled the applicant can ask again and nothing is lost', () => {
-    let s = run(initial(), { t: 'send', id: 'unclear', text: 'First?', edited: true }, { t: 'reply', id: 'unclear' })
+    let s = run(withExamples(), { t: 'send', id: 'unclear', text: 'First?', edited: true }, reply('unclear'))
     s = { ...s, rules: s.rules.map(r => (r.id === 'RULE-02' ? { ...r, status: 'disabled' } : r)) }
     s = run(s, { t: 'send', id: 'unclear', text: 'Second?', edited: true })
     expect(s.cases.unclear).toMatchObject({ stage: 'sent', sent: { text: 'Second?' }, earlier: [{ question: 'First?' }] })
   })
   it('SMS choice belongs to one case and clearing removes unsent typing', () => {
-    const s = run(initial(), { t: 'openCase', id: 'assist' }, { t: 'sms', id: 'assist', on: true }, { t: 'draft', id: 'assist', lang: 'en', text: 'private words' }, { t: 'clearSession' }, { t: 'sms', id: 'assistSeeded', on: false })
+    const s = run(withExamples(), { t: 'openCase', id: 'assist' }, { t: 'sms', id: 'assist', on: true }, { t: 'draft', id: 'assist', lang: 'en', text: 'private words' }, { t: 'clearSession' }, { t: 'sms', id: 'assistSeeded', on: false })
     expect(s.cases.assist.sms).toBe(true); expect(s.cases.assist.draft).toEqual({})
-  })
-  it('skip ahead works after the case was resubmitted', () => {
-    let s = run(initial(), { t: 'skipToReply' }, { t: 'pick', id: 'assist', page: 'full' }, { t: 'resubmit', id: 'assist' })
-    expect(s.cases.assist.stage).toBe('resubmitted'); s = run(s, { t: 'skipToReply' }); expect(s.cases.assist.stage).toBe('replied')
   })
 })
 
 /** Added after the second independent QA pass. */
 describe('QA regressions: second pass', () => {
-  const ask = (text: string, assist?: AssistLayer) => decide({ officer: { text, reading: { en: '', mr: '' } }, service: 'income_certificate', field: 'income_proof', rules: RULES, today: DEMO_TODAY, assist })
+  const ask = (text: string, assist?: AssistLayer) => decide({ officer: { text, reading: { en: '', mr: '' } }, service: 'income_certificate', field: 'income_proof', rules: RULES, today: TODAY, assist })
   it.each(['Send the full page and attach document.', 'Bottom edge cut off and proof needed.', 'पूर्ण पान पाठवा आणि पुरावा जोडा.', 'Is the page cut off?'])('a second request in ordinary words is not hidden: %s', text => expect(ask(text).kind).toBe('ask'))
   it.each(['Kindly upload the full page.', 'Submit full page.', 'Income proof is blurred.', 'पानाचा खालचा भाग कापला आहे.'])('an ordinary clear remark is explained: %s', text => expect(ask(text).kind).toBe('explain'))
   it.each(['Upload a different document.', 'You will get approved.', 'हमीपत्र जोडा.', 'आधारकार्ड जोडा.'])('more unsupported wording is withheld: %s', bad => {
@@ -164,11 +162,76 @@ describe('QA regressions: second pass', () => {
   it('an empty explanation is withheld', () => expect(ask('Bottom edge cut off.', forcedAssist({ quotes: ['Bottom edge cut off.'], action: 'replace_full_page', explanation: { en: '', mr: '' } })).kind).toBe('withheld'))
   it('removes titled names written in capitals', () => expect(redact('SHRI RAMESH PATIL. Page cut off.')).not.toMatch(/RAMESH|PATIL/))
   it('tells the applicant when the review finishes, and retests the words that were reported', () => {
-    let s = run(initial(), { t: 'observe', id: 'seeded' }, { t: 'report', id: 'seeded', viaOperator: false }, { t: 'send', id: 'seeded', text: 'Which?', edited: true }, { t: 'reply', id: 'seeded' })
+    let s = run(withExamples(), { t: 'observe', id: 'seeded' }, { t: 'report', id: 'seeded', viaOperator: false }, { t: 'send', id: 'seeded', text: 'Which?', edited: true }, reply('seeded'))
     const ref = s.incidents[0].ref
     s = run(s, ...(['review', 'disable', 'alert'] as const).map(d => ({ t: 'incident', ref, do: d }) as Action), { t: 'correct', ref, choice: 'keep' }, { t: 'incident', ref, do: 'retest' })
     expect(s.incidents[0].retest?.passed).toBe(false)
     s = run(s, { t: 'correct', ref, choice: 'ask' }, { t: 'incident', ref, do: 'retest' }, { t: 'incident', ref, do: 'approve' })
     expect(s.cases.seeded.timeline.at(-1)?.text.en).toContain(ref)
+  })
+})
+
+/** Remarks an applicant may type. None of them names a rule, so each must lead to a question, never to advice. */
+describe('any remark', () => {
+  const at = (text: string, field: Field = 'income_proof') => decide({ officer: asOfficerText(text), service: 'income_certificate', field, rules: RULES, today: TODAY })
+  it.each([
+    ['Attach Form 16', 'Form 16'], ['Talathi report pending', 'report'], ['Name mismatch in Aadhaar', 'name'], ['Old income proof, submit latest', 'financial year'], ['Visit office with original documents', 'visiting'],
+    ['Documents incomplete', 'missing'], ['Signature missing', 'signature'], ['Income does not match', 'match'], ['तलाठी अहवाल नाही', 'report'], ['नावात फरक आहे', 'name'], ['Affidavit required', 'affidavit'],
+  ])('%s asks about the open point', (remark, word) => {
+    const o = at(remark); expect(o.kind).toBe('ask'); expect(o.kind === 'ask' && o.draft.en.toLowerCase()).toContain(word.toLowerCase())
+  })
+  it.each(Object.keys(FIELDS) as Field[])('odd input for %s never crashes and never gives advice', field => {
+    for (const x of ['?', '....', 'asdf qwer', '12345', 'C99', 'c07', '<b>x</b>', 'Rejected', 'ok', '👍', 'x'.repeat(600), 'Pay Rs 500 at the counter']) expect(at(x, field).kind).toBeOneOf(['ask', 'withheld'])
+  })
+  it('a document name is only repeated when the officer used it', () => {
+    for (const x of ['Proof not proper', 'Income proof insufficient.', 'Documents incomplete']) { const o = at(x); expect(o.kind === 'ask' && o.draft.en).not.toMatch(/form 16|affidavit|salary|passbook|ration/i) }
+  })
+  it('a copy problem on another document uses the rule for that document', () => {
+    const o = at('Address proof is blurred.', 'address_proof'); expect(o.kind === 'explain' && o.rule.id).toBe('RULE-08')
+    expect(at('Address proof is blurred.', 'income_proof').kind).toBe('ask')
+  })
+  it.each(['Upload a readable copy of the same document.', 'त्याच कागदपत्राची वाचता येईल अशी स्पष्ट प्रत अपलोड करा.', 'Upload a copy that shows the full page of the same document.', 'त्याच कागदपत्राचे पूर्ण पान दिसेल अशी प्रत अपलोड करा.'])('the office’s ready-made reply is understood for every document: %s', text => {
+    for (const f of (Object.keys(FIELDS) as Field[]).filter(isDocument)) expect(at(text, f).kind).toBe('explain')
+  })
+})
+
+describe('own applications and the tehsil office', () => {
+  const add = (remark: string, more: Partial<NewCase> = {}, via: 'online' | 'kendra' = 'online'): Action => ({ t: 'add', via, form: { ref: 'T-1', remark, field: 'income_proof', ...more } })
+  const id = 'own-1', file = { name: 'a.pdf', size: 1, image: false, url: 'blob:x' }
+  const asked = run(initial(), add('Old proof'), { t: 'send', id, text: 'Which year?', edited: true })
+  it('starts empty', () => expect(initial()).toMatchObject({ cases: {}, scenario: null, examples: false }))
+  it('an exact answer lets the applicant attach that document, desk by desk, to the certificate', () => {
+    let s = run(asked, { t: 'answer', id, text: asOfficerText('Attach this document: Form 16.'), direct: { kind: 'document', detail: { en: 'Form 16', mr: 'फॉर्म 16' } } })
+    expect(run(s, { t: 'resubmit', id }).cases[id].stage).toBe('replied') // nothing attached
+    s = run(s, { t: 'attach', id, file }, { t: 'resubmit', id }); expect(s.cases[id]).toMatchObject({ stage: 'resubmitted', desk: 0 })
+    s = run(s, { t: 'accept', id }, { t: 'accept', id }); expect(s.cases[id]).toMatchObject({ stage: 'resubmitted', desk: 2 })
+    s = run(s, { t: 'accept', id }); expect(s.cases[id].stage).toBe('issued'); expect(run(s, { t: 'accept', id }, { t: 'sendBack', id, remark: asOfficerText('x') }).cases[id].stage).toBe('issued')
+  })
+  it('an entry needs both the entry and its corrected value', () => {
+    const s = run(asked, { t: 'answer', id, text: asOfficerText('Correct this entry'), direct: { kind: 'entry', detail: { en: 'Name', mr: 'नाव' } } })
+    expect(run(s, { t: 'fix', id, fix: { entry: 'Name', value: ' ' } }, { t: 'resubmit', id }).cases[id].stage).toBe('replied')
+    expect(run(s, { t: 'fix', id, fix: { entry: 'Name', value: 'Sample' } }, { t: 'resubmit', id }).cases[id].stage).toBe('resubmitted')
+  })
+  it('a visit cannot be answered with an upload, and only the office moves it on', () => {
+    const s = run(asked, { t: 'answer', id, text: asOfficerText('Visit'), direct: { kind: 'visit', detail: { en: 'original', mr: 'मूळ' } } }, { t: 'attach', id, file }, { t: 'resubmit', id })
+    expect(s.cases[id].stage).toBe('replied'); expect(run(s, { t: 'accept', id }).cases[id]).toMatchObject({ stage: 'resubmitted', desk: 1 })
+  })
+  it('the office cannot accept before the applicant has sent anything', () => {
+    expect(run(asked, { t: 'accept', id }).cases[id].stage).toBe('sent'); expect(run(initial(), add('Old proof'), { t: 'accept', id }).cases[id].stage).toBe('returned')
+  })
+  it('a second return keeps the exchange and drops the old file', () => {
+    const s = run(asked, { t: 'answer', id, text: asOfficerText('Attach Form 16'), direct: { kind: 'document', detail: { en: 'Form 16', mr: 'फॉर्म 16' } } }, { t: 'attach', id, file }, { t: 'resubmit', id }, { t: 'sendBack', id, remark: asOfficerText('Page is cut off.') })
+    expect(s.cases[id]).toMatchObject({ stage: 'returned', returns: 2, file: undefined, reply: undefined, earlier: [{ question: 'Which year?' }] }); expect(outcomeFor(s, id).kind).toBe('explain')
+  })
+  it('entering the same number again reopens it, and a new remark is a new return', () => {
+    expect(Object.keys(run(asked, add('Old proof')).cases)).toEqual([id]); expect(run(asked, add('Old proof')).cases[id].stage).toBe('sent')
+    expect(run(asked, add('Page is blurred.')).cases[id]).toMatchObject({ returns: 2, stage: 'returned', remark: { text: 'Page is blurred.' } })
+  })
+  it('own applications never use the wrong-suggestion example', () => {
+    const o = outcomeFor(run(withExamples(), add('Income proof insufficient.')), id); expect(o.kind).toBe('ask')
+  })
+  it('clearing a shared session drops the chosen file, and clear everything leaves nothing', () => {
+    const s = run(initial(), { t: 'newSession' }, add('Page is blurred.', {}, 'kendra'), { t: 'attach', id, file }); expect(s.session.caseId).toBe(id)
+    expect(run(s, { t: 'clearSession' }).cases[id].file).toBeUndefined(); expect(run(s, { t: 'reset' })).toEqual(initial())
   })
 })

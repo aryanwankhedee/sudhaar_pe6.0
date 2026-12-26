@@ -5,7 +5,7 @@
 :root {
   color-scheme: light;
   --ink: #1c1c1a; --muted: #5a5a55; --line: #d9d8d3; --edge: #7a7973; --grey: #f3f2ee;
-  --blue: #1f4e87; --blue-dark: #163a66; --red: #a32a22; --green: #1d6a41; --mark: #ffe2a8;
+  --blue: #1f4e87; --blue-dark: #163a66; --red: #a32a22; --green: #1d6a41; --mark: #ffe2a8; --deep: #14365f;
 }
 *, *::before, *::after { box-sizing: border-box; min-width: 0 }
 body { margin: 0; background: #fff; color: var(--ink); font: 18px/1.55 Mukta, 'Noto Sans Devanagari', 'Nirmala UI', Arial, sans-serif; overflow-x: clip }
@@ -29,7 +29,10 @@ main:focus, [tabindex='-1']:focus-visible { outline: none }
 .nowrap, .scroll td:first-child b { white-space: nowrap }
 
 /* Header and footer */
-.utility { max-width: none; background: var(--grey); font-size: 15px; color: var(--muted) } .utility .wrap { display: block; padding-block: 5px }
+/* Sections: the four people who use the service */
+.sections { background: var(--deep); color: #fff; font-size: 16px } .sections .wrap { display: flex; gap: 4px 28px }
+.sections button { border: 0; background: none; color: #d5e0ee; padding: 9px 0 6px; min-height: 42px; border-bottom: 3px solid transparent; line-height: 1.5; white-space: nowrap }
+.sections button:hover { color: #fff } .sections [aria-current] { color: #fff; font-weight: 600; border-color: #fff } .sections :focus-visible { outline-color: #fff }
 .top { border-bottom: 1px solid var(--line) }
 .top .wrap { display: flex; align-items: center; gap: 8px 36px; min-height: 68px }
 .brand { border: 0; background: none; padding: 6px 0; font-size: 23px; font-weight: 600; line-height: 1.3; white-space: nowrap } .brand span { color: var(--blue) }
@@ -41,17 +44,8 @@ main:focus, [tabindex='-1']:focus-visible { outline: none }
 .seg button { border: 0; background: none; padding: 8px 10px; min-height: 44px; line-height: 1.5; color: var(--blue); text-decoration: underline; text-underline-offset: 4px }
 .seg button + button { border-left: 1px solid var(--line) } .seg [aria-pressed=true] { color: var(--ink); text-decoration: none; font-weight: 600 }
 .staff-note { padding-top: 16px }
-footer { border-top: 1px solid var(--line); font-size: 16px; color: var(--muted) } footer .wrap { padding-block: 24px 90px; display: grid; gap: 4px; justify-items: start } footer p { max-width: 80ch }
+footer { border-top: 1px solid var(--line); font-size: 16px; color: var(--muted) } footer .wrap { padding-block: 24px 40px; display: grid; gap: 4px; justify-items: start } footer p { max-width: 90ch } .foot-links { display: flex; flex-wrap: wrap; gap: 0 28px }
 footer button, .text-link { border: 0; background: none; padding: 8px 0; min-height: 44px; color: var(--blue); text-decoration: underline; text-underline-offset: 4px; text-align: left }
-
-/* Preview panel: stands in for the officer and other systems until they are connected */
-.preview { position: fixed; right: 16px; bottom: 16px; z-index: 7; display: grid; gap: 8px; justify-items: end; font-size: 16px }
-.preview .tray, #preview-now { display: flex; gap: 8px }
-.preview button { min-height: 42px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); padding: 6px 14px; font-size: 16px; font-weight: 400 }
-.preview button:hover { background: var(--grey) } .preview .btn.amber { background: var(--ink); border-color: var(--ink); color: #fff }
-#preview-panel:not([hidden]) { display: grid; gap: 10px; width: min(320px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--edge); border-radius: 4px; padding: 16px }
-#preview-panel label { font-weight: 600 } #preview-panel select, #preview-panel button { width: 100% }
-#preview-more { display: grid; gap: 10px } #preview-more:empty { display: none } #preview-more p { line-height: 1.45 }
 
 /* Controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 9px 20px; border-radius: 4px; border: 1px solid var(--blue); font-weight: 600; line-height: 1.4; text-align: center }
@@ -62,7 +56,7 @@ footer button, .text-link { border: 0; background: none; padding: 8px 0; min-hei
 .btn.wide { justify-self: start; min-height: 54px }
 .btn:disabled { background: var(--grey); border-color: var(--line); color: #6a6963; cursor: not-allowed }
 .actions { display: flex; flex-wrap: wrap; gap: 12px }
-input:not([type]), select, textarea { border: 1px solid var(--edge); border-radius: 4px; background: #fff; min-height: 48px; padding: 8px 12px }
+input:not([type]), input[type=date], select, textarea { border: 1px solid var(--edge); border-radius: 4px; background: #fff; min-height: 48px; padding: 8px 12px }
 .tick { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding-block: 7px; cursor: pointer; max-width: 64ch } .tick input { width: 22px; height: 22px; flex: none; margin: 3px 0 0; accent-color: var(--blue) }
 .notice + .options { border-top: 0; padding-top: 0 }
 .tag { font-weight: 600; color: var(--ink) } .tag.rose { color: var(--red) } .tag.green { color: var(--green) } .tag.navy { color: var(--blue) } .tag.grey { color: var(--muted); font-weight: 400 } .tag.amber { color: #7d4b00 }
@@ -72,14 +66,34 @@ input:not([type]), select, textarea { border: 1px solid var(--edge); border-radi
 /* Home */
 .page-body { padding-block: 44px 72px }
 .head { display: grid; gap: 6px; margin-bottom: 32px } .head p { color: var(--muted) } .head p b { color: var(--ink) } .head .tag { margin-left: 14px }
-.lookup { display: grid; gap: 4px; margin-bottom: 32px } .lookup label { font-weight: 600 } .lookup > div { display: flex; gap: 10px } .lookup input { width: 230px } .lookup input[aria-invalid=true] { border: 2px solid var(--red) } .lookup [role=alert] { color: var(--red) }
+section > h2 + p, section > h2 + .fine { margin-top: 6px }
+.hero { background: var(--deep); color: #fff } .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: 64px; padding-block: 56px 60px; align-items: start }
+.pitch { display: grid; gap: 18px; font-size: 20px; padding-top: 10px } .pitch h1 { font-size: 44px; line-height: 1.15 } .pitch h1:lang(mr) { font-size: 40px; line-height: 1.35 } .pitch p { color: #dfe8f3; max-width: 46ch }
+.add { display: grid; gap: 6px; background: #fff; color: var(--ink); border-radius: 6px; padding: 24px 28px 26px } .add > label, .fix > label, .find > label { font-weight: 600 } .add > input, .add > select, .add > textarea { width: 100%; margin-bottom: 10px } .add textarea { resize: vertical } .add .btn { margin-block: 8px 4px }
+.add details summary { color: var(--blue); cursor: pointer; padding: 8px 0; min-height: 44px }
+.assisted .add { padding: 0; max-width: 560px }
+[aria-invalid=true] { border: 2px solid var(--red) !important } .error { color: var(--red); font-size: 16px }
+.date-form { display: grid; gap: 12px } .date-form label { display: grid; gap: 2px; font-size: 16px } .date-form input, .date-form select { width: 100% } .two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: 4px 12px } .two-up .wide { grid-column: 1 / -1 }
+.block { display: grid; gap: 14px } .block + .block { margin-top: 56px } .block > h2 { font-size: 26px }
+.columns3 { grid-template-columns: repeat(3, minmax(0, 1fr)); display: grid; gap: 28px 48px; align-items: start } .columns3 > div { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 16px; align-content: start }
+
+/* Where the application is */
+.tracker { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-bottom: 44px } .block .tracker { margin-block: 10px 8px }
+.tracker li { position: relative; padding: 26px 14px 0 0; line-height: 1.35 } .tracker b { display: block; font-weight: 400; color: var(--muted) } .tracker small { display: block; color: inherit }
+.tracker li::before { content: ''; position: absolute; top: 7px; left: 0; right: 0; height: 2px; background: var(--line) } .tracker li:last-child::before { display: none }
+.tracker li::after { content: ''; position: absolute; top: 0; left: 0; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--edge) }
+.tracker .done b, .plain-route b { color: var(--ink) } .tracker .done::before { background: var(--blue) } .tracker .done::after { background: var(--blue); border-color: var(--blue) }
+.tracker .now b, .tracker .back b { font-weight: 600; color: var(--ink) } .tracker .now::after { border: 5px solid var(--blue) } .tracker .now small { color: var(--blue) }
+.tracker .back::after { border: 5px solid var(--red) } .tracker .back small { color: var(--red) }
+
+/* Lists */
 .list { border-top: 1px solid var(--line) } .list li { border-bottom: 1px solid var(--line) }
 .list button { width: 100%; display: grid; grid-template-columns: 220px minmax(0, 1fr) 250px; gap: 4px 28px; align-items: baseline; border: 0; background: none; padding: 17px 0; text-align: left; line-height: 1.45 } .list button:hover { background: var(--grey) }
 .which b { display: block; color: var(--blue); text-decoration: underline; text-underline-offset: 4px } .which small { display: block }
-.foot-note { display: grid; gap: 4px; margin-top: 32px; color: var(--muted) } .foot-note p { max-width: 80ch }
+
 
 /* Application pages */
-.columns { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 1fr); gap: 72px; align-items: start }
+.columns { display: grid; grid-template-columns: minmax(0, 660px) minmax(0, 1fr); gap: 64px; align-items: start }
 .officer { padding-bottom: 24px; border-bottom: 1px solid var(--line) }
 .officer header { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 600 } .officer header small { font-weight: 400 }
 .officer blockquote { font-size: 28px; line-height: 1.35; margin-top: 4px } .officer mark { background: var(--mark); color: inherit; padding-inline: 2px }
@@ -96,12 +110,22 @@ input:not([type]), select, textarea { border: 1px solid var(--edge); border-radi
 .model-input { background: var(--grey); padding: 10px 14px }
 .timeline h2 { font-size: 18px; margin-bottom: 10px } .timeline li { padding-bottom: 14px; font-size: 16.5px; line-height: 1.45 } .timeline li small { display: block; font-size: 15px }
 
+.side { display: grid; gap: 26px } .side > section + section { border-top: 1px solid var(--line); padding-top: 20px } .side h2 { font-size: 18px }
+.dates { display: grid; gap: 8px; font-size: 17px; line-height: 1.45 } .dates p b { font-weight: 600 } .urgent, .urgent b { color: var(--red) } .alerts { font-size: 17px }
+.two { columns: 2; column-gap: 28px }
+
 /* Question */
 .editor { display: grid; gap: 10px } .editor header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px } .editor header label { font-size: 22px; font-weight: 600 }
 .editor textarea { width: 100%; padding: 14px 18px; font-size: 20px; line-height: 1.5; resize: vertical; field-sizing: content; min-height: 128px }
 .mini { display: flex; flex-wrap: wrap; gap: 0 24px }
 .confirm { border: 2px solid var(--ink); border-radius: 4px; padding: 22px 24px 24px; display: grid; gap: 14px } .confirm > p:not(.fine) { font-size: 18px }
 .sent header { display: flex; flex-wrap: wrap; gap: 0 14px; font-weight: 600 } .sent header small { font-weight: 400 } .sent p { font-size: 20px }
+
+/* Files and entries */
+.fix { display: grid; gap: 6px; max-width: 520px } .fix input, .fix textarea { width: 100%; margin-bottom: 8px }
+.hidden-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none }
+.file { display: grid; gap: 8px } .file img { max-width: 100%; max-height: 320px; border: 1px solid var(--line); display: block } .file figcaption { overflow-wrap: anywhere } .file b { font-weight: 600 }
+.samples { display: grid } .sent-file { max-width: 260px }
 
 /* Withheld and reported suggestions */
 .withheld { display: grid; gap: 14px } .withheld h2 { color: var(--red) }
@@ -130,6 +154,21 @@ input:not([type]), select, textarea { border: 1px solid var(--edge); border-radi
 .phone { font-size: 17px } .phone figcaption { color: var(--muted); font-size: 16px; margin-bottom: 8px } .bubble { background: var(--grey); border-radius: 12px 12px 12px 2px; padding: 12px 16px; line-height: 1.5 }
 .exit { border: 2px solid var(--ink); border-radius: 4px; padding: 20px 24px 22px; display: grid; gap: 10px; justify-items: start } .exit > strong { font-size: 32px; line-height: 1.25 }
 
+/* Seva Kendra start */
+.two-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 56px } .two-doors > section { display: grid; gap: 14px; align-content: start; justify-items: start; border-top: 1px solid var(--line); padding-top: 20px } .assisted .stage:has(.two-doors) { max-width: none }
+.find > div { display: flex; gap: 10px; margin-top: 4px } .two-doors .fine .text-link { margin-left: 14px }
+
+/* Tehsil office */
+.office > .notice { margin-bottom: 28px } .desk { display: grid; grid-template-columns: 290px minmax(0, 660px); gap: 56px; align-items: start }
+.queue { border-top: 1px solid var(--line) } .queue li { border-bottom: 1px solid var(--line) }
+.queue button { width: 100%; border: 0; background: none; text-align: left; padding: 13px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; line-height: 1.45 } .queue button:hover { background: var(--grey) } .queue small { grid-column: 1 / -1 } .queue em { font-style: normal } .queue [aria-current] { background: var(--grey); box-shadow: inset 3px 0 var(--blue) }
+.item h2 { font-size: 22px; margin-bottom: 8px } .item > .facts { border-bottom: 1px solid var(--line); padding-bottom: 20px }
+.reply-form { display: grid; gap: 16px } .reply-form legend { font-size: 22px; font-weight: 600; padding: 0 } .reply-form .tick { min-height: 40px; padding-block: 5px } .reply-form fieldset > p { margin-bottom: 6px }
+
+/* Help */
+.help .facts.three { grid-template-columns: repeat(3, minmax(0, 1fr)) } .help .facts dd { font-size: 24px; font-weight: 600 } .help a { color: var(--blue); text-underline-offset: 4px } .help sup { font-size: 13px; line-height: 0; margin-left: 3px; font-weight: 400 } .help sup a { padding: 4px } .help .block > h3 { margin-top: 10px }
+.sources li { padding-block: 5px; max-width: 90ch } .appeals td:first-child { font-weight: 600 }
+
 /* Staff */
 .console { font-size: 17px }
 .tabs { display: flex; gap: 26px; margin-bottom: 28px; border-bottom: 1px solid var(--line); overflow-x: auto } .tabs button { flex: none; border: 0; background: none; padding: 10px 0 8px; min-height: 46px; border-bottom: 3px solid transparent } .tabs [aria-selected=true] { border-color: var(--blue); font-weight: 600 } .tabs button:focus-visible { outline-offset: -3px }
@@ -142,12 +181,16 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
 .filter select { margin-left: 8px }
 
 @media (max-width: 960px) {
-  .top .wrap { flex-wrap: wrap; justify-content: space-between; padding-top: 8px } .top nav { order: 3; width: 100%; margin: 0 }
-  .columns { grid-template-columns: minmax(0, 1fr); gap: 40px } .with-phone { grid-template-columns: minmax(0, 1fr); gap: 32px } .phone { max-width: 320px }
+  .top .wrap { gap: 8px 22px } .top nav { gap: 20px }
+  .columns, .desk, .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 40px } .hero .wrap { padding-block: 36px 40px; gap: 28px } .with-phone { grid-template-columns: minmax(0, 1fr); gap: 32px } .phone { max-width: 320px }
 }
 @media (max-width: 680px) {
   body { font-size: 17px } h1 { font-size: 28px } h2 { font-size: 22px } .wrap { padding-inline: 16px } .page-body { padding-block: 28px 56px } .head { margin-bottom: 24px } .head .tag { display: block; margin-left: 0 }
-  .long { display: none } .short { display: inline } .top nav { justify-content: space-between; gap: 12px }
+  .pitch { font-size: 18px; gap: 12px; padding: 0 } .pitch h1, .pitch h1:lang(mr) { font-size: 32px } .add { padding: 20px 18px } .assisted .add { padding: 0 }
+  .columns3, .two-doors, .help .facts.three { grid-template-columns: minmax(0, 1fr) } .block + .block { margin-top: 44px } .two { columns: 1 }
+  .tracker { grid-auto-flow: row; margin-bottom: 32px } .tracker li { padding: 0 0 16px 30px } .tracker li::before { top: 8px; bottom: -8px; left: 7px; right: auto; width: 2px; height: auto } .tracker li::after { top: 4px } .tracker b, .tracker small { display: inline } .tracker small { margin-left: 8px }
+  .sections .wrap { gap: 18px; justify-content: space-between } .top .wrap { min-height: 60px } .appeals { min-width: 680px !important }
+  .long { display: none } .short { display: inline } .top .wrap { flex-wrap: wrap; gap: 0 20px; justify-content: space-between } .top nav:not(:empty) { order: 3; width: 100%; margin: 0; gap: 26px }
   .list button { grid-template-columns: minmax(0, 1fr); padding: 14px 0 }
   .versus { grid-template-columns: minmax(0, 1fr); gap: 4px } .said { padding-top: 0 !important } .versus p { font-size: 22px } .officer blockquote { font-size: 24px } .officer.big blockquote, .officer.big .reading { font-size: 26px }
   .compare-pages { gap: 16px } .compare-pages .btn { padding: 8px 10px } .actions > .btn, .choices button, .btn.wide { width: 100% }

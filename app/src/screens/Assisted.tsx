@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { outcomeFor, useStore, useT, type AssistStep } from '../store'
+import { SMS_TEXT, outcomeFor, useStore, useT, type AssistStep } from '../store'
 import type { CaseId } from '../engine/types'
-import { Btn, Preview, LangSwitch, Notice, Officer } from '../ui'
+import { isExample } from '../engine/cases'
+import { AddForm } from './Applicant'
+import { Btn, LangSwitch, Notice, Officer } from '../ui'
 import { Correction, Guidance, Question, Receipt, type Nav } from '../flows'
 
-const SMS = { en: 'A reply to your application is ready. Sign in to view it.', mr: 'तुमच्या अर्जाबाबत उत्तर आले आहे. पाहण्यासाठी साइन इन करा.' }
-const ORDER: AssistStep[][] = [['start', 'permission'], ['read'], ['alert', 'away'], ['permission2', 'reply', 'entry'], ['correct', 'receipt']]
+const ORDER: AssistStep[][] = [['start', 'permission'], ['new', 'read'], ['alert', 'away'], ['permission2', 'reply', 'entry'], ['correct', 'receipt']]
 
 export function Assisted() {
   const { s, do: go } = useStore(), t = useT()
@@ -26,27 +27,26 @@ export function Assisted() {
     <div className="assisted">
       <div className="wrap page-body">
         <div className="head">
-          <h1>{t('Assisted access', 'सेवा केंद्रातून मदत')}</h1>
-          <p>{step === 'start' ? t('For Seva Kendra operators on a shared computer.', 'सेवा केंद्रातील सर्वांच्या वापराच्या संगणकावर काम करणाऱ्या ऑपरेटरसाठी.') : <>{t(`Step ${at + 1} of ${steps.length}`, `${steps.length} पैकी ${at + 1} वी पायरी`)}: <b>{steps[at]}</b></>}</p>
+          <h1>{t('Seva Kendra', 'सेवा केंद्र')}</h1>
+          <p>{step === 'start' ? t('Help an applicant on a shared computer. They decide, you read and type.', 'सर्वांच्या वापराच्या संगणकावर अर्जदाराला मदत करा. निर्णय त्यांचा, वाचणे आणि लिहिणे तुमचे.') : <>{t(`Step ${at + 1} of ${steps.length}`, `${steps.length} पैकी ${at + 1} वी पायरी`)}: <b>{steps[at]}</b></>}</p>
         </div>
 
         {id && <SessionBar id={id} />}
 
         <div className="stage" key={step}>
-          {step === 'start' && (
-            <div className="stack">
-              <h2>{t('No case is open on this computer', 'या संगणकावर कोणताही अर्ज उघडलेला नाही')}</h2>
-              <p>{t('Ask the applicant before you open anything.', 'काहीही उघडण्यापूर्वी अर्जदाराला विचारा.')}</p>
-              <div className="actions">
-                <Btn id="open-assist" onClick={() => go({ t: 'openCase', id: 'assist' })}>{t('Open application IC-206', 'अर्ज IC-206 उघडा')}</Btn>
-                <Btn kind="plain" id="open-seeded" onClick={() => go({ t: 'openCase', id: 'assistSeeded' })}>{t('Open application IC-207', 'अर्ज IC-207 उघडा')}</Btn>
-              </div>
-              <Preview more><p>{t('IC-207 receives a wrong suggestion.', 'IC-207 ला चुकीची सूचना मिळते.')}</p><Btn kind="plain" onClick={() => go({ t: 'skipToReply' })}>{t('Skip ahead: IC-206 has a reply', 'थेट पुढे: IC-206 चे उत्तर आले आहे')}</Btn></Preview>
-            </div>
+          {step === 'start' && <Start />}
+
+          {(step === 'permission' || step === 'permission2') && (
+            <Permission again={step === 'permission2'} yes={() => { go({ t: 'clock', now: Date.now(), down: false }); to(!id ? 'new' : s.cases[id].stage === 'resubmitted' || s.cases[id].stage === 'issued' ? 'correct' : s.cases[id].stage === 'replied' ? 'reply' : 'read')() }} no={() => go({ t: 'clearSession' })} />
           )}
 
-          {(step === 'permission' || step === 'permission2') && id && (
-            <Permission again={step === 'permission2'} yes={() => { go({ t: 'clock', now: Date.now(), down: false }); to(s.cases[id].stage === 'resubmitted' ? 'correct' : s.cases[id].stage === 'replied' ? 'reply' : 'read')() }} no={() => go({ t: 'clearSession' })} />
+          {step === 'new' && (
+            <div className="stack">
+              <h2>{t('Copy the remark from the application', 'अर्जावरील शेरा जसाच्या तसा लिहा')}</h2>
+              <p>{t('Ask the applicant for the receipt, or open the application on Aaple Sarkar with them.', 'अर्जदाराकडून पावती घ्या किंवा त्यांच्यासोबत आपले सरकार पोर्टलवर अर्ज उघडा.')}</p>
+              <AddForm via="kendra" />
+              <Btn kind="link" onClick={() => go({ t: 'clearSession' })}>{t('Cancel and clear', 'रद्द करा आणि माहिती पुसा')}</Btn>
+            </div>
           )}
 
           {step === 'read' && id && (
@@ -76,7 +76,7 @@ export function Assisted() {
                 <p className="fine">{t('The message goes to the number already held by the portal.', 'पोर्टलकडे आधीपासून असलेल्या क्रमांकावरच संदेश जातो.')}</p>
                 {sms !== undefined && <ExitBox id={id} />}
               </div>
-              <Phone text={sms === false ? null : SMS[s.lang]} preview />
+              <Phone text={sms === false ? null : SMS_TEXT[s.lang]} preview />
             </div>
           )}
 
@@ -93,7 +93,7 @@ export function Assisted() {
           {step === 'entry' && id && <Entry id={id} next={to('correct')} back={to(s.cases[id].stage === 'replied' ? 'reply' : 'read')} />}
 
           {step === 'correct' && id && (
-            s.cases[id].stage === 'resubmitted'
+            s.cases[id].stage === 'resubmitted' || s.cases[id].stage === 'issued'
               ? <div className="stack"><Receipt id={id} /><ExitBox id={id} /></div>
               : <div className="stack"><Notice tone="amber" title={t('Turn the screen to the applicant', 'स्क्रीन अर्जदाराकडे वळवा')}><p>{t('The applicant chooses and confirms. The operator does not confirm for them.', 'अर्जदार स्वतः निवडतात आणि खात्री करतात. ऑपरेटर त्यांच्या वतीने खात्री करत नाहीत.')}</p></Notice><Correction id={id} nav={nav} back={to(s.cases[id].stage === 'replied' ? 'reply' : 'read')} assisted /></div>
           )}
@@ -146,7 +146,7 @@ function SessionBar({ id }: { id: CaseId }) {
 function QuickExit({ id }: { id: CaseId }) {
   const { s } = useStore(), t = useT()
   const [open, setOpen] = useState(false)
-  if (s.session.step === 'alert' || (s.session.step === 'correct' && s.cases[id].stage === 'resubmitted')) return null
+  if (s.session.step === 'alert' || (s.session.step === 'correct' && ['resubmitted', 'issued'].includes(s.cases[id].stage))) return null
   return <><button type="button" id="quick-exit" aria-expanded={open} onClick={() => setOpen(!open)}>{t('Exit and clear', 'बाहेर पडा आणि माहिती पुसा')}</button>{open && <ExitBox id={id} />}</>
 }
 
@@ -179,29 +179,46 @@ function Phone({ text, preview }: { text: string | null; preview?: boolean }) {
   )
 }
 
+/** Returning applicants are found by number, so a shared screen never lists who came before. */
+function Start() {
+  const { s, do: go } = useStore(), t = useT()
+  const [ref, setRef] = useState(''), [missing, setMissing] = useState(false)
+  const find = (v: string) => {
+    const c = Object.values(s.cases).find(x => x.ref.toLowerCase() === v.trim().toLowerCase())
+    if (c) go({ t: 'openCase', id: c.id }); else setMissing(true)
+  }
+  const examples = Object.values(s.cases).filter(c => c.via === 'kendra' && isExample(c.id))
+  return (
+    <div className="two-doors">
+      <section>
+        <h2>{t('New applicant', 'नवीन अर्जदार')}</h2>
+        <p>{t('Ask for permission first, then copy the officer’s remark.', 'आधी परवानगी विचारा, नंतर अधिकाऱ्याचा शेरा लिहा.')}</p>
+        <Btn id="kendra-new" onClick={() => go({ t: 'newSession' })}>{t('Start', 'सुरू करा')}</Btn>
+      </section>
+      <section>
+        <h2>{t('Applicant coming back', 'परत आलेले अर्जदार')}</h2>
+        <div className="find" role="group" onKeyDown={e => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) find(ref) }}>
+          <label htmlFor="kendra-ref">{t('Application number', 'अर्ज क्रमांक')}</label>
+          <div><input id="kendra-ref" value={ref} autoComplete="off" onChange={e => { setRef(e.target.value); setMissing(false) }} /><Btn kind="plain" id="kendra-find" onClick={() => find(ref)}>{t('Open', 'उघडा')}</Btn></div>
+          {missing && <p className="error" role="alert">{t('No application with this number has been started here.', 'या क्रमांकाचा अर्ज इथे सुरू केलेला नाही.')}</p>}
+        </div>
+        {examples.length > 0 && <p className="fine">{t('Examples:', 'नमुने:')} {examples.map(c => <button type="button" className="text-link" key={c.id} data-open={c.id} onClick={() => find(c.ref)}>{c.ref}</button>)}</p>}
+      </section>
+    </div>
+  )
+}
+
 function Away() {
   const { s, do: go } = useStore(), t = useT()
-  const waiting = (['assist', 'assistSeeded'] as const).filter(x => s.cases[x].stage === 'sent' || s.cases[x].stage === 'replied')
-  const texted = waiting.some(x => s.cases[x].stage === 'replied' && s.cases[x].sms)
+  const replied = Object.values(s.cases).some(c => c.via === 'kendra' && c.stage === 'replied' && c.sms)
   return (
     <div className="with-phone">
       <div className="stack">
-        <Notice tone="green" title={t('Session cleared', 'माहिती पुसली आहे')}><p>{t('Nothing from the last applicant is on this computer. Opening a case again needs new permission.', 'आधीच्या अर्जदाराची कोणतीही माहिती या संगणकावर नाही. पुन्हा उघडण्यासाठी नवीन परवानगी लागेल.')}</p></Notice>
-        {waiting.map((id, n) => (
-          <div className="stack" key={id}>
-            {waiting.length > 1 && <h2>{s.cases[id].ref}</h2>}
-            {s.cases[id].stage === 'sent' && <Preview><Btn kind="amber" id={n ? `demo-reply-${id}` : 'demo-reply-assist'} onClick={() => go({ t: 'reply', id })}>{t('Show officer’s reply', 'अधिकाऱ्याचे उत्तर दाखवा')}</Btn></Preview>}
-            {s.cases[id].stage === 'replied' && (
-          <>
-            <p>{s.cases[id].sms ? t('The applicant gets one short message and comes back only now.', 'अर्जदाराला एक छोटा संदेश मिळतो आणि त्यानंतरच त्यांना परत यावे लागते.') : s.cases[id].sms === false ? t('The applicant chose no SMS. The reply waits with the application.', 'अर्जदाराने SMS नको असे सांगितले. उत्तर अर्जासोबत आहे.') : t('No SMS was set up. The reply waits with the application.', 'SMS ची निवड केलेली नाही. उत्तर अर्जासोबत आहे.')}</p>
-            <div className="actions"><Btn id={n ? `returns-${id}` : 'returns'} onClick={() => go({ t: 'session', patch: { step: 'permission2', caseId: id } })}>{t('The applicant returns', 'अर्जदार परत आले आहेत')}</Btn></div>
-          </>
-        )}
-          </div>
-        ))}
-        <Btn kind="link" onClick={() => go({ t: 'session', patch: { step: 'start' } })}>{t('Start with another applicant', 'दुसऱ्या अर्जदारासोबत सुरू करा')}</Btn>
+        <Notice tone="green" title={t('Session cleared', 'माहिती पुसली आहे')}><p>{t('Nothing from the last applicant is on this screen. Opening the application again needs new permission.', 'आधीच्या अर्जदाराची कोणतीही माहिती या स्क्रीनवर नाही. अर्ज पुन्हा उघडण्यासाठी नवीन परवानगी लागेल.')}</p></Notice>
+        <p>{t('The applicant can go home. When the tehsil office replies, those who chose an SMS get one short message.', 'अर्जदार घरी जाऊ शकतात. तहसील कार्यालयाचे उत्तर आल्यावर SMS निवडलेल्यांना एक छोटा संदेश मिळतो.')}</p>
+        <div className="actions"><Btn id="next-applicant" onClick={() => go({ t: 'session', patch: { step: 'start' } })}>{t('Next applicant', 'पुढील अर्जदार')}</Btn></div>
       </div>
-      <Phone text={texted ? SMS[s.lang] : null} />
+      <Phone text={replied ? SMS_TEXT[s.lang] : null} />
     </div>
   )
 }
@@ -216,9 +233,10 @@ function Entry({ id, next, back }: { id: CaseId; next: () => void; back: () => v
       <dl className="facts large">
         <div><dt>{t('Service', 'सेवा')}</dt><dd>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</dd></div>
         <div><dt>{t('Attached under', 'या भागात जोडलेले')}</dt><dd>{c.proofType[s.lang]}</dd></div>
-        <div><dt>{t('Income entered', 'नोंदवलेले उत्पन्न')}</dt><dd>{shown ? t('₹96,000 a year (ninety-six thousand rupees)', 'वार्षिक ₹96,000 (शहाण्णव हजार रुपये)') : <><span aria-hidden="true">₹ ••••••</span> <Btn kind="link" onClick={() => setShown(true)}>{t('Show to the applicant', 'अर्जदाराला दाखवा')}</Btn></>}</dd></div>
+        <div><dt>{t('Application number', 'अर्ज क्रमांक')}</dt><dd>{c.ref}</dd></div>
+        {isExample(id) && <div><dt>{t('Income entered', 'नोंदवलेले उत्पन्न')}</dt><dd>{shown ? t('₹96,000 a year (ninety-six thousand rupees)', 'वार्षिक ₹96,000 (शहाण्णव हजार रुपये)') : <><span aria-hidden="true">₹ ••••••</span> <Btn kind="link" onClick={() => setShown(true)}>{t('Show to the applicant', 'अर्जदाराला दाखवा')}</Btn></>}</dd></div>}
       </dl>
-      <p className="fine">{t('This text view works without downloading the scan. The amount stays hidden until the applicant asks.', 'स्कॅन डाउनलोड न करता ही माहिती वाचता येते. अर्जदाराने सांगेपर्यंत रक्कम लपवलेली असते.')}</p>
+      <p className="fine">{isExample(id) ? t('This text view works without downloading the scan. The amount stays hidden until the applicant asks.', 'स्कॅन डाउनलोड न करता ही माहिती वाचता येते. अर्जदाराने सांगेपर्यंत रक्कम लपवलेली असते.') : t('Read the income, name and address from the open application. Do not type them here.', 'उत्पन्न, नाव आणि पत्ता उघडलेल्या अर्जातून वाचून दाखवा. ते इथे लिहू नका.')}</p>
       {wrong
         ? <Notice tone="rose" title={t('Do not resubmit yet', 'अजून पुन्हा सादर करू नका')}><p>{t('Correct the entry through the usual Aaple Sarkar process first. Nothing has been sent.', 'आधी आपले सरकार पोर्टलवरील नेहमीच्या प्रक्रियेने नोंद दुरुस्त करा. काहीही पाठवलेले नाही.')}</p><Btn kind="link" onClick={() => setWrong(false)}>{t('Check the entry again', 'नोंद पुन्हा तपासा')}</Btn></Notice>
         : <div className="choices" role="group"><button type="button" id="entry-ok" onClick={next}>{t('Yes, it is correct', 'हो, बरोबर आहे')}</button><button type="button" onClick={() => setWrong(true)}>{t('No, something is wrong', 'नाही, चूक आहे')}</button></div>}

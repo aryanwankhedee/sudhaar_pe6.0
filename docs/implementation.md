@@ -9,15 +9,17 @@ This guide is for a department or delivery team that wants to turn the prototype
 | Safety checks | `app/src/engine/validate.ts` | Moves to a server. It has no interface code and no outside dependencies |
 | Decision flow | `app/src/engine/pipeline.ts` | `decide()` is the single entry point for every screen and test |
 | Rule format | `app/src/engine/types.ts` | Service, field, version, dates, source, approval and status for each rule |
+| Published facts | `app/src/service.ts` | Checklist, sources and helpline in one place, with the date each was read |
 | Rule tests | `app/src/engine/releaseTests.ts` | Starting set. Add real, redacted remarks reviewed by Revenue staff |
-| Screens | `app/src/screens/`, `app/src/flows.tsx` | English and Marathi applicant and assisted screens, and the staff console |
+| Screens | `app/src/screens/`, `app/src/flows.tsx` | Applicant, Seva Kendra, tehsil office and help screens in English and Marathi, and the review screens in English |
 
 ## What has to be connected
 
 | System | Today | Needed |
 |---|---|---|
-| Aaple Sarkar applications | Sample cases in `cases.ts` | Read the returned application and remark. Send the correction through the portal's own resubmission step |
-| Officer's queue | A sample reply | Deliver questions to the reviewing officer and return the reply to the same application |
+| Aaple Sarkar applications | Typed in by the applicant or operator | Read the returned application and remark. Send the correction through the portal's own resubmission step |
+| Officer's queue | The tehsil office section, in the same browser tab | Deliver questions to the desk that returned the application. Return the reply, and record which officer sent it |
+| Documents | Held in the browser tab | Upload through the portal's own storage, with its size and file type limits |
 | Rule registry | A fixed list in `rules.ts` | A database with version history, and edit rights for Revenue staff only |
 | AI model | Fixed answers in `assist.ts` | An approved model behind the `AssistLayer` interface. It receives only the redacted remark |
 | SMS | Shown on screen | The portal's existing message service, with the same neutral wording |
@@ -33,11 +35,13 @@ This guide is for a department or delivery team that wants to turn the prototype
 5. Let one person correct a rule and a different person approve it.
 6. Do not reactivate a disabled rule until the new version passes every test and Revenue approves it.
 
-In the prototype, two sample cases switch off one safety check to show recovery from wrong advice. Remove `skipGuard` and `seededAssist` before any real use.
+In the prototype, two sample cases switch off one safety check to show recovery from wrong advice. Remove `skipGuard`, `seededAssist` and the examples in `cases.ts` before any real use.
 
 ## Decisions for the department
 
 - Who owns the rule registry, and who approves changes.
+- Which income proofs are accepted. The published checklist names none, and a list would prevent many returns.
+- How the 15 days are counted when an application is returned.
 - How soon officers should answer questions, and what happens if they do not.
 - Whether asking a question affects the applicant's deadline.
 - Which personal data provisions apply at launch, how consent is recorded, and how long logs are kept.

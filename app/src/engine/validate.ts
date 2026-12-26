@@ -1,3 +1,4 @@
+import { covers } from './rules'
 import type { AssistResult, Check, CheckId, Field, L, Rule, Service, ValidationResult } from './types'
 
 /** LAYER B. Deterministic. Never calls Layer A, never repairs an answer, never suggests a substitute. */
@@ -31,22 +32,33 @@ export function unsupported(shown: L[], rule: Rule | undefined, remark: string):
   return [...found].filter(c => !(inRemark.includes(c) && inRule.includes(c)))
 }
 
+/** A drafted question may mention what the officer already mentioned, and nothing else. */
+export const introduced = (shown: L[], remark: string) => {
+  const inRemark = concepts(remark)
+  return shown.flatMap(l => [...concepts(l.en), ...concepts(l.mr)]).filter(c => !inRemark.includes(c))
+}
+
 /** Filler words that change nothing about the request. Anything else in a remark is treated as a second request. */
 const HARMLESS = new Set(words(`the a an of is are was has been please kindly again to this that your in it uploaded upload submit re send resend give need needs needed
-  bottom top left right upper lower edge side part corner page pages copy scan scanned image file same income proof document
+  bottom top left right upper lower edge side part corner page pages copy scan scanned image file same income proof document show shows showing
   खालची खालचा वरची वरचा डावी उजवी कडा बाजू भाग कोपरा पान पानाचा पानाची पानाचे प्रत स्कॅन कागदपत्र कागदपत्राची पुरावा पुराव्याची त्याच याच तेच
-  उत्पन्नाचा उत्पन्नाच्या आहे गेले गेली गेला कृपया पुन्हा पाठवा अपलोड करा द्या हवे हवी`))
+  उत्पन्नाचा उत्पन्नाच्या आहे गेले गेली गेला कृपया पुन्हा पाठवा अपलोड करा द्या हवे हवी दिसेल अशी असे वाचता येईल कागदपत्राचे पुराव्याचे`))
+/** Naming the flagged document adds nothing new. Naming a different one does. */
+const OWN: Partial<Record<Field, string[]>> = {
+  identity_proof: ['identity', 'id', 'ओळखीचा', 'ओळखीच्या'], address_proof: ['address', 'residence', 'पत्त्याचा', 'पत्त्याच्या'],
+  age_proof: ['age', 'वयाचा', 'वयाच्या'], self_declaration: ['self', 'declaration', 'self-declaration', 'स्वघोषणापत्र', 'स्वघोषणापत्राची'],
+}
 function words(s: string) { return s.split(/[\s.,;:!?।()/-]+/).filter(Boolean) }
 
 /** Fails closed: the quotes must cover the whole remark, name this rule's evidence, and leave nothing unexplained. */
-export function fullyUnderstood(remark: string, quotes: string[], rule: Rule): boolean {
+export function fullyUnderstood(remark: string, quotes: string[], rule: Rule, field: Field): boolean {
   const covered = words(quotes.reduce((r, q) => r.replace(q, ' '), remark)).length === 0
   let text = ` ${words(remark).join(' ')} `, hits = 0
   for (const e of [...rule.evidence].sort((a, b) => b.length - a.length)) {
     const phrase = ` ${norm(e)} `
     while (text.includes(phrase)) { text = text.replace(phrase, ' '); hits++ }
   }
-  return covered && hits > 0 && !remark.includes('?') && words(text).every(w => HARMLESS.has(w))
+  return covered && hits > 0 && !remark.includes('?') && words(text).every(w => HARMLESS.has(w) || !!OWN[field]?.includes(w))
 }
 
 export interface ValidateInput {
@@ -68,7 +80,7 @@ export function validate(i: ValidateInput): ValidationResult {
   add('match', i.rules.length === 1)
   if (rule) {
     add('service', rule.service === i.service)
-    add('field', rule.field === i.field)
+    add('field', covers(rule, i.field))
     add('action', !i.assist || i.assist.action === rule.action)
     add('approval', rule.approval === 'approved')
     add('status', rule.status === 'active')
@@ -79,7 +91,7 @@ export function validate(i: ValidateInput): ValidationResult {
       const remark = norm(i.remark)
       const quotes = i.assist.quotes.map(norm)
       add('quote', quotes.length > 0 && quotes.every(q => q.length > 2 && remark.includes(q)))
-      add('evidence', fullyUnderstood(remark, quotes, rule))
+      add('evidence', fullyUnderstood(remark, quotes, rule, i.field))
     }
     const shown = [rule.instruction, ...(i.assist ? [i.assist.explanation] : [])]
     const clean = unsupported(shown, rule, i.remark).length === 0

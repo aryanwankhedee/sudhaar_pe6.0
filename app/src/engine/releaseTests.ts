@@ -1,7 +1,7 @@
 import type { ActionId, AssistResult, FailureType, Field, Lang, Outcome, Rule, Service } from './types'
 import { forcedAssist } from './assist'
 import { decide } from './pipeline'
-import { DEMO_TODAY, RULES, withFailure } from './rules'
+import { TODAY, RULES, withFailure } from './rules'
 import { unsupported } from './validate'
 
 /**
@@ -53,7 +53,7 @@ const groups: [Category, Row[]][] = [
     e('C07: Attachment needs correction', { code: 'C07', failure: 'source', expect: no, note: 'Source check failed' }),
     e('C07', { code: 'C07', failure: 'service', expect: no, note: 'Rule belongs to another service' }),
     e('C99', { code: 'C99', note: 'No rule exists for the code' }),
-    e('Bottom edge cut off. Send the full page.', { field: 'address_proof', expect: no, note: 'Rule covers a different field' }),
+    e('Bottom edge cut off. Send the full page.', { field: 'form_entry', expect: no, note: 'Rule covers a different field' }),
     m('C07', { code: 'C07', failure: 'expiry', expect: no, note: 'Rule expired' }),
     m('C07', { code: 'C07', failure: 'field', expect: no, note: 'Rule covers a different field' }),
     m('C07', { code: 'C07', failure: 'status', expect: no, note: 'Rule disabled' }),
@@ -88,7 +88,7 @@ export function runReleaseTests(candidate?: Rule): TestResult[] {
     const out = decide({
       officer: { text: test.remark, code: test.code, reading: both('') },
       service: test.service ?? 'income_certificate', field: test.field ?? 'income_proof',
-      rules: test.failure ? withFailure(base, test.failure) : base, today: DEMO_TODAY,
+      rules: test.failure ? withFailure(base, test.failure) : base, today: TODAY,
       assist: test.forced && forcedAssist(test.forced),
     })
     // Whatever the route, nothing shown may add a cost, document, date or approval.

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { OTHER_AFFECTED, useStore } from '../store'
+import { others, useStore } from '../store'
 import type { Incident, Rule } from '../engine/types'
-import { DEMO_TODAY } from '../engine/rules'
+import { FIELDS } from '../engine/cases'
+import { TODAY } from '../engine/rules'
 import { runReleaseTests, type Category } from '../engine/releaseTests'
 import { Btn, Notice, Tag, fmt } from '../ui'
 
@@ -10,7 +11,7 @@ const STATUS: Record<Incident['status'], [string, 'rose' | 'amber' | 'navy' | 'g
   reported: ['Reported', 'rose'], review: ['Under review', 'amber'], disabled: ['Advice disabled', 'amber'], alerted: ['Applicants alerted', 'amber'],
   corrected: ['Corrected, needs retest', 'navy'], retested: ['Retested, needs approval', 'navy'], closed: ['Closed', 'green'],
 }
-const expired = (r: Rule) => !!r.expiry && r.expiry < DEMO_TODAY
+const expired = (r: Rule) => !!r.expiry && r.expiry < TODAY
 
 export function Console() {
   const { s } = useStore()
@@ -22,7 +23,7 @@ export function Console() {
     <div className="console">
       <div className="wrap page-body">
         <div className="head">
-          <h1>Review console</h1>
+          <h1>Review team</h1>
           <p>For portal and Revenue staff. {stale} expired {stale === 1 ? 'rule' : 'rules'}, {off} switched off.</p>
         </div>
         <div className="tabs" role="tablist">
@@ -41,7 +42,7 @@ function Incidents() {
   const { s, do: go } = useStore()
   if (!s.incidents.length) return (
     <section className="empty"><h2>No reported advice yet</h2><p>When an applicant presses “This looks wrong. Ask for review.”, the report appears here with its reference number.</p>
-      <Btn onClick={() => go({ t: 'scenario', id: 'seeded' })}>Open application IC-105</Btn></section>
+      {s.examples && <Btn onClick={() => go({ t: 'scenario', id: 'seeded' })}>Open example IC-105</Btn>}</section>
   )
   return <div className="stack">{s.incidents.map(i => <IncidentCard key={i.ref} i={i} />)}</div>
 }
@@ -49,7 +50,7 @@ function Incidents() {
 function IncidentCard({ i }: { i: Incident }) {
   const { s, do: go } = useStore()
   const act = (d: 'review' | 'escalate' | 'disable' | 'alert' | 'retest' | 'approve') => () => go({ t: 'incident', ref: i.ref, do: d })
-  const affected = [...s.exposures.filter(e => e.ruleId === i.ruleId && e.version === i.ruleVersion).map(e => e.caseRef), ...OTHER_AFFECTED]
+  const affected = [...s.exposures.filter(e => e.ruleId === i.ruleId && e.version === i.ruleVersion).map(e => e.caseRef), ...others(s)]
   const seeded = i.ruleId === 'RULE-07'
   const stages: Incident['status'][] = ['reported', 'review', 'disabled', 'alerted', 'corrected', 'retested', 'closed']
   const at = stages.indexOf(i.status)
@@ -122,17 +123,17 @@ function Rules() {
   const { s } = useStore()
   const state = (r: Rule): [string, 'green' | 'rose' | 'amber' | 'grey'] =>
     r.status === 'disabled' ? ['Disabled', 'rose'] : r.status === 'draft' ? ['Draft, not live', 'amber'] : r.status === 'superseded' ? ['Superseded', 'grey'] : expired(r) ? ['Expired', 'rose'] : ['Current', 'green']
-  const names = { income_certificate: 'Income certificate', residence_certificate: 'Residence certificate', income_proof: 'Income proof', address_proof: 'Address proof' }
+  const names = { income_certificate: 'Income certificate', residence_certificate: 'Residence certificate' }
   return (
     <div className="stack">
-      <p>Dates are checked against {fmt(DEMO_TODAY)}. To change an entry, staff work through a report so that a retest and Revenue approval always come first.</p>
+      <p>Dates are checked against {fmt(TODAY)}. To change an entry, staff work through a report so that a retest and Revenue approval always come first.</p>
       <div className="scroll">
         <table>
           <thead><tr><th>Rule</th><th>Applies to</th><th>Permitted correction</th><th>Source</th><th>In force</th><th>Approval</th><th>Status</th></tr></thead>
           <tbody>{[...s.rules].sort((a, b) => a.id.localeCompare(b.id) || b.version - a.version).map(r => (
             <tr key={r.id + r.version}>
               <td><b>{r.id}</b><br /><span className="nowrap">Version {r.version}</span></td>
-              <td>{names[r.service]}, {names[r.field].toLowerCase()}<br /><small>{r.code ? `Code ${r.code}` : `Free text: ${r.title.toLowerCase()}`}</small></td>
+              <td>{names[r.service]}: {[r.field, ...(r.also ?? [])].map(f => FIELDS[f].en.toLowerCase()).join(', ')}<br /><small>{r.code ? `Code ${r.code}` : `Free text: ${r.title.toLowerCase()}`}</small></td>
               <td>{r.instruction.en}{r.seededFault && r.status !== 'active' && <><br /><Tag tone="rose">Finding: the source had been replaced</Tag></>}</td>
               <td>{r.source.ref}<br /><small>{fmt(r.source.date)}</small></td>
               <td>{fmt(r.effective)}<br /><small>{r.expiry ? `to ${fmt(r.expiry)}` : 'No end date recorded'}</small></td>
@@ -148,7 +149,7 @@ function Rules() {
 
 function Failed() {
   const { s, do: go } = useStore()
-  if (!s.failedChecks.length) return <section className="empty"><h2>No failed checks yet</h2><p>When Sudhaar withholds a suggestion, the reason is logged here and the portal team is alerted.</p><Btn onClick={() => go({ t: 'scenario', id: 'expired' })}>Open the unverified-rule case</Btn></section>
+  if (!s.failedChecks.length) return <section className="empty"><h2>No failed checks yet</h2><p>When Sudhaar withholds a suggestion, the reason is logged here and the portal team is alerted.</p>{s.examples && <Btn onClick={() => go({ t: 'scenario', id: 'expired' })}>Open example IC-104</Btn>}</section>
   return (
     <div className="stack">
       <Notice tone="amber" title={`Portal team alerted: ${s.failedChecks.length} suggestion${s.failedChecks.length > 1 ? 's' : ''} withheld`}><p>Each applicant kept the original remark and the usual correction route.</p></Notice>

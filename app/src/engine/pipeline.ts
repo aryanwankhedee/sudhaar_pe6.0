@@ -1,7 +1,7 @@
 import type { AssistLayer, AssistResult, Field, L, OfficerText, Outcome, Rule, Service } from './types'
-import { DECK_QUESTION, redact, simulatedAssist } from './assist'
-import { live } from './rules'
-import { norm, unsupported, validate } from './validate'
+import { questionFor, redact, simulatedAssist } from './assist'
+import { covers, live } from './rules'
+import { introduced, norm, unsupported, validate } from './validate'
 
 export interface DecideInput {
   officer: OfficerText
@@ -27,7 +27,7 @@ const isText = (l: unknown): l is L => typeof (l as L)?.en === 'string' && typeo
 function safely(run: () => AssistResult): AssistResult | null {
   try {
     const a = run()
-    return a && Array.isArray(a.quotes) && a.quotes.every(q => typeof q === 'string') && isText(a.explanation) && isText(a.draftQuestion) && (a.action === null || (typeof a.action === 'string' && !!a.explanation.en.trim() && !!a.explanation.mr.trim())) ? a : null
+    return a && Array.isArray(a.quotes) && a.quotes.every(q => typeof q === 'string') && isText(a.explanation) && isText(a.draftQuestion) && (a.missing === undefined || isText(a.missing)) && (a.action === null || (typeof a.action === 'string' && !!a.explanation.en.trim() && !!a.explanation.mr.trim())) ? a : null
   } catch { return null }
 }
 
@@ -38,15 +38,18 @@ function safely(run: () => AssistResult): AssistResult | null {
 export function decide(i: DecideInput): Outcome {
   const rules = live(i.rules)
   const remark = redact(i.officer.text)
-  const ask = (aiUsed: boolean, draft: L = DECK_QUESTION): Outcome => ({
+  const standard = questionFor(i.field)
+  /** Prefers a rule written for this exact service and part. If there is none, the checks say what is wrong. */
+  const fitting = (r: Rule[]) => { const own = r.filter(x => x.service === i.service && covers(x, i.field)); return own.length ? own : r }
+  const ask = (aiUsed: boolean, draft: L = standard, missing?: L): Outcome => ({
     kind: 'ask', aiUsed, draft,
-    missing: norm(i.officer.text).includes('income proof insufficient') || i.officer.text.includes('पुरावा अपुरा') ? MISSING_INCOME : MISSING_ANY,
+    missing: missing ?? (norm(i.officer.text).includes('income proof insufficient') || i.officer.text.includes('पुरावा अपुरा') ? MISSING_INCOME : MISSING_ANY),
   })
   const base = { service: i.service, field: i.field, today: i.today, remark }
 
   // Known code: fixed rule, no AI call, but every rule check still applies.
   if (i.officer.code) {
-    const found = rules.filter(r => r.code === i.officer.code)
+    const found = fitting(rules.filter(r => r.code === i.officer.code))
     if (found.length) {
       const label = found[0].codeLabel ?? ''
       const extra = norm(i.officer.text).replace(norm(i.officer.code), '').replace(norm(label), '').replace(/[\s.:,।-]/g, '')
@@ -60,14 +63,15 @@ export function decide(i: DecideInput): Outcome {
 
   const a = safely(() => (i.assist ?? simulatedAssist).interpret({ remark, field: i.field, rules }))
   if (!a) return { kind: 'withheld', aiUsed: true, checks: [{ id: 'answer', pass: false }], failed: ['answer'] }
-  const draftIsSafe = unsupported([a.draftQuestion], undefined, remark).length === 0
-  const draft = draftIsSafe ? a.draftQuestion : DECK_QUESTION
-  const sameAction = rules.filter(r => a.action && r.action === a.action && r.evidence.length)
+  const draftIsSafe = introduced([a.draftQuestion, ...(a.missing ? [a.missing] : [])], i.officer.text).length === 0
+  const draft = draftIsSafe ? a.draftQuestion : standard
+  const missing = draftIsSafe ? a.missing : undefined
+  const sameAction = fitting(rules.filter(r => a.action && r.action === a.action && r.evidence.length))
   if (!sameAction.length || a.action === 'ask_officer') {
     // No rule covers this. Ask, unless the AI text itself carries a cost, document, date or approval.
     return unsupported([a.explanation], undefined, remark).length
       ? { kind: 'withheld', aiUsed: true, checks: [{ id: 'guard', pass: false }], failed: ['guard'] }
-      : ask(true, draft)
+      : ask(true, draft, missing)
   }
 
   // Rules are found by action first, so the checks can report a wrong service or field.

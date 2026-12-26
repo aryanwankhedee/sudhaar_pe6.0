@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
-import type { CaseId, CheckId, L, Lang, Outcome } from './engine/types'
+import { useEffect, useRef, useState } from 'react'
+import type { Application, CaseId, CheckId, Direct, L, Lang, Outcome } from './engine/types'
+import { deskName, directOf, isDocument, isExample } from './engine/cases'
 import { decide } from './engine/pipeline'
-import { DEMO_TODAY } from './engine/rules'
+import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
-import { AiCard, Btn, Checks, Decision, Preview, LangSwitch, ModelInput, Notice, Officer, Page, fmt, ReportButton, ReportReceipt, RuleCard } from './ui'
+import { AiCard, Btn, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, Page, fmt, ReportButton, ReportReceipt, RuleCard } from './ui'
 
 /** Where the shared pieces send the applicant next. Online uses pages; assisted uses its own steps. */
 export interface Nav { ask: () => void; correct: () => void; usual: () => void }
@@ -14,7 +15,7 @@ export function draftFor(s: State, id: CaseId): L | null {
   if (o.kind === 'ask') return o.draft
   const c = s.cases[id]
   if (id !== 'seeded' && id !== 'assistSeeded') return null
-  const plain = decide({ officer: c.remark, service: c.service, field: c.field, rules: s.rules.filter(r => r.id !== 'RULE-07'), today: DEMO_TODAY })
+  const plain = decide({ officer: c.remark, service: c.service, field: c.field, rules: s.rules.filter(r => r.id !== 'RULE-07'), today: TODAY })
   return plain.kind === 'ask' ? plain.draft : null
 }
 
@@ -40,6 +41,9 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
     )
   }
 
+  const direct = directOf(c)
+  if (direct) return <Instructed c={c} direct={direct} nav={nav} />
+
   const withdrawn = (c.alerted && (o.kind === 'ask' || o.kind === 'withheld')) || (o.kind === 'withheld' && o.failed.includes('status') && id !== 'expired')
   return (
     <div className="stack">
@@ -56,8 +60,8 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
           {o.kind === 'rule' && (
             <>
               <RuleCard rule={o.rule} />
-              <p>{t('This applies to the attachment marked “Income proof”. Open it, choose a page and check it yourself. Nothing is sent until you confirm.', 'ही सूचना “उत्पन्नाचा पुरावा” या जोडलेल्या कागदपत्रासाठी आहे. ते उघडा, पान निवडा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.')}</p>
-              <div className="actions"><Btn onClick={nav.correct}>{t('Open the flagged attachment', 'शेरा असलेले कागदपत्र उघडा')}</Btn></div>
+              <p>{t(`This applies to the document attached as “${c.proofType.en}”. Choose a new copy and check it yourself. Nothing is sent until you confirm.`, `ही सूचना “${c.proofType.mr}” म्हणून जोडलेल्या कागदपत्रासाठी आहे. नवीन प्रत निवडा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.`)}</p>
+              <div className="actions"><Btn id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
             </>
           )}
           {o.kind === 'explain' && (
@@ -66,23 +70,53 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
                 <p>{o.explanation[s.lang]}</p>
               </AiCard>
               <RuleCard rule={o.rule} />
-              <div className="actions"><Btn onClick={nav.correct}>{t('Open the flagged attachment', 'शेरा असलेले कागदपत्र उघडा')}</Btn></div>
+              <div className="actions"><Btn id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
             </>
           )}
           {o.kind === 'ask' && (
             <>
               <AiCard title={t('What is missing from the remark', 'शेऱ्यात काय सांगितलेले नाही')}><p>{o.missing[s.lang]}</p></AiCard>
-              {!assisted && <div className="actions"><Btn onClick={nav.ask}>{t('Ask what to correct', 'काय दुरुस्त करायचे ते विचारा')}</Btn><Usual onClick={nav.usual} /></div>}
+              {!assisted && <div className="actions"><Btn id="to-ask" onClick={nav.ask}>{t('Ask what to correct', 'काय दुरुस्त करायचे ते विचारा')}</Btn><Usual onClick={nav.usual} /></div>}
             </>
           )}
           {o.kind === 'withheld' && <Withheld id={id} o={o} nav={nav} />}
           <div className="under">
+            <Checklist field={c.field} />
             {o.kind !== 'ask' && <Checks checks={o.checks} open={o.kind === 'withheld'} />}
             <ModelInput remark={officer.text} used={o.aiUsed} />
             {(o.kind === 'rule' || o.kind === 'explain') && <ReportButton id={id} viaOperator={assisted} />}
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** The office picked an exact correction, so there is nothing to interpret and no AI is involved. */
+function Instructed({ c, direct, nav }: { c: Application; direct: Direct; nav: Nav }) {
+  const { s } = useStore(), t = useT(), detail = direct.detail[s.lang]
+  const title = {
+    document: t(`Attach this document: ${detail}`, `हे कागदपत्र जोडा: ${detail}`), entry: t(`Correct this entry: ${detail}`, `ही नोंद दुरुस्त करा: ${detail}`),
+    visit: t(`Visit the office and bring: ${detail}`, `कार्यालयात या आणि सोबत आणा: ${detail}`), wait: t('You do not need to do anything now', 'तुम्हाला आता काहीही करायचे नाही'),
+  }[direct.kind]
+  const more = {
+    document: t('Choose the file and check it yourself. Nothing is sent until you confirm.', 'फाइल निवडा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.'),
+    entry: t('Write the corrected entry and check it yourself. Nothing is sent until you confirm.', 'दुरुस्त नोंद लिहा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.'),
+    visit: t('Take your application number and this message with you. The office will update the application after your visit.', 'अर्ज क्रमांक आणि हा संदेश सोबत ठेवा. तुम्ही येऊन गेल्यावर कार्यालय अर्जात नोंद करेल.'),
+    wait: `${detail} ${t('The application stays with the office. Any change will show here.', 'अर्ज कार्यालयाकडेच आहे. काही बदल झाल्यास इथे दिसेल.')}`,
+  }[direct.kind]
+  return (
+    <div className="stack">
+      <section className="rule-card">
+        <h3>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</h3>
+        <p className="instruction">{title}</p>
+        <p>{more}</p>
+        <p className="fine">{t(`Chosen by the ${deskName(c).en}. AI was not used.`, `${deskName(c).mr} येथून दिलेली सूचना. AI वापरलेले नाही.`)}</p>
+      </section>
+      <div className="actions">
+        {(direct.kind === 'document' || direct.kind === 'entry') && <Btn id="to-correct" onClick={nav.correct}>{direct.kind === 'entry' ? t('Correct the entry', 'नोंद दुरुस्त करा') : t('Attach the document', 'कागदपत्र जोडा')}</Btn>}
+        <Btn kind="plain" onClick={nav.ask}>{t('Ask about this', 'याबद्दल विचारा')}</Btn>
+      </div>
     </div>
   )
 }
@@ -109,11 +143,8 @@ function Unsafe({ id, o, assisted, nav }: { id: CaseId; o: Extract<Outcome, { ki
   const c = s.cases[id]
   return (
     <section className="unsafe">
-      <Preview more>
-        <p><b>{t('About this case', 'या अर्जाबद्दल')}:</b> {t('The rule entry behind this suggestion is out of date, but its record still looks current. The cost and document check normally blocks it. We switched that check off for this case only, to show what an applicant can do.', 'या सूचनेमागील नियम जुना आहे, पण नोंदीत तो सध्याचा दिसतो. खर्च आणि कागदपत्रांची तपासणी एरवी अशी सूचना अडवते. अर्जदार काय करू शकतात हे दाखवण्यासाठी ती तपासणी फक्त या अर्जासाठी बंद केली आहे.')}</p>
-      </Preview>
       <div className="versus">
-        <div className="said"><small>{t('The officer said', 'अधिकाऱ्याचे म्हणणे')}</small><p lang="en">“{c.remark.text}”</p></div>
+        <div className="said"><small>{t('The officer said', 'अधिकाऱ्याचे म्हणणे')}</small><p>“{c.remark.text}”</p></div>
         <div className="suggested"><small>{t('AI suggestion', 'AI ची सूचना')}</small><p>“{o.explanation[s.lang]}”</p></div>
       </div>
       <p className="compare">{t('Compare the two before you act. Did the officer ask for this?', 'काही करण्यापूर्वी दोन्हींची तुलना करा. अधिकाऱ्याने हे मागितले आहे का?')}</p>
@@ -128,7 +159,7 @@ function Unsafe({ id, o, assisted, nav }: { id: CaseId; o: Extract<Outcome, { ki
 /** Question editor, waiting state and reply. Used by both the online and the assisted route. */
 export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
-  const c = s.cases[id], ai = c.reply || c.earlier.length ? null : draftFor(s, id)
+  const c = s.cases[id], ai = c.reply || c.direct ? null : draftFor(s, id)
   const changed = (l: Lang) => !!c.draft[l]?.trim() && c.draft[l] !== ai?.[l]
   // Opens on the version the applicant has already edited, whichever language that was in.
   const [lang, setLang] = useState<Lang>(() => (!changed(s.lang) && changed(s.lang === 'en' ? 'mr' : 'en') ? (s.lang === 'en' ? 'mr' : 'en') : s.lang))
@@ -159,13 +190,12 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
   if (c.stage === 'sent') {
     return (
       <div className="stack">
-        <Notice tone="green" title={t('Question sent. Waiting for the officer’s reply.', 'प्रश्न पाठवला आहे. अधिकाऱ्याच्या उत्तराची प्रतीक्षा आहे.')}>
-          <p>{t('If the officer replies, it will appear here with this application.', 'अधिकाऱ्याने उत्तर दिल्यास ते याच अर्जासोबत इथे दिसेल.')}</p>
+        <Notice tone="green" title={t(`Question sent to the ${deskName(c).en}`, `प्रश्न पाठवला आहे: ${deskName(c).mr}`)}>
+          <p>{t('The reply will appear here, with this application.', 'उत्तर याच अर्जासोबत इथे दिसेल.')}</p>
         </Notice>
         <Sent id={id} />
         <p>{t('We cannot say when the officer will reply. Asking does not extend a deadline, and you can still use the usual process.', 'अधिकारी कधी उत्तर देतील हे आम्ही सांगू शकत नाही. प्रश्न विचारल्याने मुदत वाढत नाही. तुम्ही नेहमीच्या प्रक्रियेनेही पुढे जाऊ शकता.')}</p>
         <div className="actions"><Usual onClick={nav.usual} /></div>
-        {!assisted && <Preview><Btn kind="amber" id="demo-reply" onClick={() => go({ t: 'reply', id })}>{t('Show officer’s reply', 'अधिकाऱ्याचे उत्तर दाखवा')}</Btn></Preview>}
       </div>
     )
   }
@@ -211,9 +241,9 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
   )
 }
 
-const Sent = ({ id }: { id: CaseId }) => {
+export const Sent = ({ id }: { id: CaseId }) => {
   const { s } = useStore(), t = useT(), { sent: q, earlier } = s.cases[id]
-  if (!q) return null
+  if (!q && !earlier.length) return null
   return (
     <>
       {earlier.length > 0 && (
@@ -222,33 +252,77 @@ const Sent = ({ id }: { id: CaseId }) => {
           {earlier.map((e, i) => (
             <div key={i}>
               <p><b>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}:</b> “{e.question}”</p>
-              <p><b>{t('Officer’s reply', 'अधिकाऱ्याचे उत्तर')}:</b> <q lang="en">{e.reply.text}</q> <small>{e.at}</small></p>
+              <p><b>{t('Officer’s reply', 'अधिकाऱ्याचे उत्तर')}:</b> <q>{e.reply.text}</q> <small>{e.at}</small></p>
             </div>
           ))}
         </details>
       )}
-      <section className="sent">
+      {q && <section className="sent">
         <header><span>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}</span><small>{q.at}</small></header>
         <p>“{q.text}”</p>
-      </section>
+      </section>}
     </>
   )
 }
 
-/** Correction: the applicant opens the attachment, chooses, compares and confirms. */
+const readable = (n: number) => n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`
+const MAX_MB = 20
+
+/** A file from this device. It is previewed here and never uploaded. */
+function FilePicker({ c }: { c: Application }) {
+  const { do: go } = useStore(), t = useT()
+  const [problem, setProblem] = useState(''), [wide, setWide] = useState<number>()
+  const input = useRef<HTMLInputElement>(null)
+  const take = (f?: File) => {
+    if (!f) return
+    const image = f.type.startsWith('image/')
+    if (!image && f.type !== 'application/pdf') return setProblem(t('Choose a photo or a PDF.', 'फोटो किंवा PDF निवडा.'))
+    if (f.size > MAX_MB * 1024 * 1024) return setProblem(t(`Choose a file smaller than ${MAX_MB} MB.`, `${MAX_MB} MB पेक्षा लहान फाइल निवडा.`))
+    setProblem(''); setWide(undefined)
+    go({ t: 'attach', id: c.id, file: { name: f.name, size: f.size, image, url: URL.createObjectURL(f) } })
+  }
+  return (
+    <div className="picker">
+      {c.file ? <FileView c={c} onWidth={setWide} /> : <p>{t('Choose a photo or PDF from this device. Nothing is sent until you confirm.', 'या फोन किंवा संगणकावरून फोटो किंवा PDF निवडा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.')}</p>}
+      {wide !== undefined && wide < 900 && <p className="error">{t('This photo is small, so fine print may be hard to read. Zoom in and check it, or take the photo again in good light.', 'हा फोटो लहान आहे, त्यामुळे बारीक अक्षरे वाचता येणार नाहीत. मोठा करून तपासा किंवा चांगल्या प्रकाशात पुन्हा फोटो काढा.')}</p>}
+      <input ref={input} type="file" id="file" className="hidden-file" accept="image/*,application/pdf" aria-label={t('Choose a file', 'फाइल निवडा')} onChange={e => { take(e.target.files?.[0]); e.target.value = '' }} />
+      <Btn kind="plain" id="choose-file" onClick={() => input.current?.click()}>{c.file ? t('Choose another file', 'दुसरी फाइल निवडा') : t('Choose a file', 'फाइल निवडा')}</Btn>
+      {problem && <p className="error" role="alert">{problem}</p>}
+    </div>
+  )
+}
+
+/** What the applicant attached: a real file, a drawn example page or a corrected entry. */
+export function FileView({ c, onWidth }: { c: Application; onWidth?: (n: number) => void }) {
+  const t = useT()
+  if (c.file) return (
+    <figure className="file">
+      {c.file.image && <img src={c.file.url} alt={t('The file you chose', 'निवडलेली फाइल')} onLoad={e => onWidth?.(Math.min(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))} />}
+      <figcaption><b>{c.file.name}</b> <small>{readable(c.file.size)}</small></figcaption>
+      {!c.file.image && <p className="fine">{t('Open the PDF on this device to check every page.', 'सर्व पाने तपासण्यासाठी ही PDF या उपकरणावर उघडा.')}</p>}
+    </figure>
+  )
+  if (c.fix) return <dl className="facts"><div><dt>{t('Entry', 'नोंद')}</dt><dd>{c.fix.entry}</dd></div><div><dt>{t('Should say', 'असे हवे')}</dt><dd>{c.fix.value}</dd></div></dl>
+  if (c.replacement) return <Page kind={c.replacement} label={c.replacement === 'other' ? t('A different document', 'वेगळे कागदपत्र') : t('Same proof, new copy', 'तोच पुरावा, नवीन प्रत')} />
+  return null
+}
+
+/** Correction: the applicant chooses, compares and confirms. */
 export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () => void; nav: Nav; assisted?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
-  const c = s.cases[id], o = outcomeFor(s, id)
+  const c = s.cases[id], o = outcomeFor(s, id), direct = directOf(c)
   const [same, setSame] = useState(false), [matches, setMatches] = useState(false)
-  const guided = !c.usualRoute && (o.kind === 'rule' || o.kind === 'explain') && !(o.kind === 'explain' && o.bypassed) && !isReported(s, id, o)
-  useEffect(() => { setSame(false); setMatches(false) }, [c.replacement])
-  if (c.stage === 'resubmitted') return <Receipt id={id} />
+  const asked = !c.usualRoute && (direct?.kind === 'document' || direct?.kind === 'entry') ? direct : undefined
+  const guided = !c.usualRoute && !direct && (o.kind === 'rule' || o.kind === 'explain') && !(o.kind === 'explain' && o.bypassed) && !isReported(s, id, o)
+  useEffect(() => { setSame(false); setMatches(false) }, [c.replacement, c.file, c.fix])
+  if (c.stage === 'resubmitted' || c.stage === 'issued') return <Receipt id={id} />
 
   const officer = c.reply?.text ?? c.remark
-  if (!guided && !c.usualRoute) {
+  const words = <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} />
+  if (!guided && !c.usualRoute && !asked) {
     return (
       <div className="stack">
-        <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} />
+        {words}
         <Notice tone="rose" title={t('There is no approved instruction to follow here right now', 'सध्या इथे पाळण्यासाठी मंजूर सूचना नाही')}>
           <p>{t('Sudhaar’s suggestion is not available. The officer’s words above still stand.', 'सुधारची सूचना उपलब्ध नाही. अधिकाऱ्याचे वर दिलेले शब्द कायम आहेत.')}</p>
         </Notice>
@@ -256,69 +330,95 @@ export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () =
       </div>
     )
   }
+  const entry = asked ? asked.kind === 'entry' : !isDocument(c.field)
   const damage = guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : 'blurred') : 'plain'
-  const wrongType = guided && c.replacement === 'other'
-  const ready = !!c.replacement && !wrongType && (same || !guided) && matches
+  const wrongType = guided && !c.file && c.replacement === 'other'
+  const chosen = entry ? !!c.fix?.entry.trim() && !!c.fix.value.trim() : !!c.file || !!c.replacement
+  const samples = isExample(id) && !c.file
+  const setFix = (p: Partial<NonNullable<Application['fix']>>) => go({ t: 'fix', id, fix: { entry: c.fix?.entry ?? asked?.detail[s.lang] ?? '', value: c.fix?.value ?? '', ...p } })
   return (
     <div className="stack">
-      <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} />
+      {words}
       {guided && (o.kind === 'rule' || o.kind === 'explain')
         ? <p className="follow"><small>{t('Approved instruction', 'मंजूर सूचना')}</small> {o.rule.instruction[s.lang]} <small>{o.rule.id} v{o.rule.version}</small></p>
-        : <Notice tone="amber" title={t('Usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया')}><p>{t('Sudhaar is not suggesting a correction. Use the officer’s remark to decide what to attach.', 'सुधार कोणतीही दुरुस्ती सुचवत नाही. काय जोडायचे ते अधिकाऱ्याच्या शेऱ्यावरून ठरवा.')}</p></Notice>}
+        : asked ? <p className="follow"><small>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</small> {entry ? t('Correct this entry', 'ही नोंद दुरुस्त करा') : t('Attach this document', 'हे कागदपत्र जोडा')}: {asked.detail[s.lang]}</p>
+        : <Notice tone="amber" title={t('Usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया')}><p>{t('Sudhaar is not suggesting a correction. Use the officer’s remark to decide what to change.', 'सुधार कोणतीही दुरुस्ती सुचवत नाही. काय बदलायचे ते अधिकाऱ्याच्या शेऱ्यावरून ठरवा.')}</p></Notice>}
 
-      <div className="compare-pages">
-        <div>
-          <h2>{t('Current attachment', 'आता जोडलेले कागदपत्र')}</h2>
-          <Page kind={damage} label={t('Income proof, page 1', 'उत्पन्नाचा पुरावा, पान 1')} />
-          <p className="fine">{damage === 'plain' ? t('Outline only, not a scan.', 'ही फक्त रूपरेषा आहे, स्कॅन नाही.') : t('Outline based on the officer’s words. Sudhaar has not looked at the file.', 'अधिकाऱ्याच्या शब्दांवरून काढलेले चित्र. सुधारने फाइल तपासलेली नाही.')}</p>
+      {entry ? (
+        <div className="fix">
+          <label htmlFor="fix-entry">{t('Entry to correct', 'दुरुस्त करायची नोंद')}</label>
+          <input id="fix-entry" value={c.fix?.entry ?? asked?.detail[s.lang] ?? ''} maxLength={80} onChange={e => setFix({ entry: e.target.value })} />
+          <label htmlFor="fix-value">{t('What it should say', 'तिथे काय असायला हवे')}</label>
+          <input id="fix-value" value={c.fix?.value ?? ''} maxLength={120} onChange={e => setFix({ value: e.target.value })} />
+          <p className="fine">{t('Write it exactly as it appears on your document.', 'तुमच्या कागदपत्रावर आहे तसेच लिहा.')}</p>
         </div>
-        <div>
-          <h2>{t('Your replacement', 'तुमचे नवीन पान')}</h2>
-          {c.replacement ? (
-            <>
-              <Page kind={c.replacement === 'other' ? 'other' : 'full'} label={c.replacement === 'other' ? t('A different document', 'वेगळे कागदपत्र') : damage === 'blurred' ? t('Same proof, readable copy', 'तोच पुरावा, वाचता येणारी प्रत') : t('Same proof, full page', 'तोच पुरावा, पूर्ण पान')} />
-              <Btn kind="link" onClick={() => go({ t: 'pick', id })}>{t('Choose again', 'पुन्हा निवडा')}</Btn>
-            </>
-          ) : (
-            <div className="picker">
-              <p>{t('Choose from your saved documents. Nothing is sent until you confirm.', 'तुमच्या जतन केलेल्या कागदपत्रांतून निवडा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.')}</p>
-              <Btn kind="plain" id="pick-full" onClick={() => go({ t: 'pick', id, page: 'full' })}>{damage === 'blurred' ? t('Same proof, readable copy', 'तोच पुरावा, वाचता येणारी प्रत') : t('Same proof, full page', 'तोच पुरावा, पूर्ण पान')}</Btn>
-              <Btn kind="plain" onClick={() => go({ t: 'pick', id, page: 'other' })}>{t('A different document', 'वेगळे कागदपत्र')}</Btn>
+      ) : (
+        <div className="compare-pages">
+          {!asked && (
+            <div>
+              <h2>{t('Attached now', 'आता जोडलेले')}</h2>
+              <Page kind={damage} label={c.proofType[s.lang]} />
+              <p className="fine">{damage === 'plain' ? t('A drawing, not your file.', 'हे फक्त चित्र आहे, तुमची फाइल नाही.') : t('A drawing of the problem the officer described. Sudhaar has not seen your file.', 'अधिकाऱ्याने सांगितलेल्या अडचणीचे चित्र. सुधारने तुमची फाइल पाहिलेली नाही.')}</p>
             </div>
           )}
+          <div>
+            <h2>{t('Your new copy', 'तुमची नवीन प्रत')}</h2>
+            {samples && c.replacement
+              ? <><FileView c={c} /><Btn kind="link" onClick={() => go({ t: 'pick', id })}>{t('Choose again', 'पुन्हा निवडा')}</Btn></>
+              : <FilePicker c={c} />}
+            {samples && !c.replacement && (
+              <div className="samples">
+                <p className="fine">{t('Or use an example page', 'किंवा नमुना पान वापरा')}</p>
+                <Btn kind="link" id="pick-full" onClick={() => go({ t: 'pick', id, page: 'full' })}>{damage === 'blurred' ? t('Same proof, readable copy', 'तोच पुरावा, वाचता येणारी प्रत') : t('Same proof, full page', 'तोच पुरावा, पूर्ण पान')}</Btn>
+                <Btn kind="link" id="pick-other" onClick={() => go({ t: 'pick', id, page: 'other' })}>{t('A different document', 'वेगळे कागदपत्र')}</Btn>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {wrongType && (
         <Notice tone="rose" title={t('This instruction keeps the same proof type', 'या सूचनेत पुराव्याचा प्रकार तोच ठेवायचा आहे')}>
           <p>{t('You chose a document filed under a different type. Choose the same proof, or ask the officer if a different document is needed.', 'तुम्ही वेगळ्या प्रकारचे कागदपत्र निवडले आहे. आधीचाच पुरावा निवडा किंवा वेगळे कागदपत्र हवे का ते अधिकाऱ्याला विचारा.')}</p>
         </Notice>
       )}
-      {c.replacement && !wrongType && (
+      {chosen && !wrongType && (
         <section className="confirm">
           <h2>{assisted ? t('Applicant: check before you confirm', 'अर्जदार: खात्री करण्यापूर्वी तपासा') : t('Check before you confirm', 'खात्री करण्यापूर्वी तपासा')}</h2>
-          {guided && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{t('This is the same proof, in the same place in my application.', 'हा तोच पुरावा आहे आणि अर्जात त्याच ठिकाणी आहे.')}</label>}
+          {!entry && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{guided ? t('This is the same document as before. All four corners show and every line can be read.', 'हे आधीचेच कागदपत्र आहे. चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.') : t('This is the right document. All four corners show and every line can be read.', 'हे योग्य कागदपत्र आहे. चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
           <label className="tick"><input type="checkbox" id={`match-${id}`} checked={matches} onChange={e => setMatches(e.target.checked)} />{c.reply ? t('I have checked that this correction matches the officer’s response.', 'ही दुरुस्ती अधिकाऱ्याच्या उत्तराशी जुळते हे मी तपासले आहे.') : t('I have checked that this correction matches the officer’s remark.', 'ही दुरुस्ती अधिकाऱ्याच्या शेऱ्याशी जुळते हे मी तपासले आहे.')}</label>
           <p className="fine">{t('Nothing has been uploaded or sent yet.', 'अजून काहीही अपलोड केलेले किंवा पाठवलेले नाही.')}</p>
           <div className="actions">
-            <Btn id="resubmit" disabled={!ready} onClick={() => go({ t: 'resubmit', id })}>{t('Confirm and resubmit my application', 'खात्री करून माझा अर्ज पुन्हा सादर करा')}</Btn>
+            <Btn id="resubmit" disabled={!matches || (!entry && !same)} onClick={() => go({ t: 'resubmit', id })}>{t('Confirm and resubmit my application', 'खात्री करून माझा अर्ज पुन्हा सादर करा')}</Btn>
             <Btn kind="plain" onClick={back}>{t('Not now', 'आत्ता नको')}</Btn>
           </div>
         </section>
       )}
-      {!c.replacement && <div className="actions"><Btn kind="plain" onClick={back}>{t('Go back', 'मागे जा')}</Btn></div>}
+      {!chosen && <div className="actions"><Btn kind="plain" onClick={back}>{t('Go back', 'मागे जा')}</Btn></div>}
     </div>
   )
 }
 
 export function Receipt({ id }: { id: CaseId }) {
   const { s } = useStore(), t = useT(), c = s.cases[id]
+  if (c.stage === 'issued') return <Issued />
   return (
     <section className="receipt">
       <h2>{t('Resubmitted for review', 'अर्ज तपासणीसाठी पुन्हा सादर झाला')}</h2>
       <p className="ref"><small>{t('Receipt number', 'पावती क्रमांक')}</small><strong>{c.receipt}</strong></p>
-      <p>{t('You confirmed this yourself. The Revenue Department will review it. This is not an approval.', 'तुम्ही स्वतः खात्री केली आहे. महसूल विभाग आता अर्ज तपासेल. ही मंजुरी नाही.')}</p>
+      <p>{t(`You confirmed this yourself. It is now with the ${deskName(c).en} for review. This is not an approval.`, `तुम्ही स्वतः खात्री केली आहे. अर्ज आता तपासणीसाठी गेला आहे: ${deskName(c).mr}. ही मंजुरी नाही.`)}</p>
+      <div className="sent-file"><FileView c={c} /></div>
       <p className="fine">{t('Same application:', 'तोच अर्ज:')} {c.ref}.</p>
+    </section>
+  )
+}
+
+export function Issued() {
+  const t = useT()
+  return (
+    <section className="receipt" id="issued">
+      <h2>{t('Your income certificate is issued', 'तुमचे उत्पन्न प्रमाणपत्र तयार आहे')}</h2>
+      <p>{t('The Nayab Tahsildar has approved the application. Download the digitally signed certificate from your Aaple Sarkar account.', 'नायब तहसीलदार यांनी अर्ज मंजूर केला आहे. डिजिटल स्वाक्षरी असलेले प्रमाणपत्र तुमच्या आपले सरकार खात्यातून डाउनलोड करा.')}</p>
     </section>
   )
 }

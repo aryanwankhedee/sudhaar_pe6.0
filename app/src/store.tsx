@@ -1,14 +1,13 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react'
-import type { ActionId, Application, CaseId, FailureType, Incident, L, Lang, Outcome, Rule, TimelineEvent } from './engine/types'
-import { CASES, isSeeded } from './engine/cases'
-import { DEMO_TODAY, RULES, latest, withFailure } from './engine/rules'
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
+import type { ActionId, Application, CaseId, Desk, Direct, FailureType, Incident, L, Lang, LocalFile, OfficerText, Outcome, Rule, TimelineEvent } from './engine/types'
+import { ALL_DESKS, CASES, FIELDS, asOfficerText, deskName, directOf, isSeeded, newCase, short, type NewCase } from './engine/cases'
+import { TODAY, RULES, latest, withFailure } from './engine/rules'
 import { decide } from './engine/pipeline'
 import { seededAssist } from './engine/assist'
 import { runReleaseTests } from './engine/releaseTests'
 
-export type Route = 'home' | 'application' | 'ask' | 'correct' | 'assisted' | 'console'
-export type Scenario = 'unclear' | 'code' | 'clear' | 'expired' | 'seeded'
-export type AssistStep = 'start' | 'permission' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
+export type Route = 'home' | 'application' | 'ask' | 'correct' | 'help' | 'assisted' | 'office' | 'console'
+export type AssistStep = 'start' | 'permission' | 'new' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
 
 /** The shared-computer session. Clearing it never touches the case record. */
 export interface Session {
@@ -25,7 +24,10 @@ export interface Exposure { caseId: CaseId; caseRef: string; ruleId: string; ver
 export interface State {
   lang: Lang
   route: Route
-  scenario: Scenario
+  /** The application the applicant has open. */
+  scenario: CaseId | null
+  /** True while the example applications are loaded. Everything else starts empty. */
+  examples: boolean
   failure: FailureType
   cases: Record<CaseId, Application>
   rules: Rule[]
@@ -33,41 +35,44 @@ export interface State {
   failedChecks: FailedCheck[]
   exposures: Exposure[]
   session: Session
-  minutes: number
   seq: number
 }
 
 const NO_SESSION: Session = { step: 'start', caseId: null, handedOver: '', clock: null }
 export const initial = (lang: Lang = 'en', route: Route = 'home'): State => ({
-  lang, route, scenario: 'unclear', failure: 'expiry', cases: CASES(), rules: RULES,
-  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, minutes: 600, seq: 0,
+  lang, route, scenario: null, examples: false, failure: 'expiry', cases: {}, rules: RULES,
+  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, seq: 0,
 })
+export const withExamples = (s: State = initial()): State => ({ ...s, examples: true, cases: { ...s.cases, ...CASES() } })
 
 export type Action =
   | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'go'; route: Route }
-  | { t: 'scenario'; id: Scenario } | { t: 'failure'; type: FailureType }
+  | { t: 'scenario'; id: CaseId } | { t: 'examples' }
+  | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
+  | { t: 'attach'; id: CaseId; file?: LocalFile } | { t: 'fix'; id: CaseId; fix: Application['fix'] } | { t: 'answer'; id: CaseId; text: OfficerText; direct?: Direct }
+  | { t: 'accept'; id: CaseId } | { t: 'sendBack'; id: CaseId; remark: OfficerText; direct?: Direct } | { t: 'newSession' } | { t: 'failure'; type: FailureType }
   | { t: 'view'; id: CaseId } | { t: 'observe'; id: CaseId }
   | { t: 'draft'; id: CaseId; lang: Lang; text: string } | { t: 'send'; id: CaseId; text: string; edited: boolean }
-  | { t: 'reply'; id: CaseId } | { t: 'usual'; id: CaseId; on: boolean }
+  | { t: 'usual'; id: CaseId; on: boolean }
   | { t: 'pick'; id: CaseId; page?: 'full' | 'other' } | { t: 'resubmit'; id: CaseId }
   | { t: 'report'; id: CaseId; viaOperator: boolean } | { t: 'reason'; ref: string; reason: string; spent: boolean }
   | { t: 'sms'; id: CaseId; on: boolean } | { t: 'session'; patch: Partial<Session> } | { t: 'openCase'; id: CaseId } | { t: 'clearSession' }
-  | { t: 'clock'; now: number; down?: boolean } | { t: 'skipToReply' }
+  | { t: 'clock'; now: number; down?: boolean }
   | { t: 'incident'; ref: string; do: 'review' | 'escalate' | 'disable' | 'alert' | 'retest' | 'approve' }
   | { t: 'correct'; ref: string; choice: 'ask' | 'keep' | 'reissue' }
 
-const stamp = (m: number) => {
-  const day = 30 + Math.floor(m / 1440), x = m % 1440
-  return `${day > 31 ? `${day - 31} Jan` : `${day} Dec`}, ${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
+const stamp = () => {
+  const d = new Date(), two = (n: number) => String(n).padStart(2, '0')
+  return `${short(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`)}, ${two(d.getHours())}:${two(d.getMinutes())}`
 }
 
 /** Guidance for a case right now. Always computed from the live registry, never stored. */
 export function outcomeFor(s: State, id: CaseId, use: 'remark' | 'auto' = 'auto'): Outcome {
   const c = s.cases[id]
   const officer = use === 'auto' && c.reply ? c.reply.text : c.remark
-  const seeded = isSeeded(id) && !(use === 'auto' && c.reply)
+  const seeded = isSeeded(id) && c.returns === 1 && !(use === 'auto' && c.reply)
   return decide({
-    officer, service: c.service, field: c.field, today: DEMO_TODAY,
+    officer, service: c.service, field: c.field, today: TODAY,
     rules: id === 'expired' ? withFailure(s.rules, s.failure) : s.rules,
     assist: seeded ? seededAssist : undefined,
     skipGuard: seeded,
@@ -82,7 +87,7 @@ export const isReported = (s: State, id: CaseId, o: Outcome) => {
 /** An applicant may ask again when the officer's reply gives them nothing they can safely follow. */
 export const canAskAgain = (s: State, id: CaseId) => {
   const o = outcomeFor(s, id)
-  return s.cases[id].stage === 'replied' && (o.kind === 'withheld' || o.kind === 'ask' || isReported(s, id, o))
+  return s.cases[id].stage === 'replied' && (!!directOf(s.cases[id]) || o.kind === 'withheld' || o.kind === 'ask' || isReported(s, id, o))
 }
 
 export const CHECK_NAMES: Record<string, L> = {
@@ -116,25 +121,50 @@ export const FAIL_REASON: Record<string, L> = {
   guard: { en: 'It would add a cost, document or date the officer did not mention.', mr: 'अधिकाऱ्याने न सांगितलेला खर्च, कागदपत्र किंवा तारीख त्यात आहे.' },
 }
 
+/** True while the next step belongs to the tehsil office, not the applicant. */
+export const withOffice = (c: Application) => c.stage === 'sent' || c.stage === 'resubmitted' || (c.stage !== 'issued' && ['visit', 'wait'].includes(directOf(c)?.kind ?? ''))
+export const SMS_TEXT: L = { en: 'A reply to your application is ready. Sign in to view it.', mr: 'तुमच्या अर्जाबाबत उत्तर आले आहे. पाहण्यासाठी साइन इन करा.' }
+
 /** Moves a finished question and reply into the case history before a new question goes out. */
 const archive = (c: Application): Partial<Application> =>
   c.reply && c.sent ? { earlier: [...c.earlier, { question: c.sent.text, reply: c.reply.text, at: c.reply.at }], reply: undefined } : {}
 
+/** Anything chosen or typed but not sent. */
+const CLEAR = { draft: {}, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
+
 function reduce(s: State, a: Action): State {
-  const minutes = s.minutes + 3
-  const at = stamp(minutes)
+  const at = stamp()
   const ev = (by: TimelineEvent['by'], en: string, mr: string): TimelineEvent => ({ at, by, text: { en, mr } })
   const patch = (id: CaseId, p: Partial<Application>, ...events: TimelineEvent[]): State => {
     const c = s.cases[id]
-    return { ...s, minutes: events.length ? minutes : s.minutes, cases: { ...s.cases, [id]: { ...c, ...p, timeline: [...c.timeline, ...events] } } }
+    return { ...s, cases: { ...s.cases, [id]: { ...c, ...p, timeline: [...c.timeline, ...events] } } }
   }
   const setIncident = (ref: string, p: Partial<Incident>, who: string, text: string, rules = s.rules): State => ({
-    ...s, minutes, rules, incidents: s.incidents.map(i => (i.ref === ref ? { ...i, ...p, log: [...i.log, { at, who, text }] } : i)),
+    ...s, rules, incidents: s.incidents.map(i => (i.ref === ref ? { ...i, ...p, log: [...i.log, { at, who, text }] } : i)),
   })
 
   switch (a.t) {
     case 'reset': return initial(s.lang, 'home')
     case 'lang': return { ...s, lang: a.lang }
+    case 'examples': return withExamples(s)
+    case 'add': {
+      const old = Object.values(s.cases).find(c => c.ref.toLowerCase() === a.form.ref.trim().toLowerCase())
+      const open = (n: State, id: CaseId): State => a.via === 'online' ? { ...n, scenario: id, route: 'application' } : { ...n, session: { ...n.session, caseId: id, step: 'read' } }
+      const back = a.form.returned ? short(a.form.returned) : at
+      if (old) {
+        if (old.remark.text === a.form.remark.trim() && old.field === a.form.field) return open(s, old.id)
+        // Same application, new remark: it has come back again. Its questions, replies and history stay with it.
+        const next = patch(old.id, { ...archive(old), ...CLEAR, sent: undefined, stage: 'returned', returns: old.returns + 1, remark: asOfficerText(a.form.remark), direct: undefined, field: a.form.field, proofType: FIELDS[a.form.field], viewed: false,
+          ...(a.form.desk !== undefined && { desk: a.form.desk, deskKnown: true }), returned: a.form.returned }, { at: back, by: 'officer', text: { en: 'Returned again with a new remark', mr: 'नवीन शेऱ्यासह पुन्हा परत आला' } })
+        return open(next, old.id)
+      }
+      const seq = s.seq + 1, id = `own-${seq}`
+      return open({ ...s, seq, cases: { ...s.cases, [id]: newCase(id, a.form, a.via, back) } }, id)
+    }
+    case 'details': return patch(a.id, a.patch)
+    case 'attach': return patch(a.id, { file: a.file }, ...(a.file ? [ev('applicant', 'Chose a new file. Not sent yet', 'नवीन फाइल निवडली. अजून पाठवलेली नाही')] : []))
+    case 'fix': return patch(a.id, { fix: a.fix })
+    case 'newSession': return { ...s, session: { ...NO_SESSION, step: 'permission' } }
     case 'go': return { ...s, route: a.route }
     case 'scenario': return { ...s, scenario: a.id, route: 'application' }
     case 'failure': return { ...s, failure: a.type }
@@ -152,15 +182,16 @@ function reduce(s: State, a: Action): State {
     case 'observe': {
       // Records what a citizen screen actually showed. Runs once per case, rule version and reason.
       const c = s.cases[a.id], o = outcomeFor(s, a.id)
+      if (directOf(c)) return s
       if (o.kind === 'withheld') {
         const rule = o.rule ? `${o.rule.id} v${o.rule.version}` : 'none'
         const key = [c.ref, rule, o.failed[0]].join('|')
         if (s.failedChecks.some(f => f.key === key)) return s
-        return { ...s, failedChecks: [...s.failedChecks, { key, at: stamp(s.minutes), caseRef: c.ref, rule, reason: FAIL_REASON[o.failed[0]].en }] }
+        return { ...s, failedChecks: [...s.failedChecks, { key, at, caseRef: c.ref, rule, reason: FAIL_REASON[o.failed[0]].en }] }
       }
       if (o.kind === 'rule' || o.kind === 'explain') {
         if (s.exposures.some(e => e.caseId === a.id && e.ruleId === o.rule.id && e.version === o.rule.version)) return s
-        return { ...s, exposures: [...s.exposures, { caseId: a.id, caseRef: c.ref, ruleId: o.rule.id, version: o.rule.version, at: stamp(s.minutes) }] }
+        return { ...s, exposures: [...s.exposures, { caseId: a.id, caseRef: c.ref, ruleId: o.rule.id, version: o.rule.version, at }] }
       }
       return s
     }
@@ -171,23 +202,37 @@ function reduce(s: State, a: Action): State {
     case 'send':
       if (!a.text.trim() || (s.cases[a.id].stage !== 'returned' && !canAskAgain(s, a.id))) return s
       return patch(a.id, { ...archive(s.cases[a.id]), draft: {}, stage: 'sent', sent: { text: a.text.trim(), at, edited: a.edited } }, ev('applicant', 'Question sent to the reviewing officer', 'अर्ज तपासणाऱ्या अधिकाऱ्याला प्रश्न पाठवला'))
-    case 'reply': {
+    case 'answer': {
       const c = s.cases[a.id]
-      if (c.stage !== 'sent') return s
-      const m = s.minutes + 95
-      const next = patch(a.id, { stage: 'replied', viewed: true, usualRoute: false, replacement: undefined, reply: { text: c.scriptedReply, at: stamp(m) } },
-        { ...ev('officer', 'Officer’s reply received', 'अधिकाऱ्याचे उत्तर आले'), at: stamp(m) })
-      return { ...next, minutes: m }
+      if (c.stage !== 'sent' || !a.text.text.trim()) return s
+      return patch(a.id, { ...CLEAR, stage: 'replied', viewed: true, reply: { text: a.text, at, direct: a.direct } },
+        ev('officer', `The ${deskName(c).en} replied`, `${deskName(c).mr}: उत्तर आले`), ...(c.sms ? [ev('sudhaar', 'SMS sent: a reply is ready', 'SMS पाठवला: उत्तर आले आहे')] : []))
     }
-    case 'usual': return patch(a.id, { usualRoute: a.on, replacement: undefined }, ...(a.on ? [ev('applicant', 'Chose the usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया निवडली')] : []))
+    case 'accept': {
+      const c = s.cases[a.id]
+      if (!withOffice(c) || c.stage === 'sent') return s
+      if (c.desk === 2) return patch(a.id, { stage: 'issued' }, ev('officer', 'Approved by the Nayab Tahsildar. Certificate issued', 'नायब तहसीलदार यांनी मंजूर केला. प्रमाणपत्र तयार आहे'))
+      const next = (c.desk + 1) as Desk
+      return patch(a.id, { stage: 'resubmitted', desk: next, deskKnown: true }, ev('officer', `Accepted by the ${deskName(c).en}. Now with the ${ALL_DESKS[next].en}`, `${deskName(c).mr}: स्वीकारला. आता ${ALL_DESKS[next].mr} यांच्याकडे`))
+    }
+    case 'sendBack': {
+      const c = s.cases[a.id]
+      if (!withOffice(c) || c.stage === 'sent' || !a.remark.text.trim()) return s
+      return patch(a.id, { ...archive(c), ...CLEAR, sent: undefined, stage: 'returned', returns: c.returns + 1, returned: TODAY, remark: a.remark, direct: a.direct, viewed: false, receipt: undefined },
+        ev('officer', `Returned again by the ${deskName(c).en}`, `${deskName(c).mr}: पुन्हा परत पाठवला`), ...(c.sms ? [ev('sudhaar', 'SMS sent: there is an update', 'SMS पाठवला: अर्जात बदल आहे')] : []))
+    }
+    case 'usual': return patch(a.id, { usualRoute: a.on, replacement: undefined, file: undefined, fix: undefined }, ...(a.on ? [ev('applicant', 'Chose the usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया निवडली')] : []))
     case 'pick': return patch(a.id, { replacement: a.page }, ...(a.page ? [ev('applicant', 'Previewed a replacement page', 'नवीन पान जोडण्यापूर्वी पाहिले')] : []))
     case 'resubmit': {
       const c = s.cases[a.id], o = outcomeFor(s, a.id)
       const guided = (o.kind === 'rule' || (o.kind === 'explain' && !o.bypassed)) && !isReported(s, a.id, o)
       // Rechecked at the moment of confirming, in case staff withdrew the advice in between.
-      if (c.stage === 'resubmitted' || !c.replacement || (!c.usualRoute && !guided) || (!c.usualRoute && c.replacement === 'other')) return s
+      const direct = directOf(c)?.kind
+      const asked = direct === 'document' || direct === 'entry' // the officer said exactly what to do
+      const attached = !!c.file || !!c.replacement || (!!c.fix?.entry.trim() && !!c.fix.value.trim())
+      if (!(c.stage === 'returned' || c.stage === 'replied') || !attached || (!c.usualRoute && !guided && !asked) || (!c.usualRoute && !asked && c.replacement === 'other')) return s
       const seq = s.seq + 1
-      return { ...patch(a.id, { stage: 'resubmitted', receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', 'Applicant confirmed and resubmitted', 'अर्जदाराने खात्री करून अर्ज पुन्हा सादर केला')), seq }
+      return { ...patch(a.id, { stage: 'resubmitted', receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', `Applicant confirmed and resubmitted to the ${deskName(c).en}`, `अर्जदाराने खात्री करून पुन्हा सादर केला (${deskName(c).mr})`)), seq }
     }
     case 'report': {
       const c = s.cases[a.id], o = outcomeFor(s, a.id)
@@ -211,9 +256,9 @@ function reduce(s: State, a: Action): State {
     case 'openCase': return { ...s, session: { ...NO_SESSION, step: s.cases[a.id].stage === 'returned' ? 'permission' : 'permission2', caseId: a.id } }
     case 'clearSession': {
       const id = s.session.caseId
-      const unfinished = id && s.cases[id].stage !== 'resubmitted'
+      const unfinished = id && s.cases[id].stage !== 'resubmitted' && s.cases[id].stage !== 'issued'
       // Sent questions and replies belong to the case. Unsent typing and choices do not survive.
-      const cases = unfinished ? { ...s.cases, [id]: { ...s.cases[id], draft: {}, replacement: undefined, usualRoute: false } } : s.cases
+      const cases = unfinished ? { ...s.cases, [id]: { ...s.cases[id], ...CLEAR } } : s.cases
       return { ...s, cases, session: { ...NO_SESSION, step: unfinished ? 'away' : 'start' } }
     }
     case 'clock': {
@@ -221,15 +266,6 @@ function reduce(s: State, a: Action): State {
       const spent = a.now - k.since
       return { ...s, session: { ...s.session, clock: { since: a.now, down: a.down ?? k.down, work: k.work + (k.down ? 0 : spent), outage: k.outage + (k.down ? spent : 0) } } }
     }
-    case 'skipToReply': {
-      let n: State = { ...s, cases: { ...s.cases, assist: CASES().assist } }
-      const q = outcomeFor(n, 'assist')
-      n = reduce(n, { t: 'view', id: 'assist' })
-      if (q.kind === 'ask') n = reduce(n, { t: 'send', id: 'assist', text: q.draft.mr, edited: false })
-      n = reduce(reduce(n, { t: 'sms', id: 'assist', on: true }), { t: 'reply', id: 'assist' })
-      return { ...n, session: { ...NO_SESSION, step: 'away' } }
-    }
-
     case 'incident': {
       const i = s.incidents.find(x => x.ref === a.ref)!
       if (a.do === 'review' && i.status === 'reported') return setIncident(i.ref, { status: 'review' }, 'Revenue reviewer', 'Started the review')
@@ -239,7 +275,7 @@ function reduce(s: State, a: Action): State {
         const seen = s.exposures.filter(e => e.ruleId === i.ruleId && e.version === i.ruleVersion)
         const cases = { ...s.cases }
         for (const e of seen) cases[e.caseId] = { ...cases[e.caseId], alerted: 'withdrawn', timeline: [...cases[e.caseId].timeline, ev('staff', 'Alert received: a suggestion was withdrawn', 'सूचना मागे घेतल्याचा संदेश आला')] }
-        return { ...setIncident(i.ref, { status: 'alerted' }, 'Portal staff', `Alerted ${seen.length + OTHER_AFFECTED.length} affected cases with a neutral message`), cases }
+        return { ...setIncident(i.ref, { status: 'alerted' }, 'Portal staff', `Alerted ${seen.length + others(s).length} affected cases with a neutral message`), cases }
       }
       if (a.do === 'retest' && i.status === 'corrected') {
         const draft = s.rules.find(r => r.id === i.ruleId && r.version === i.fixVersion)!
@@ -269,7 +305,7 @@ function reduce(s: State, a: Action): State {
       const change: Partial<Rule> = a.choice === 'ask'
         ? { action: 'ask_officer' as ActionId, seededFault: false, instruction: { en: 'Ask the officer which correction is needed. Do not suggest a document or a payment.', mr: 'कोणती दुरुस्ती हवी आहे ते अधिकाऱ्याला विचारा. कागदपत्र किंवा खर्च सुचवू नका.' } }
         : {}
-      const next: Rule = { ...old, ...change, version, status: 'draft', approval: 'pending', effective: DEMO_TODAY, source: { ref: 'Correction note E', date: DEMO_TODAY, check: 'verified' } }
+      const next: Rule = { ...old, ...change, version, status: 'draft', approval: 'pending', effective: TODAY, source: { ref: 'Correction note E', date: TODAY, check: 'verified' } }
       const text = a.choice === 'ask' ? 'Replaced the instruction. This remark now leads to a question for the officer.'
         : a.choice === 'keep' ? 'Updated the source date and kept the old wording.' : 'Confirmed the instruction and reissued it with a rechecked source.'
       const rules = [...s.rules.map(r => (r.id === i.ruleId && r.version === i.fixVersion ? { ...r, status: 'superseded' as const } : r)), next]
@@ -278,8 +314,8 @@ function reduce(s: State, a: Action): State {
   }
 }
 
-/** Two more fictional cases, so the affected-applicant record is not limited to the one on screen. */
-export const OTHER_AFFECTED = ['IC-611', 'IC-618']
+/** With the examples loaded, two more fictional cases show that a rule can reach several applicants. */
+export const others = (s: State) => s.examples ? ['IC-611', 'IC-618'] : []
 
 /** Reruns the reported case against one rule version with the guard off, so the entry itself must be right. */
 export function checkVersion(s: State, i: Incident, version: Rule): boolean {
@@ -288,14 +324,14 @@ export function checkVersion(s: State, i: Incident, version: Rule): boolean {
   const wasSeeded = isSeeded(i.caseId) && i.ruleId === 'RULE-07'
   const o = decide({
     officer: [c.remark, c.reply?.text].find(x => x?.text === i.remark) ?? { text: i.remark, reading: { en: '', mr: '' } }, // the words that were reported, even if a newer reply exists
-    service: c.service, field: c.field, today: DEMO_TODAY,
+    service: c.service, field: c.field, today: TODAY,
     rules: [...others, { ...version, status: 'active', approval: 'approved' }],
     assist: wasSeeded ? seededAssist : undefined, skipGuard: true,
   })
   return !((o.kind === 'explain' && o.bypassed) || (wasSeeded && o.kind !== 'ask') || o.kind === 'withheld')
 }
 
-const ROUTES: Route[] = ['home', 'application', 'ask', 'correct', 'assisted', 'console']
+const ROUTES: Route[] = ['home', 'application', 'ask', 'correct', 'help', 'assisted', 'office', 'console']
 const fromHash = (): Route => {
   const h = location.hash.slice(1) as Route
   return ROUTES.includes(h) ? h : 'home'
@@ -315,6 +351,13 @@ export function Store({ children }: { children: ReactNode }) {
     window.scrollTo(0, 0)
   }, [s.route])
   useEffect(() => { document.documentElement.lang = s.lang }, [s.lang])
+  // A chosen file is released from memory as soon as no application refers to it.
+  const held = useRef(new Set<string>())
+  useEffect(() => {
+    const now = new Set(Object.values(s.cases).flatMap(c => c.file ? [c.file.url] : []))
+    held.current.forEach(u => { if (!now.has(u)) URL.revokeObjectURL(u) })
+    held.current = now
+  }, [s.cases])
   const value = useMemo(() => ({ s, do: dispatch }), [s])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

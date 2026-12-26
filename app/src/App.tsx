@@ -1,16 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
-import { useStore, useT, type Route, type Scenario } from './store'
+import { useEffect, useRef } from 'react'
+import { useStore, useT, withOffice, type Route } from './store'
 import { LangSwitch } from './ui'
 import { Ask, Correct, Home, MyApplication } from './screens/Applicant'
 import { Assisted } from './screens/Assisted'
 import { Console } from './screens/Console'
+import { Help } from './screens/Help'
+import { Office } from './screens/Office'
 
-const SCREENS: Record<Route, () => React.JSX.Element> = { home: Home, application: MyApplication, ask: Ask, correct: Correct, assisted: Assisted, console: Console }
+const SCREENS: Record<Exclude<Route, 'application' | 'ask' | 'correct'>, () => React.JSX.Element> = { home: Home, help: Help, assisted: Assisted, office: Office, console: Console }
+const CASE = { application: MyApplication, ask: Ask, correct: Correct }
 
 export default function App() {
   const { s, do: go } = useStore(), t = useT()
-  const Screen = SCREENS[s.route]
-  const [tray, setTray] = useState(false)
+  const id = s.scenario && s.cases[s.scenario] ? s.scenario : null
+  const onCase = s.route === 'application' || s.route === 'ask' || s.route === 'correct'
+  const Case = onCase ? CASE[s.route as keyof typeof CASE] : undefined
+  const Screen = SCREENS[(onCase ? 'home' : s.route) as keyof typeof SCREENS]
   const main = useRef<HTMLElement>(null), first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } main.current?.focus({ preventScroll: true }) }, [s.route])
 
@@ -33,47 +38,47 @@ export default function App() {
     document.addEventListener('click', on)
     return () => document.removeEventListener('click', on)
   }, [])
-  // The short label is used on phones, so the whole menu stays on one line.
-  const menu: [Route, string, string][] = [
-    ['home', t('Home', 'मुख्यपृष्ठ'), t('Home', 'मुख्य')], ['application', t('My application', 'माझा अर्ज'), t('Application', 'अर्ज')],
-    ['ask', t('Ask the officer', 'अधिकाऱ्याला विचारा'), t('Ask', 'विचारा')], ['assisted', t('Assisted access', 'सेवा केंद्रातून मदत'), t('Assisted', 'मदत')],
+  // The short label is used on phones, so every section stays on one line.
+  const waiting = Object.values(s.cases).filter(withOffice).length
+  const applicant = onCase || s.route === 'home' || s.route === 'help'
+  const sections: [Route, boolean, string, string][] = [
+    ['home', applicant, t('Applicant', 'अर्जदार'), t('Applicant', 'अर्जदार')],
+    ['assisted', s.route === 'assisted', t('Seva Kendra', 'सेवा केंद्र'), t('Kendra', 'केंद्र')],
+    ['office', s.route === 'office', t('Tehsil office', 'तहसील कार्यालय') + (waiting ? ` (${waiting})` : ''), t('Office', 'कार्यालय') + (waiting ? ` (${waiting})` : '')],
+    ['console', s.route === 'console', t('Review team', 'तपासणी पथक'), t('Review', 'तपासणी')],
   ]
-  const scenarios: [Scenario, string][] = [
-    ['unclear', t('1. Unclear remark', '1. अस्पष्ट शेरा')], ['code', t('2. Known code', '2. ठरलेला कोड')], ['clear', t('3. Clear remark', '3. स्पष्ट शेरा')],
-    ['expired', t('4. Unverified rule', '4. खात्री न झालेला नियम')], ['seeded', t('5. Wrong suggestion', '5. चुकीची सूचना')],
-  ]
-  const staffView = s.route === 'console'
   return (
     <>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.focus() }}>{t('Skip to content', 'मजकुराकडे जा')}</a>
-      <p className="utility"><span className="wrap">{t('Prototype with sample data. Not an official government service.', 'नमुना माहिती असलेला प्रोटोटाइप. ही अधिकृत सरकारी सेवा नाही.')}</span></p>
+      <nav className="sections" aria-label={t('Sections', 'विभाग')}>
+        <div className="wrap">
+          {sections.map(([r, on, l, short]) => <button type="button" key={r} data-section={r} aria-label={l} aria-current={on ? 'true' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{l}</span><span className="short">{short}</span></button>)}
+        </div>
+      </nav>
       <header className="top">
         <div className="wrap">
           <button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><span lang="mr">सुधार</span> Sudhaar</button>
           <nav aria-label={t('Main', 'मुख्य')}>
-            {menu.map(([r, l, short]) => <button type="button" key={r} aria-label={l} aria-current={s.route === r || (r === 'application' && s.route === 'correct') ? 'page' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{l}</span><span className="short">{short}</span></button>)}
+            {applicant && <>
+              <button type="button" aria-current={s.route !== 'help' ? 'page' : undefined} onClick={() => go({ t: 'go', route: 'home' })}>{t('Applications', 'अर्ज')}</button>
+              <button type="button" aria-current={s.route === 'help' ? 'page' : undefined} onClick={() => go({ t: 'go', route: 'help' })}><span className="long">{t('Help and your rights', 'मदत आणि तुमचे हक्क')}</span><span className="short">{t('Help', 'मदत')}</span></button>
+            </>}
           </nav>
           <LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} />
         </div>
       </header>
       <main id="main" ref={main} tabIndex={-1} key={s.route}>
-        {staffView && s.lang === 'mr' && <p className="wrap staff-note">हा कर्मचारी विभाग सध्या फक्त इंग्रजीत आहे.</p>}
-        <Screen />
+        {s.route === 'console' && s.lang === 'mr' && <p className="wrap staff-note">हा कर्मचारी विभाग सध्या फक्त इंग्रजीत आहे.</p>}
+        {Case && id ? <Case id={id} /> : <Screen />}
       </main>
-      <aside className="preview" aria-label={t('Preview controls', 'नमुना नियंत्रणे')}>
-        <div id="preview-panel" hidden={!tray}>
-          <label htmlFor="scenario">{t('Sample application', 'नमुना अर्ज')}</label>
-          <select id="scenario" value={s.scenario} onChange={e => go({ t: 'scenario', id: e.target.value as Scenario })}>{scenarios.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <div id="preview-more" />
-          <button type="button" id="open-console" onClick={() => go({ t: 'go', route: 'console' })}>{t('Open the staff console', 'कर्मचारी कक्ष उघडा')}</button>
-          <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Start again', 'पुन्हा सुरू करा')}</button>
-        </div>
-        <div className="tray"><div id="preview-now" /><button type="button" id="preview-toggle" aria-expanded={tray} aria-controls="preview-panel" onClick={() => setTray(!tray)}>{t('Preview', 'नमुना')}</button></div>
-      </aside>
       <footer>
         <div className="wrap">
-          <p>{t('Applications, rules, replies and AI answers shown here are samples. Not connected to Aaple Sarkar.', 'इथे दाखवलेले अर्ज, नियम, उत्तरे आणि AI ची उत्तरे नमुन्यासाठी आहेत. हे आपले सरकार पोर्टलशी जोडलेले नाही.')}</p>
-          <button type="button" onClick={() => go({ t: 'go', route: 'console' })}>{t('Staff review console', 'कर्मचारी तपासणी कक्ष')}</button>
+          <p>{t('Sudhaar is an independent proposal. It is not a Government of Maharashtra service and is not connected to Aaple Sarkar. The department has not issued its correction rules.', 'सुधार हा एक स्वतंत्र प्रस्ताव आहे. ही महाराष्ट्र शासनाची सेवा नाही आणि आपले सरकार पोर्टलशी जोडलेली नाही. दुरुस्तीचे नियम विभागाने जारी केलेले नाहीत.')}</p>
+          <p>{t('What you enter stays in this browser tab and is cleared when you close it. No application, file or SMS leaves this page.', 'तुम्ही भरलेली माहिती फक्त या ब्राउझर टॅबमध्ये राहते आणि टॅब बंद केल्यावर पुसली जाते. इथून कोणताही अर्ज, फाइल किंवा SMS बाहेर जात नाही.')}</p>
+          <div className="foot-links">
+            {!s.examples && <button type="button" id="load-examples" onClick={() => { go({ t: 'examples' }); go({ t: 'go', route: 'home' }) }}>{t('Load example applications', 'नमुना अर्ज दाखवा')}</button>}
+            {Object.keys(s.cases).length > 0 && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear everything', 'सर्व माहिती पुसा')}</button>}
+          </div>
         </div>
       </footer>
     </>
