@@ -43,7 +43,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
 
   // 1. The portal: search, services, one service, tracking by number.
   await shot('01-home'); await type('#search', 'caste'); await wait(); if ((await p.$$('[data-service]')).length !== 1) errs.push('search did not narrow the list'); await click('[data-service=caste]'); await has('45 days'); await shot('02-other-service')
-  await nav('services'); await shot('03-services'); await nav('home'); await type('#track', 'IC-999'); await click('#track-go'); await has('No application with that number'); await shot('04-track-missing'); await click('#track-add'); await has('Add an application')
+  await nav('services'); await shot('03-services'); await nav('home'); await click('#track-go'); await has('Enter your application number'); await type('#track', 'IC-999'); await click('#track-go'); await has('No application with that number'); await shot('04-track-missing'); await click('#track-add'); await has('Add an application')
 
   // 2. Apply. Empty parts are pointed out first.
   await nav('services'); await click('[data-service=income]'); await shot('05-income'); await click('#start-apply'); await click('#apply-send'); await has('Fill in the marked parts'); await click('#fill'); await click('#f-sure'); await shot('06-apply'); await click('#apply-send')

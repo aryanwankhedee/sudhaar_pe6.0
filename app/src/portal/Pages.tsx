@@ -35,9 +35,9 @@ function Track() {
       <h2>{t('Track your application', 'तुमचा अर्ज कुठे आहे?')}</h2>
       <form onSubmit={e => { e.preventDefault(); find() }}>
         <label htmlFor="track">{t('Application number', 'अर्ज क्रमांक')}</label>
-        <div><input id="track" value={ref} autoComplete="off" placeholder="IC-104" aria-invalid={missing} aria-describedby={missing ? 'track-no' : undefined} onChange={e => { setRef(e.target.value); setMissing(false) }} /><button type="submit" className="btn primary" id="track-go" disabled={!ref.trim()}>{t('Track', 'शोधा')}</button></div>
+        <div><input id="track" value={ref} autoComplete="off" placeholder="IC-104" aria-invalid={missing} aria-describedby={missing ? 'track-no' : undefined} onChange={e => { setRef(e.target.value); setMissing(false) }} /><button type="submit" className="btn primary" id="track-go">{t('Track', 'शोधा')}</button></div>
       </form>
-      {missing && <div role="alert" id="track-no"><p className="error">{t('No application with that number here.', 'या क्रमांकाचा अर्ज इथे नाही.')}</p><Btn kind="link" id="track-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add it from the officer’s remark', 'अधिकाऱ्याच्या शेऱ्यावरून जोडा')}</Btn></div>}
+      {missing && <div role="alert" id="track-no"><p className="error">{ref.trim() ? t('No application with that number here.', 'या क्रमांकाचा अर्ज इथे नाही.') : t('Enter your application number, such as IC-104.', 'तुमचा अर्ज क्रमांक लिहा, जसे IC-104.')}</p><Btn kind="link" id="track-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add it from the officer’s remark', 'अधिकाऱ्याच्या शेऱ्यावरून जोडा')}</Btn></div>}
       <p className="call"><Icon name="phone" /><b>{HELPLINE}</b><span>{t('Helpline, day and night', 'हेल्पलाइन, दिवसरात्र')}</span></p>
     </section>
   )
@@ -86,18 +86,19 @@ export function Home({ open }: Open) {
         <div className="rail"><Track /></div>
           {!find.trim() && <section className="groups">
             <h2>{t('Services available online', 'ऑनलाइन उपलब्ध सेवा')}</h2>
-            <div>{GROUPS.map(g => <GroupBox key={g.icon} g={g} open={open} />)}</div>
+            <div>{GROUPS.map(g => <GroupRow key={g.icon} g={g} open={open} />)}</div>
           </section>}
       </div>
     </div>
   )
 }
-function GroupBox({ g, open }: Open & { g: typeof GROUPS[number] }) {
+/** One row of the directory. The time limit is the promise the Act makes, so every service shows its own. */
+function GroupRow({ g, open }: Open & { g: typeof GROUPS[number] }) {
   const { s } = useStore(), t = useT()
   return (
     <section className="group">
       <h3><Icon name={g.icon} />{g.name[s.lang]}</h3>
-      <ul className="service-list">{g.ids.map(id => SERVICES.find(x => x.id === id)!).map(x => <li key={x.id}><button type="button" data-service={x.id} onClick={() => open(x.id)}><b>{x.name[s.lang]}</b><span>{t(`${x.days} days`, `${x.days} दिवस`)}</span></button></li>)}</ul>
+      <ul>{g.ids.map(id => SERVICES.find(x => x.id === id)!).map(x => <li key={x.id}><button type="button" data-service={x.id} onClick={() => open(x.id)}><b>{x.name[s.lang]}</b><span><strong>{x.days}</strong> {t('days', 'दिवस')}</span></button></li>)}</ul>
     </section>
   )
 }

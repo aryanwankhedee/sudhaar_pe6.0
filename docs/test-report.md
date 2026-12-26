@@ -2,7 +2,7 @@
 
 Prototype version 4.3.0, tested on 27 December 2026.
 
-## Version 5.1, the portal
+## Version 5.2, the portal
 
 Run on 27 December 2026 (India time).
 

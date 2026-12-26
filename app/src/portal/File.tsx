@@ -71,7 +71,7 @@ export function File({ id }: { id: CaseId }) {
     <>
       <div className="band"><div className="wrap">
         <h1>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</h1>
-        <p className="which-app">{t('Revenue Department', 'महसूल विभाग')} · {t(`Application ${c.ref}`, `अर्ज ${c.ref}`)} <Status c={c} /></p>
+        <p className="which-app">{t(`Application ${c.ref} to the Revenue Department`, `महसूल विभागाकडील अर्ज ${c.ref}`)} <Status c={c} /></p>
         <Tracker c={c} />
       </div></div>
       <div className="wrap page-body columns">
