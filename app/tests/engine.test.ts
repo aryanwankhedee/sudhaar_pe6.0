@@ -6,7 +6,7 @@ import { TODAY, RULES } from '../src/engine/rules'
 import { CASES, FIELDS, asOfficerText, isDocument, type NewCase } from '../src/engine/cases'
 import type { AssistLayer, Field } from '../src/engine/types'
 import { introduced } from '../src/engine/validate'
-import { clarity, isClear } from '../src/engine/clarity'
+import { clarity, fieldOf, isClear } from '../src/engine/clarity'
 import { REAL_REMARKS } from '../src/data/remarks'
 import { testApplications } from '../src/data/testdata'
 import { HOW_TO, PROBLEMS, PROBLEM_IDS } from '../src/reader/problems'
@@ -308,6 +308,10 @@ describe('office tools', () => {
   })
   it('the wording check tells a vague remark from a complete one', () => {
     expect(isClear(clarity('Give proper proof'))).toBe(false); expect(isClear(clarity('Income proof is cut off at the bottom. Upload the full page.'))).toBe(true)
+  })
+  it('the first page picks the part of the application only when the remark names it', () => {
+    expect(['Self declaration not signed', 'Aadhaar not clear', 'पत्त्याचा पुरावा योग्य नाही.', 'date of birth not matching', 'Talathi report pending', 'Income proof insufficient.', 'Photocopy not clear', 'date not vailed', 'Not proper'].map(fieldOf))
+      .toEqual(['self_declaration', 'identity_proof', 'address_proof', 'age_proof', 'income_proof', 'income_proof', null, null, null])
   })
   it('the phone and the staff screen share applications but not their page or language', () => {
     const s = run(initial(), { t: 'pane', pane: 'phone', a: { t: 'add', via: 'online', form: { ref: 'P', remark: 'Not proper', field: 'income_proof' } } }, { t: 'pane', pane: 'phone', a: { t: 'lang', lang: 'mr' } })

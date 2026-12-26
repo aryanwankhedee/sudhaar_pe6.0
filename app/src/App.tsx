@@ -3,7 +3,7 @@ import { useStore, useT, withOffice, type Route } from './store'
 import { isTest } from './engine/cases'
 import type { CaseId } from './engine/types'
 import { LangSwitch, useVoice } from './ui'
-import { Ask, Correct, Home, MyApplication, Slip, Start } from './screens/Applicant'
+import { Ask, Correct, Home, MyApplication, Slip } from './screens/Applicant'
 import { Assisted } from './screens/Assisted'
 import { Console } from './screens/Console'
 import { Help } from './screens/Help'
@@ -17,7 +17,7 @@ function SlipPage({ id }: { id: CaseId }) {
   return <div className="wrap page-body"><Slip id={id} back={() => go({ t: 'go', route: 'application' })} /></div>
 }
 const onCase = (r: Route): r is keyof typeof CASE => r in CASE
-const APPLICANT: Route[] = ['home', 'start', 'help', 'how', 'application', 'ask', 'correct', 'slip']
+const APPLICANT: Route[] = ['home', 'help', 'how', 'application', 'ask', 'correct', 'slip']
 
 /** Everything an applicant can open. Used as the main site and as the phone in the side-by-side view. */
 export function Applicant() {
@@ -35,7 +35,7 @@ export function Applicant() {
         </div>
       </header>
       <div key={s.route + s.scenario} className="arrive">
-        {Case && id ? <Case id={id} /> : s.route === 'start' ? <Start /> : s.route === 'help' ? <Help /> : s.route === 'how' ? <How /> : <Home />}
+        {Case && id ? <Case id={id} /> : s.route === 'help' ? <Help /> : s.route === 'how' ? <How /> : <Home />}
       </div>
     </>
   )
@@ -97,14 +97,14 @@ export default function App() {
     ['assisted', s.route === 'assisted', t('Seva Kendra', 'सेवा केंद्र'), t('Kendra', 'केंद्र')],
     ['office', s.route === 'office', t('Tehsil office', 'तहसील कार्यालय') + n, t('Office', 'कार्यालय')],
     ['console', s.route === 'console', t('Review team', 'तपासणी पथक'), t('Review', 'तपासणी')],
+    ['together', s.route === 'together', t('Side by side', 'शेजारी शेजारी'), ''],
   ]
   return (
     <div className={`app ${look.strong ? 'strong-contrast' : ''}`} style={{ zoom: look.size }}>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.focus() }}>{t('Skip to content', 'मजकुराकडे जा')}</a>
       <nav className="sections" aria-label={t('Sections', 'विभाग')}>
         <div className={`wrap ${applicant || s.route === 'assisted' ? '' : 'wide'}`}>
-          {sections.map(([r, on, l, short]) => <button type="button" key={r} data-section={r} aria-label={l} aria-current={on ? 'true' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{l}</span><span className="short">{short}</span></button>)}
-          <button type="button" className="duo" data-section="together" aria-current={s.route === 'together' ? 'true' : undefined} onClick={() => go({ t: 'go', route: 'together' })}>{t('Side by side', 'शेजारी शेजारी')}</button>
+          {sections.map(([r, on, l, short]) => <button type="button" key={r} data-section={r} className={short ? undefined : 'duo'} aria-label={l} aria-current={on ? 'true' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{l}</span><span className="short">{short}</span></button>)}
           <Display look={look} set={setLook} />
         </div>
       </nav>

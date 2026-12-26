@@ -6,7 +6,7 @@ import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
 import { AiCard, Btn, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReportButton, ReportReceipt, RuleCard } from './ui'
 import { HOW_TO, PROBLEMS, type Step } from './reader/problems'
-import { PagePicture } from './art'
+import { Confetti, Fly, PagePicture } from './art'
 import { GoodAndBad, PhotoCheck } from './PhotoCheck'
 
 /** Where the shared pieces send the applicant next. Online uses pages; assisted uses its own steps. */
@@ -234,7 +234,7 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
   if (c.stage === 'sent') {
     return (
       <div className="stack">
-        <Notice tone="green" title={t(`Question sent to the ${deskName(c).en}`, `प्रश्न पाठवला आहे: ${deskName(c).mr}`)}>
+        <Notice tone="green" title={<>{t(`Question sent to the ${deskName(c).en}`, `प्रश्न पाठवला आहे: ${deskName(c).mr}`)} <Fly /></>}>
           <p>{t('The reply will appear here, with this application.', 'उत्तर याच अर्जासोबत इथे दिसेल.')}</p>
         </Notice>
         <Sent id={id} />
@@ -449,7 +449,7 @@ export function Receipt({ id }: { id: CaseId }) {
   if (c.stage === 'issued') return <Issued />
   return (
     <section className="receipt">
-      <h2>{t('Resubmitted for review', 'अर्ज तपासणीसाठी पुन्हा सादर झाला')}</h2>
+      <h2>{t('Resubmitted for review', 'अर्ज तपासणीसाठी पुन्हा सादर झाला')} <Fly /></h2>
       <p className="ref"><small>{t('Receipt number', 'पावती क्रमांक')}</small><strong>{c.receipt}</strong></p>
       <p>{t(`You confirmed this yourself. It is now with the ${deskName(c).en} for review. This is not an approval.`, `तुम्ही स्वतः खात्री केली आहे. अर्ज आता तपासणीसाठी गेला आहे: ${deskName(c).mr}. ही मंजुरी नाही.`)}</p>
       <div className="sent-file"><FileView c={c} /></div>
@@ -467,6 +467,7 @@ export function Issued() {
   const t = useT()
   return (
     <section className="receipt" id="issued">
+      <Confetti />
       <h2>{t('Your income certificate is issued', 'तुमचे उत्पन्न प्रमाणपत्र तयार आहे')}</h2>
       <p>{t('The Nayab Tahsildar has approved the application. Download the digitally signed certificate from your Aaple Sarkar account.', 'नायब तहसीलदार यांनी अर्ज मंजूर केला आहे. डिजिटल स्वाक्षरी असलेले प्रमाणपत्र तुमच्या आपले सरकार खात्यातून डाउनलोड करा.')}</p>
     </section>

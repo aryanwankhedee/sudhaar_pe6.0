@@ -1,41 +1,7 @@
-import { useId } from 'react'
-import type { Field } from './engine/types'
+import { useId, useState, type CSSProperties } from 'react'
 import { useT } from './store'
 
-/** Drawings. They stand for a kind of paper or a kind of problem, never for a real or inspected file. */
-
-const Sheet = ({ x = 30, y = 6, w = 60, h = 78 }: { x?: number; y?: number; w?: number; h?: number }) => <><rect x={x + 4} y={y + 4} width={w} height={h} className="a-shade" /><rect x={x} y={y} width={w} height={h} className="a-paper" /></>
-const Lines = ({ x, y, w }: { x: number; y: number; w: number[] }) => <>{w.map((n, i) => <rect key={i} x={x} y={y + i * 8} width={n} height="3" className="a-line" />)}</>
-
-/** One picture for each part of the application, so the choice does not depend on reading. */
-export function FieldPicture({ field }: { field: Field }) {
-  return (
-    <svg className="art" viewBox="0 0 120 92" aria-hidden="true">
-      {field === 'income_proof' && <><Sheet /><rect x="30" y="6" width="60" height="13" className="a-blue" /><Lines x={38} y={27} w={[26, 34, 22]} /><rect x="37" y="54" width="46" height="20" className="a-mark" /><text x="60" y="70" textAnchor="middle" className="a-text">₹</text></>}
-      {field === 'identity_proof' && <><rect x="16" y="22" width="96" height="58" className="a-shade" /><rect x="12" y="18" width="96" height="58" className="a-paper" /><rect x="12" y="18" width="96" height="10" className="a-blue" /><rect x="21" y="37" width="26" height="30" className="a-mark" /><circle cx="34" cy="47" r="5.5" className="a-ink" /><path d="M24 67c0-9 4-13 10-13s10 4 10 13z" className="a-ink" /><Lines x={56} y={39} w={[40, 30, 36, 20]} /></>}
-      {field === 'address_proof' && <><Sheet x={12} y={14} w={54} h={70} /><Lines x={20} y={26} w={[30, 36, 24, 34, 18]} /><path d="M56 52 84 28l28 24v32H56z" className="a-paper" /><path d="M50 54 84 25l34 29" className="a-stroke" /><rect x="77" y="62" width="14" height="22" className="a-mark" /></>}
-      {field === 'age_proof' && <><Sheet /><rect x="35" y="11" width="50" height="68" className="a-frame" /><Lines x={43} y={20} w={[34]} /><text x="60" y="52" textAnchor="middle" className="a-text">18</text><circle cx="60" cy="68" r="7" className="a-mark" /></>}
-      {field === 'self_declaration' && <><Sheet /><Lines x={38} y={16} w={[28, 44, 40, 44, 30]} /><rect x="36" y="59" width="48" height="16" className="a-mark" /><path d="M42 70c5-11 9-9 7-2s6 1 9-3 3 5 7 2 6-4 12-2" className="a-pen" /></>}
-      {field === 'form_entry' && <><rect x="16" y="14" width="96" height="70" className="a-shade" /><rect x="12" y="10" width="96" height="70" className="a-paper" />{[20, 40, 60].map((y, i) => <g key={y}><rect x="20" y={y} width="20" height="3" className="a-line" /><rect x="46" y={y - 4} width="54" height="12" className={i === 1 ? 'a-mark' : 'a-frame'} /></g>)}<path d="M70 46 92 24l7 7-22 22-9 2z" className="a-ink" /></>}
-    </svg>
-  )
-}
-
-/** A returned application, as it lands back with the applicant: stamped, with one short remark. */
-export function ReturnedPaper() {
-  const t = useT()
-  return (
-    <div className="returned" role="img" aria-label={t('An application form stamped “returned for correction”, with the remark “Income proof insufficient.”', '“दुरुस्तीसाठी परत” असा शिक्का आणि “उत्पन्नाचा पुरावा अपुरा आहे.” असा शेरा असलेला अर्ज')}>
-      <div className="sheet" aria-hidden="true">
-        <p className="form-title">{t('Application for income certificate', 'उत्पन्न प्रमाणपत्रासाठी अर्ज')}</p>
-        <div className="rows">{[70, 92, 54, 80].map((w, i) => <i key={i}><b style={{ width: `${22 + (i % 2) * 6}%` }} /><s style={{ width: `${w * 0.6}%` }} /></i>)}</div>
-        <div className="remark-box"><small>{t('Officer’s remark', 'अधिकाऱ्याचा शेरा')}</small><p><mark>{t('Income proof insufficient.', 'उत्पन्नाचा पुरावा अपुरा आहे.')}</mark></p></div>
-        <svg className="stamp" viewBox="0 0 180 76"><rect x="4" y="4" width="172" height="68" rx="5" /><rect x="10" y="10" width="160" height="56" rx="2" /><text x="90" y="36" textAnchor="middle" lang="mr">दुरुस्तीसाठी परत</text><text x="90" y="57" textAnchor="middle" className="small">RETURNED</text></svg>
-      </div>
-      <div className="answer" aria-hidden="true"><small>{t('Your question to the officer', 'अधिकाऱ्याला तुमचा प्रश्न')}</small><p>{t('Can I send a clearer copy of this proof, or do you need a different document?', 'याच कागदपत्राची स्पष्ट प्रत चालेल का? की वेगळे कागदपत्र हवे?')}</p></div>
-    </div>
-  )
-}
+/** A drawn page. It stands for a kind of problem, never for a real or inspected file. */
 
 export type PageKind = 'cut' | 'blurred' | 'dark' | 'unsigned' | 'plain' | 'full' | 'other'
 export function PagePicture({ kind, label, small }: { kind: PageKind; label: string; small?: boolean }) {
@@ -65,3 +31,46 @@ export function PagePicture({ kind, label, small }: { kind: PageKind; label: str
     </figure>
   )
 }
+
+const PLANE = 'M-15-9 17 0-15 9-9 1.4 5 0-9-1.4z'
+const LOOP = 'M4 134C96 140 176 122 206 78 224 48 190 22 170 46 148 78 232 116 372 30'
+const LATE = (h: number) => h < 6 || h >= 19
+
+/** The top of the first page: the Sahyadri hills, the sun or the moon by the clock, and a paper plane that comes back round. No words. */
+export function Sky() {
+  const id = useId(), [flight, setFlight] = useState(0), night = LATE(new Date().getHours())
+  return (
+    <div className="sky" aria-hidden="true">
+      <svg className="orb" viewBox="0 0 60 60">{night
+        ? <><path d="M38 12a19 19 0 1 0 12 28A21 21 0 0 1 38 12z" />{[[8, 8, 1.4], [52, 14, 1.6], [3, 40, 1.1], [57, 52, 1.2]].map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} className="star" style={{ animationDelay: `${0.5 + i * 0.35}s` }} />)}</>
+        : <circle cx="30" cy="30" r="17" />}</svg>
+      <svg className="hills" viewBox="0 0 1440 190" preserveAspectRatio="xMidYMax slice">
+        <path d="M0 190V104L58 70l34 8 60-40h78l28 36 86 24 74-38 60 16 56-32h88l28 30 98 32 88-46 66 20 60-50h84l32 42 74 18 70-34 68 26 62 14 56-8L1440 96V190z" />
+        <path d="M0 190V146l110-30 90 22 116-42h62l46 34 146 24 128-44 108 28 96-20h72l60 32 134 14 116-42 66 8 92 18V190z" />
+      </svg>
+      <svg className="flight" key={flight} viewBox="0 0 390 150" onPointerEnter={() => setFlight(n => n + 1)}>
+        <rect width="390" height="150" fill="none" pointerEvents="all" />
+        <mask id={id}><path d={LOOP} pathLength="1" className="uncover" /></mask>
+        <path d={LOOP} className="trail" mask={`url(#${id})`} />
+        <path d={PLANE} className="plane" style={{ offsetPath: `path('${LOOP}')` }} />
+      </svg>
+    </div>
+  )
+}
+
+/** The same plane, leaving with a question or a correction. */
+export const Fly = () => <svg className="fly" viewBox="0 0 120 40" aria-hidden="true"><path d="M2 34C30 36 62 32 92 14" className="trail" /><path d={PLANE} className="plane" transform="translate(100 10) rotate(-26) scale(.8)" /></svg>
+
+/** Paper bits for the one moment worth celebrating. They fall once and are gone. */
+export const Confetti = () => <div className="confetti" aria-hidden="true">{Array.from({ length: 44 }, (_, i) => {
+  const n = (k: number) => { const x = Math.sin((i + 1) * k) * 43758.5; return x - Math.floor(x) }
+  return <i key={i} style={{ left: `${n(12.9) * 100}%`, animationDelay: `${n(78.2) * 0.5}s`, animationDuration: `${1.7 + n(37.7)}s`, '--drift': `${(n(4.1) - 0.5) * 160}px`, '--turn': `${360 + n(9.4) * 720}deg` } as CSSProperties} />
+})}</div>
+
+/** Nothing left to do: a glass of chai. */
+export const Chai = () => (
+  <svg className="chai" viewBox="0 0 90 110" aria-hidden="true">
+    <path d="M36 34c-6-8 6-12 0-22M52 34c-6-8 6-12 0-22" className="steam" />
+    <path d="M22 54h46l-5 46H27z" className="tea" /><path d="M20 42h50l-7 60H27z" className="glass" /><path d="M31 42l4 60M45 42v60M59 42l-4 60" className="ridge" />
+  </svg>
+)

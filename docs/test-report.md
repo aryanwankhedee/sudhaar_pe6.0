@@ -1,12 +1,12 @@
 # Product and safety test report
 
-Prototype version 3.0.0, tested on 27 December 2026.
+Prototype version 4.0.0, tested on 27 December 2026.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| Engine, reader and workflow tests (`npm test`) | 179 of 179 passed, including all 60 rule tests |
+| Engine, reader and workflow tests (`npm test`) | 180 of 180 passed, including all 60 rule tests |
 | Interface regression tests (`npm run test:regressions`) | 20 of 20 passed |
 | Click-through of every journey at 1366 × 768, 390 × 844 and 360 × 740 (`npm run test:ui`) | Passed, with no page errors, network requests or sideways scrolling |
 | Text contrast of at least 4.5 to 1 (3 to 1 for large text) at each step of those journeys | Passed |
@@ -108,7 +108,7 @@ Two independent review rounds tested the prototype. The first refused sign-off a
 | Keyboard focus was lost after some buttons | Focus moves to the result |
 | At a Seva Kendra, withheld replies gave no reason | The reason is shown and logged for staff |
 
-After the second review, the faults above were retested with new automated tests. The reviewers did not run a third round. Version 2 came later. It added the empty start, any remark, the tehsil office, file attachment and the help page. Version 3 added the trained remark reader, the step-by-step checks, the test applications, rules from repeated answers and the side-by-side view, and redesigned every screen. The automated tests were extended each time and all were repeated, but no independent reviewer has tested version 2 or 3.
+After the second review, the faults above were retested with new automated tests. The reviewers did not run a third round. Version 2 came later. It added the empty start, any remark, the tehsil office, file attachment and the help page. Version 3 added the trained remark reader, the step-by-step checks, the test applications, rules from repeated answers and the side-by-side view, and redesigned every screen. Version 4 replaced the look of version 3, put the answer beside the remark on the first page, and added small animations, which are switched off for people who ask their device for less motion. The automated tests were extended each time and all were repeated, but no independent reviewer has tested versions 2 to 4.
 
 ## Remaining limitations
 

@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { reportsOf, useStore, useT, withOffice } from '../store'
 import type { Application, CaseId, L } from '../engine/types'
 import { ALL_DESKS, NOTIFIED_DAYS, asOfficerText, daysBetween, deskName, directOf, isTest } from '../engine/cases'
+import { Chai } from '../art'
 import { clarity } from '../engine/clarity'
 import { decide } from '../engine/pipeline'
 import { picksFor, reply, type Pick, type Reply } from '../engine/replies'
@@ -68,7 +69,7 @@ export function Office() {
               <select id="desk-filter" value={desk} aria-label={t('Desk', 'अधिकारी')} onChange={e => setDesk(e.target.value)}><option value="">{t('All desks', 'सर्व अधिकारी')}</option>{ALL_DESKS.map((d, i) => <option key={i} value={i}>{d[s.lang]}</option>)}</select>
             </div>
             {order.length === 0 ? (
-              <section className="empty"><h2>{find || desk || show !== 'all' ? t('Nothing matches', 'जुळणारे काही नाही') : t('Nothing is waiting', 'काहीही प्रलंबित नाही')}</h2><p>{find || desk || show !== 'all' ? t('Change the search or the filter.', 'शोध किंवा निवड बदला.') : t('When an applicant asks a question or resubmits a correction, it appears here with their application.', 'अर्जदाराने प्रश्न विचारला किंवा दुरुस्त अर्ज सादर केला की तो इथे दिसेल.')}</p></section>
+              <section className="empty">{!find && !desk && show === 'all' && <Chai />}<h2>{find || desk || show !== 'all' ? t('Nothing matches', 'जुळणारे काही नाही') : t('Nothing is waiting', 'काहीही प्रलंबित नाही')}</h2><p>{find || desk || show !== 'all' ? t('Change the search or the filter.', 'शोध किंवा निवड बदला.') : t('When an applicant asks a question or resubmits a correction, it appears here with their application.', 'अर्जदाराने प्रश्न विचारला किंवा दुरुस्त अर्ज सादर केला की तो इथे दिसेल.')}</p></section>
             ) : (
               <div className="queue" onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1) } }}>
                 {fresh.length > 0 && <><h2>{t('Just arrived', 'आत्ताच आलेले')}</h2><ul id="fresh">{fresh.map(row)}</ul></>}

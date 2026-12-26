@@ -50,10 +50,10 @@ These give a sense of volume. They do not say how many were returned for correct
 
 | Finding | Source | What Sudhaar does |
 |---|---|---|
-| Ask one thing on each page, and let people check their answers | [GOV.UK question pages](https://design-system.service.gov.uk/patterns/question-pages/) | Five short pages, then *Check your answers* |
+| Ask only for what is needed | [GOV.UK question pages](https://design-system.service.gov.uk/patterns/question-pages/) | The remark comes first and is answered at once. Only the application number is also required. Dates are optional and folded away |
 | Tell people what happens next | [GOV.UK confirmation pages](https://design-system.service.gov.uk/patterns/confirmation-pages/) | The next step is the heading of every application |
 | India's own design system asks for resizable text, strong contrast and several languages | [UX4G accessibility](https://www.ux4g.gov.in/foundations/accessibility) | *Text size* menu, stronger contrast, English and Marathi throughout |
-| In a Bengaluru test of mobile banking, none of 20 people with low literacy finished the task on a text screen, 13 of 18 did by voice and all 20 did with pictures | [Medhi and others, ACM Transactions on Computer-Human Interaction, 2011 (PDF)](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ToCHI2711_Medhi.pdf) | A picture for each part of the application, *Listen* beside each remark, and the Seva Kendra route |
+| In a Bengaluru test of mobile banking, none of 20 people with low literacy finished the task on a text screen, 13 of 18 did by voice and all 20 did with pictures | [Medhi and others, ACM Transactions on Computer-Human Interaction, 2011 (PDF)](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ToCHI2711_Medhi.pdf) | Drawn examples of a good and a bad photo, *Listen* beside each remark, and the Seva Kendra route |
 
 Sudhaar does not copy the look of Aaple Sarkar or of these systems.
 

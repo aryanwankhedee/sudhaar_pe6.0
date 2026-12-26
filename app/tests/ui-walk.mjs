@@ -49,11 +49,12 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   const confirm = async () => { await click('[id^=same-]'); await click('[id^=match-]'); await click('#resubmit') }
   await p.goto('about:blank'); await p.goto(page); await p.waitForSelector('.home'); await p.evaluate(() => document.fonts.ready)
 
-  // 1. Starts empty. One question a page, an unclear remark, checks before asking, an exact answer, certificate issued.
+  // 1. Starts empty. The answer builds up beside the remark: an unclear remark, checks before asking, an exact answer, certificate issued.
   if (await p.$('#mine')) errs.push('applications listed before anything was entered')
-  await shot('01-home'); await click('#begin'); await shot('02-start-part'); await click('[data-field=income_proof]'); await click('#start-next'); await shot('03-start-error')
-  await type('#add-remark', 'date not vailed'); await shot('04-start-remark'); await click('#start-next'); await type('#add-ref', 'TEST-0001'); await click('#desk-1'); await shot('05-start-number'); await click('#start-next')
-  await date('#add-applied', -18); await date('#add-returned', -2); await date('#add-need', 6); await type('#add-for', 'College admission'); await shot('06-start-dates'); await click('#start-next'); await shot('07-start-answers'); await click('#add-go')
+  await shot('01-home'); await click('#add-go'); await shot('02-home-error')
+  await type('#add-remark', 'Bottom edge cut off. Send the full page.'); await wait(700); await has('Upload a copy that shows the full page'); await shot('03-home-clear'); await p.$eval('#add-remark', e => e.select()); await type('#add-remark', 'C07: Attachment needs correction'); await wait(700); await has('No advice is shown'); await shot('04-home-withheld')
+  await p.$eval('#add-remark', e => e.select()); await type('#add-remark', 'date not vailed'); await type('#add-ref', 'TEST-0001'); await click('details.more summary'); await p.select('#add-desk', '1')
+  await date('#add-applied', -18); await date('#add-returned', -2); await date('#add-need', 6); await type('#add-for', 'College admission'); await wait(700); await shot('05-home-unclear'); await click('#add-go')
   await has('Application TEST-0001'); await has('a date on the document'); await click('#found-0'); await has('My document was issued in an earlier year.'); await shot('08-unclear')
   await click('#to-slip'); await has('issued in an earlier year'); await shot('09-slip'); await open('TEST-0001')
   await click('#to-ask'); await shot('10-question'); await click('#send-question'); await click('#confirm-send'); await shot('11-waiting')
@@ -68,7 +69,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await click('[data-nav=help]'); await has('First appeal'); await shot('26-help'); await click('[data-nav=how]'); await shot('27-how')
 
   // 2. A wrong entry in the form, in Marathi.
-  await lang(1); await shot('28-how-mr'); await go('home'); await shot('29-home-mr'); await click('#begin'); await shot('30-start-mr'); await click('[data-field=form_entry]'); await type('#add-remark', 'नाव जुळत नाही.'); await click('#start-next'); await type('#add-ref', 'TEST-0002'); await click('#start-next'); await click('#start-next'); await shot('31-answers-mr'); await click('#add-go'); await click('#found-0'); await shot('32-entry-mr')
+  await lang(1); await shot('28-how-mr'); await go('home'); await shot('29-home-mr'); await type('#add-remark', 'नाव जुळत नाही.'); await p.select('#add-field', 'form_entry'); await type('#add-ref', 'TEST-0002'); await wait(700); await shot('30-home-typed-mr'); await click('#add-go'); await click('#found-0'); await shot('32-entry-mr')
   await click('#to-ask'); await click('#send-question'); await click('#confirm-send'); await queue('TEST-0002'); await click('#r-entry'); await type('#r-detail', 'अर्जदाराचे नाव'); await shot('33-office-mr'); await click('#send-reply')
   await open('TEST-0002'); await click('#to-correct'); await type('#fix-value', 'नमुना नाव'); await click('[id^=match-]'); await shot('34-fix-mr'); await click('#resubmit'); await shot('35-fixed-mr')
 
@@ -89,14 +90,14 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   // 5. A repeated answer becomes a rule, and the next applicant with that remark does not have to ask.
   await go('console'); await click('#tab-remarks'); await shot('55-remarks'); await click('#draft-rule'); await click('#try-rule'); await has('60 of 60'); await shot('56-rule-tested'); if (!(await p.$eval('#approve-rule', e => e.disabled))) errs.push('a rule could be approved without a source')
   await type('#rule-source', 'Test circular 1'); await click('#approve-rule'); await has('is live'); await shot('57-rule-live')
-  await go('home'); await click('#begin'); await click('[data-field=income_proof]'); await type('#add-remark', 'not clear view'); await click('#start-next'); await type('#add-ref', 'TEST-0004'); await click('#start-next'); await click('#start-next'); await click('#add-go'); await has('Upload a readable copy'); if (await p.$('#to-ask')) errs.push('learned rule still asks'); await shot('58-rule-used')
+  await go('home'); await type('#add-remark', 'not clear view'); await type('#add-ref', 'TEST-0004'); await wait(500); await has('Upload a readable copy'); await click('#add-go'); await has('Upload a readable copy'); if (await p.$('#to-ask')) errs.push('learned rule still asks'); await shot('58-rule-used')
   await go('console'); await click('#tab-rules'); await shot('59-rules'); await click('#tab-checks'); await shot('60-checks'); await click('#tab-tests'); await shot('61-tests', false); await click('#real-set'); await shot('62-real', false); await click('#reader-set'); await shot('63-reader')
 
   // 6. Both sides at once, larger text and strong contrast.
   if (tag === 'd') {
     await go('together'); await p.$eval('.phone-body [data-section], .phone-body .brand', e => e.click()); await wait(); await shot('64-together', false)
     const phone = s => click('.phone-body ' + s), staff = s => click('.monitor-body ' + s)
-    await phone('#begin'); await phone('[data-field=income_proof]'); await type('.phone-body #add-remark', 'Sign not present'); await phone('#start-next'); await type('.phone-body #add-ref', 'TEST-0005'); await phone('#start-next'); await phone('#start-next'); await phone('#add-go'); await phone('#to-ask'); await phone('#send-question'); await phone('#confirm-send')
+    await type('.phone-body #add-remark', 'Sign not present'); await type('.phone-body #add-ref', 'TEST-0005'); await phone('#add-go'); await phone('#to-ask'); await phone('#send-question'); await phone('#confirm-send')
     await shot('65-together-sent', false); if (!(await p.$('.monitor-body #fresh'))) errs.push('the question did not arrive on the staff side'); await staff('#r-document'); await type('.monitor-body #r-detail', 'Form 16'); await staff('#send-reply'); await wait(300); if (!(await p.$eval('.phone-body', e => e.innerText)).includes('Form 16')) errs.push('the reply did not reach the phone'); await shot('66-together-reply', false)
   }
   await go('home'); await click('#display'); await click('#size-130'); await click('#contrast'); await click('#display'); await shot('67-large-strong'); await go('office'); await shot('68-large-office', false); await go('home'); await text('TEST-0004'); await shot('69-large-application')

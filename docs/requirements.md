@@ -31,7 +31,8 @@ These support the same solution and do not change its scope. Facts come from [pu
 | Step-by-step checks for each kind of problem | The applicant can tell the officer what they already found, so one reply is enough |
 | Rules drafted from repeated answers | Stops the same question being asked again. Revenue still approves each rule |
 | Photo check the applicant does themselves | Catches a cut or blurred copy before it is sent, without the system inspecting it |
-| One question a page, pictures, *Listen*, text size and contrast | For people who read little or use a phone |
+| An answer beside the remark as it is typed | The applicant sees what the remark leaves out before filling in anything else |
+| *Listen*, text size and contrast | For people who read little or use a phone |
 | One-page slip | For someone who goes to the office or a Seva Kendra in person |
 | Side-by-side view | Shows the applicant and the office at the same moment |
 | 120 test applications | The office and review sections can be judged with a realistic workload |

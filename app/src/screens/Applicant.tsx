@@ -1,12 +1,9 @@
-import { useState } from 'react'
 import { SMS_TEXT, outcomeFor, useStore, useT } from '../store'
-import type { Application, CaseId, Desk, Field, L } from '../engine/types'
-import { ALL_DESKS, FIELDS, deskName, directOf, isTest } from '../engine/cases'
-import { redact } from '../engine/assist'
-import { norm } from '../engine/validate'
+import type { Application, CaseId } from '../engine/types'
+import { deskName, directOf, isTest } from '../engine/cases'
 import { TODAY } from '../engine/rules'
-import { COMMON } from '../data/remarks'
-import { FieldPicture, ReturnedPaper } from '../art'
+import { Sky } from '../art'
+import { Check } from './Check'
 import { Btn, KeyDates, Notice, Officer, Tag, Timeline, Tracker, fmt, nextStep } from '../ui'
 import { draftFor, Correction, Guidance, Issued, Question, Receipt, type Nav } from '../flows'
 
@@ -44,30 +41,19 @@ const Head = ({ title, more, id }: { title: string; more?: string; id: CaseId })
   )
 }
 
-/** The three things that can happen to a remark, each shown on a real example. */
-const ROUTES: { said: L; mark: L; get: L; result: L; why: L }[] = [
-  { said: { en: 'Bottom edge cut off. Send the full page.', mr: 'खालची कडा कापली आहे. पूर्ण पान पाठवा.' }, mark: { en: 'Bottom edge cut off. Send the full page.', mr: 'खालची कडा कापली आहे. पूर्ण पान पाठवा.' }, get: { en: 'The remark is clear', mr: 'शेरा स्पष्ट आहे' }, result: { en: 'Upload a copy that shows the full page of the same document.', mr: 'त्याच कागदपत्राचे पूर्ण पान दिसेल अशी प्रत अपलोड करा.' }, why: { en: 'You see the approved instruction and the officer’s own words beside it.', mr: 'मंजूर सूचना आणि तिच्याशेजारी अधिकाऱ्याचे स्वतःचे शब्द दिसतात.' } },
-  { said: { en: 'Income proof insufficient.', mr: 'उत्पन्नाचा पुरावा अपुरा आहे.' }, mark: { en: 'insufficient', mr: 'अपुरा' }, get: { en: 'The remark does not say enough', mr: 'शेऱ्यात पुरेशी माहिती नाही' }, result: { en: 'Can I send a clearer copy of this proof, or do you need a different document?', mr: 'याच कागदपत्राची स्पष्ट प्रत चालेल का? की वेगळे कागदपत्र हवे?' }, why: { en: 'You get a question to send. Sudhaar does not guess for the officer.', mr: 'पाठवण्यासाठी प्रश्न तयार मिळतो. सुधार अधिकाऱ्याच्या वतीने अंदाज लावत नाही.' } },
-  { said: { en: 'C07: Attachment needs correction', mr: 'C07: Attachment needs correction' }, mark: { en: 'C07', mr: 'C07' }, get: { en: 'The rule is out of date', mr: 'नियमाची मुदत संपली आहे' }, result: { en: 'No advice is shown. You are taken to the office instead.', mr: 'कोणतीही सूचना दाखवली जात नाही. त्याऐवजी कार्यालयाशी संपर्क साधता येतो.' }, why: { en: 'An instruction that cannot be verified is held back.', mr: 'खात्री न झालेली सूचना रोखून ठेवली जाते.' } },
-]
-
 export function Home() {
   const { s, do: go } = useStore(), t = useT()
   const mine = Object.values(s.cases).filter(c => c.via === 'online' && !isTest(c.id)).reverse()
-  const cut = (text: string, m: string) => { const i = text.indexOf(m); return <>{text.slice(0, i)}<mark>{m}</mark>{text.slice(i + m.length)}</> }
   return (
     <div className="home">
       <div className="hero">
+        <Sky />
         <div className="wrap">
-          <div className="pitch">
-            <h1>{t('Application sent back? Find out exactly what to fix.', 'अर्ज परत आला? नेमके काय दुरुस्त करायचे ते जाणून घ्या.')}</h1>
-            <p>{t('For income certificates in Maharashtra. Copy the officer’s remark. You get the approved correction or, if the remark is unclear, a question ready to send to the officer.', 'महाराष्ट्रातील उत्पन्न प्रमाणपत्रासाठी. अधिकाऱ्याचा शेरा लिहा. मंजूर दुरुस्ती दिसेल किंवा शेरा अस्पष्ट असेल तर अधिकाऱ्याला पाठवण्यासाठी प्रश्न तयार मिळेल.')}</p>
-            <div className="actions"><Btn kind="amber" id="begin" onClick={() => go({ t: 'go', route: 'start' })}>{t('Start with the remark', 'शेऱ्यापासून सुरुवात करा')}</Btn></div>
-            <p className="fine">{t('No sign-in and no fee.', 'साइन इन किंवा शुल्क लागत नाही.')}</p>
-          </div>
-          <ReturnedPaper />
+          <h1>{t('Income certificate application sent back?', 'उत्पन्न प्रमाणपत्राचा अर्ज परत आला?')}</h1>
+          <p>{t('Copy the officer’s remark to see what to correct, or what to ask.', 'अधिकाऱ्याचा शेरा लिहा. काय दुरुस्त करायचे किंवा काय विचारायचे ते दिसेल.')}</p>
         </div>
       </div>
+      <div className="wrap lift"><Check /></div>
       <div className="wrap page-body">
         {mine.length > 0 && (
           <section className="block" id="mine">
@@ -87,18 +73,6 @@ export function Home() {
           </section>
         )}
         <section className="block">
-          <h2>{t('What you get for each kind of remark', 'कोणत्या शेऱ्यावर काय मिळते')}</h2>
-          <ul className="routes">
-            {ROUTES.map(r => (
-              <li key={r.get.en}>
-                <div><small>{t('The officer wrote', 'अधिकाऱ्याने लिहिले')}</small><p className="said">“{cut(r.said[s.lang], r.mark[s.lang])}”</p></div>
-                <div><small>{r.get[s.lang]}</small><p className="got">{r.result[s.lang]}</p><p className="fine">{r.why[s.lang]}</p></div>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('Try any remark and see how it is decided', 'कोणताही शेरा लिहा आणि निर्णय कसा होतो ते पाहा')}</button>
-        </section>
-        <section className="block">
           <h2>{t('Who checks your application', 'तुमचा अर्ज कोण तपासते')}</h2>
           <p>{t('Three desks at the tehsil office check the form, attachments and payment. Any of them can send it back with a remark. You correct it and it goes back for review.', 'तहसील कार्यालयातील तीन अधिकारी अर्ज, कागदपत्रे आणि शुल्क तपासतात. त्यांपैकी कोणीही शेरा देऊन अर्ज परत पाठवू शकते. तुम्ही दुरुस्ती केल्यावर तो पुन्हा तपासला जातो.')}</p>
           <Tracker />
@@ -109,122 +83,6 @@ export function Home() {
           <div><h3>{t('What does AI see?', 'AI ला काय दिसते?')}</h3><p>{t('Only the officer’s remark, with numbers and titled names removed. Never your documents, income or application number.', 'फक्त अधिकाऱ्याचा शेरा, तोही क्रमांक आणि नावे काढून. तुमची कागदपत्रे, उत्पन्न किंवा अर्ज क्रमांक कधीही नाही.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('How it decides', 'निर्णय कसा होतो')}</button></div>
         </section>
       </div>
-    </div>
-  )
-}
-
-const PURPOSES: L[] = [
-  { en: 'Scholarship', mr: 'शिष्यवृत्ती' }, { en: 'College or school admission', mr: 'महाविद्यालय किंवा शाळा प्रवेश' }, { en: 'Fee concession', mr: 'फीमध्ये सवलत' }, { en: 'Government scheme', mr: 'शासकीय योजना' },
-]
-const EMPTY = { field: '' as Field | '', remark: '', ref: '', desk: '', applied: '', returned: '', needBy: '', needFor: '' }
-type Form = typeof EMPTY
-const toCase = (f: Form) => ({ ref: f.ref, remark: f.remark, field: f.field || 'income_proof' as Field, desk: f.desk === '' ? undefined : Number(f.desk) as Desk, applied: f.applied || undefined, returned: f.returned || undefined, needBy: f.needBy || undefined, needFor: f.needFor.trim() || undefined })
-
-/** One question on each page, then a page to check the answers. Everything typed here stays in this browser tab. */
-export function Start() {
-  const { s, do: go, top } = useStore(), t = useT()
-  const [f, setF] = useState<Form>(EMPTY), [at, setAt] = useState(0), [tried, setTried] = useState(false), [checking, setChecking] = useState(false)
-  const put = (p: Partial<Form>) => setF({ ...f, ...p }), LAST = 4
-  const move = (n: number) => { setTried(false); setAt(n); top(); setTimeout(() => document.querySelector<HTMLElement>('.question h1')?.focus({ preventScroll: true })) }
-  const next = () => {
-    if ((at === 1 && f.remark.trim().length < 3) || (at === 2 && !f.ref.trim())) return setTried(true)
-    if (at === LAST - 1) setChecking(true)
-    move(checking ? LAST : at + 1)
-  }
-  const back = () => at === 0 ? go({ t: 'go', route: 'home' }) : checking && at < LAST ? move(LAST) : move(at - 1)
-  const field = f.field || 'income_proof', typed = norm(f.remark), hidden = redact(f.remark) !== f.remark
-  const common = COMMON[field].filter(x => norm(x) !== typed && (!typed || norm(x).includes(typed)))
-  const h = (en: string, mr: string) => <h1 tabIndex={-1}>{t(en, mr)}</h1>
-  const row = (label: string, value: string, to: number) => <div><dt>{label}</dt><dd>{value || <span className="fine">{t('Not given', 'दिलेले नाही')}</span>}</dd><button type="button" className="text-link" onClick={() => { setChecking(true); move(to) }}>{t('Change', 'बदला')}<span className="hide">: {label}</span></button></div>
-  return (
-    <div className="wrap question" onKeyDown={e => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) next() }}>
-      <button type="button" className="back" onClick={back}>{t('Back', 'मागे')}</button>
-      <div className="steps" role="img" aria-label={t(`Page ${at + 1} of ${LAST + 1}`, `${LAST + 1} पैकी ${at + 1} वे पान`)}>{Array.from({ length: LAST + 1 }, (_, i) => <i key={i} className={i <= at ? 'on' : ''} />)}</div>
-
-      {at === 0 && <>
-        {h('What is the remark about?', 'शेरा कशाबद्दल आहे?')}
-        <p className="hint">{t('Look at the application on Aaple Sarkar. The remark is shown beside one part of it.', 'आपले सरकार पोर्टलवर अर्ज पाहा. शेरा अर्जाच्या एका भागाजवळ दिसतो.')}</p>
-        <div className="pictures">{(Object.keys(FIELDS) as Field[]).map(k => <button type="button" key={k} data-field={k} aria-pressed={f.field === k} onClick={() => { setF({ ...f, field: k }); move(checking ? LAST : 1) }}><FieldPicture field={k} /><b>{FIELDS[k][s.lang]}</b></button>)}</div>
-      </>}
-
-      {at === 1 && <>
-        {h('What did the officer write?', 'अधिकाऱ्याने काय लिहिले आहे?')}
-        <label className="hint" htmlFor="add-remark">{t('Copy it exactly, even if it is short or has spelling mistakes.', 'छोटा असला किंवा चुका असल्या तरी जसा आहे तसाच लिहा.')}</label>
-        <textarea id="add-remark" className="big-input" rows={3} maxLength={600} value={f.remark} aria-invalid={tried} onChange={e => put({ remark: e.target.value })} />
-        {tried && f.remark.trim().length < 3 && <p className="error" role="alert">{t('Copy the remark shown with your application.', 'तुमच्या अर्जावर दिलेला शेरा इथे लिहा.')}</p>}
-        {hidden && <Notice tone="navy" title={t('Personal details are kept from AI', 'वैयक्तिक माहिती AI ला दिली जात नाही')}><p>{t('Numbers, amounts and titled names in this remark are removed first.', 'या शेऱ्यातील क्रमांक, रकमा आणि ‘श्री’, ‘श्रीमती’ लावलेली नावे आधी काढली जातात.')}</p></Notice>}
-        {common.length > 0 && <div className="common"><p>{t('Remarks people often get. Pick one if it is the same as yours.', 'नेहमी येणारे शेरे. तुमचा शेरा असाच असेल तर निवडा.')}</p>{common.slice(0, 6).map(x => <button type="button" key={x} onClick={() => put({ remark: x })}>{x}</button>)}</div>}
-        <div className="actions"><Btn id="start-next" onClick={next}>{t('Continue', 'पुढे')}</Btn></div>
-      </>}
-
-      {at === 2 && <>
-        {h('What is your application number?', 'तुमचा अर्ज क्रमांक काय आहे?')}
-        <label className="hint" htmlFor="add-ref">{t('It is on your receipt. It keeps your question and the reply together.', 'तो पावतीवर असतो. त्यामुळे प्रश्न आणि उत्तर एकत्र राहतात.')}</label>
-        <input id="add-ref" className="big-input" value={f.ref} maxLength={40} autoComplete="off" aria-invalid={tried} onChange={e => put({ ref: e.target.value })} />
-        {tried && !f.ref.trim() && <p className="error" role="alert">{t('Enter the number on your receipt.', 'पावतीवरील क्रमांक लिहा.')}</p>}
-        <fieldset className="desks"><legend>{t('Which desk returned it? Skip this if you are not sure.', 'कोणी परत पाठवला? माहीत नसेल तर सोडून द्या.')}</legend>
-          {ALL_DESKS.map((d, i) => <label key={i} className="tick"><input type="radio" name="desk" id={`desk-${i}`} checked={f.desk === String(i)} onChange={() => put({ desk: String(i) })} />{d[s.lang]}</label>)}
-        </fieldset>
-        <div className="actions"><Btn id="start-next" onClick={next}>{t('Continue', 'पुढे')}</Btn></div>
-      </>}
-
-      {at === 3 && <>
-        {h('Do you need it by a certain date?', 'प्रमाणपत्र ठरावीक तारखेपर्यंत हवे आहे का?')}
-        <p className="hint">{t('You can skip this. The office sees urgent applications first.', 'हे सोडून देता येते. लवकर हवे असलेले अर्ज कार्यालयाला आधी दिसतात.')}</p>
-        <div className="date-form two-up">
-          <label>{t('Needed by', 'कधीपर्यंत हवे')}<input type="date" id="add-need" min={TODAY} value={f.needBy} onChange={e => put({ needBy: e.target.value })} /></label>
-          <label>{t('Needed for', 'कशासाठी हवे')}<input id="add-for" maxLength={60} value={f.needFor} list="purposes" onChange={e => put({ needFor: e.target.value })} /><datalist id="purposes">{PURPOSES.map(p => <option key={p.en} value={p[s.lang]} />)}</datalist></label>
-          <label>{t('Applied on', 'अर्ज केल्याची तारीख')}<input type="date" id="add-applied" max={TODAY} value={f.applied} onChange={e => put({ applied: e.target.value })} /></label>
-          <label>{t('Returned on', 'परत आल्याची तारीख')}<input type="date" id="add-returned" max={TODAY} value={f.returned} onChange={e => put({ returned: e.target.value })} /></label>
-        </div>
-        <div className="actions"><Btn id="start-next" onClick={next}>{t('Continue', 'पुढे')}</Btn></div>
-      </>}
-
-      {at === LAST && <>
-        {h('Check your answers', 'तुमची उत्तरे तपासा')}
-        <dl className="answers">
-          {row(t('Remark about', 'शेरा याबद्दल'), FIELDS[field][s.lang], 0)}
-          {row(t('Officer’s remark', 'अधिकाऱ्याचा शेरा'), `“${f.remark.trim()}”`, 1)}
-          {row(t('Application number', 'अर्ज क्रमांक'), f.ref.trim(), 2)}
-          {row(t('Returned by', 'कोणी परत पाठवला'), f.desk === '' ? '' : ALL_DESKS[Number(f.desk)][s.lang], 2)}
-          {row(t('Needed by', 'कधीपर्यंत हवे'), [f.needBy && fmt(f.needBy), f.needFor.trim()].filter(Boolean).join(', '), 3)}
-        </dl>
-        <div className="actions"><Btn id="add-go" onClick={() => go({ t: 'add', via: 'online', form: toCase(f) })}>{t('Show me what to do', 'काय करायचे ते दाखवा')}</Btn></div>
-        <p className="fine">{t('This stays in this browser tab and is cleared when you close it.', 'ही माहिती फक्त या ब्राउझर टॅबमध्ये राहते आणि टॅब बंद केल्यावर पुसली जाते.')}</p>
-      </>}
-    </div>
-  )
-}
-
-/** The same questions on one page, for an operator who fills them in many times a day. */
-export function AddForm({ via }: { via: Application['via'] }) {
-  const { s, do: go } = useStore(), t = useT()
-  const [f, setF] = useState<Form>({ ...EMPTY, field: 'income_proof' }), [tried, setTried] = useState(false)
-  const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
-  const noRef = tried && !f.ref.trim(), noRemark = tried && f.remark.trim().length < 3
-  const submit = () => { setTried(true); if (f.ref.trim() && f.remark.trim().length >= 3) go({ t: 'add', via, form: toCase(f) }) }
-  return (
-    <div className="add" role="group" onKeyDown={e => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) submit() }}>
-      <label htmlFor="add-ref">{t('Application number', 'अर्ज क्रमांक')}</label>
-      <input id="add-ref" value={f.ref} maxLength={40} autoComplete="off" aria-invalid={noRef} onChange={set('ref')} />
-      {noRef && <p className="error" role="alert">{t('Enter the number on the receipt.', 'पावतीवरील क्रमांक लिहा.')}</p>}
-      <label htmlFor="add-field">{t('What is the remark about?', 'शेरा कशाबद्दल आहे?')}</label>
-      <select id="add-field" value={f.field} onChange={set('field')}>{(Object.keys(FIELDS) as Field[]).map(k => <option key={k} value={k}>{FIELDS[k][s.lang]}</option>)}</select>
-      <label htmlFor="add-remark">{t('Officer’s remark, exactly as written', 'अधिकाऱ्याचा शेरा, जसा लिहिला आहे तसाच')}</label>
-      <textarea id="add-remark" rows={3} maxLength={600} value={f.remark} aria-invalid={noRemark} onChange={set('remark')} />
-      {noRemark && <p className="error" role="alert">{t('Copy the remark shown with the application.', 'अर्जावर दिलेला शेरा इथे लिहा.')}</p>}
-      <details className="more">
-        <summary>{t('Add the desk and dates', 'कार्यालय आणि तारखा जोडा')}</summary>
-        <div className="date-form two-up">
-          <label>{t('Returned by', 'कोणी परत पाठवला')}<select id="add-desk" value={f.desk} onChange={set('desk')}><option value="">{t('Not sure', 'माहीत नाही')}</option>{ALL_DESKS.map((d, i) => <option key={i} value={i}>{d[s.lang]}</option>)}</select></label>
-          <label>{t('Applied on', 'अर्ज केल्याची तारीख')}<input type="date" id="add-applied" max={TODAY} value={f.applied} onChange={set('applied')} /></label>
-          <label>{t('Returned on', 'परत आल्याची तारीख')}<input type="date" id="add-returned" max={TODAY} value={f.returned} onChange={set('returned')} /></label>
-          <label>{t('Needed by', 'कधीपर्यंत हवे')}<input type="date" id="add-need" min={TODAY} value={f.needBy} onChange={set('needBy')} /></label>
-          <label className="wide">{t('Needed for', 'कशासाठी हवे')}<input id="add-for" maxLength={60} value={f.needFor} onChange={set('needFor')} /></label>
-        </div>
-      </details>
-      <Btn id="add-go" onClick={submit}>{t('Check the remark', 'शेरा तपासा')}</Btn>
-      <p className="fine">{t('Leave out Aadhaar, phone and bank numbers.', 'आधार, फोन किंवा बँक खाते क्रमांक लिहू नका.')}</p>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { TODAY } from './engine/rules'
 import { CHECKLIST, INCOME_NOTE } from './service'
 import { CHECK_NAMES, useStore, useT } from './store'
 
-export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'amber' | 'link'; disabled?: boolean; id?: string }) => (
+export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'link'; disabled?: boolean; id?: string }) => (
   <button type="button" id={p.id} className={`btn ${p.kind ?? 'primary'}`} onClick={p.onClick} disabled={p.disabled}>
     <span>{p.children}</span>
   </button>
@@ -224,7 +224,8 @@ export function KeyDates({ c }: { c: Application }) {
   const set = (patch: Partial<Application>) => go({ t: 'details', id: c.id, patch })
   const input = (id: string, label: string, value: string | undefined, key: 'applied' | 'returned' | 'needBy', max?: string, min?: string) =>
     <label>{label}<input type="date" id={id} value={value ?? ''} max={max} min={min} onChange={e => set({ [key]: e.target.value || undefined })} /></label>
-  const over = age !== undefined && age > NOTIFIED_DAYS && c.stage !== 'issued'
+  const over = age !== undefined && age > NOTIFIED_DAYS
+  if (c.stage === 'issued') return null
   return (
     <section className="dates">
       <h2>{t('Dates', 'तारखा')}</h2>
@@ -238,11 +239,11 @@ export function KeyDates({ c }: { c: Application }) {
         </div>
       ) : (
         <>
-          {age !== undefined && c.stage !== 'issued' && <DayLine age={age} left={left} />}
+          {age !== undefined && <DayLine age={age} left={left} />}
           {left !== undefined && <p className={left <= 7 ? 'urgent' : ''}><b>{left < 0 ? t('The date you needed it by has passed', 'हवी असलेली तारीख उलटली आहे') : left === 0 ? t('Needed today', 'आजच हवे आहे') : t(`Needed in ${left} ${left === 1 ? 'day' : 'days'}`, `${left} दिवसांत हवे आहे`)}</b>{c.needFor ? <><br />{t('For', 'यासाठी')}: {c.needFor}</> : null}</p>}
           {age !== undefined && <p>{t(`${age} ${age === 1 ? 'day' : 'days'} since you applied.`, `अर्ज करून ${age} दिवस झाले.`)} <span className="fine">{t(`The notified service time is ${NOTIFIED_DAYS} days, counted from a complete application.`, `पूर्ण अर्ज मिळाल्यापासून ${NOTIFIED_DAYS} दिवसांत सेवा देणे अपेक्षित आहे.`)}</span></p>}
           {over && <Btn kind="link" onClick={() => go({ t: 'go', route: 'help' })}>{t('What you can do about a delay', 'उशीर झाल्यास काय करता येईल')}</Btn>}
-          {c.stage !== 'issued' && <Btn kind="link" id="edit-dates" onClick={() => setEdit(true)}>{c.applied || c.needBy ? t('Change dates', 'तारखा बदला') : t('Add the dates', 'तारखा जोडा')}</Btn>}
+          {<Btn kind="link" id="edit-dates" onClick={() => setEdit(true)}>{c.applied || c.needBy ? t('Change dates', 'तारखा बदला') : t('Add the dates', 'तारखा जोडा')}</Btn>}
         </>
       )}
     </section>

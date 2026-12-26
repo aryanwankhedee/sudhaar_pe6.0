@@ -22,7 +22,7 @@ The applicant's side opens empty. The office and review sections hold 120 made-u
 
 **One full round, on one screen:** press *Side by side*. The applicant's phone is on the left and the staff screen on the right.
 
-1. On the phone, press *Start with the remark*, pick *Income proof* and type `date not vailed`, a real misspelt remark. Give any number and finish.
+1. On the phone, type `date not vailed`, a real misspelt remark. The answer builds up under it as you type. Give any application number and continue.
 2. Sudhaar says the remark is about a date, and lists three things to check on the document. Tick one. It is added to the question. Send it.
 3. The question arrives on the staff screen. Type a vague reply first and see the warning. Then pick *A different or extra document*, name it and send. The answer appears on the phone.
 4. Attach a photo and answer the five questions about it, then confirm and resubmit. The office can return it again, or accept it at each desk until the certificate is issued.
@@ -40,7 +40,7 @@ The applicant's side opens empty. The office and review sections hold 120 made-u
 
 | Section | What it covers |
 |---|---|
-| Applicant | One question a page, checks before asking, question, correction, photo check, dates, history, one-page slip, and help with documents, fee, time limit and appeals |
+| Applicant | An answer that appears as the remark is typed, checks before asking, question, correction, photo check, dates, history, one-page slip, and help with documents, fee, time limit and appeals |
 | Seva Kendra | An operator helps on a shared computer: permission, reading aloud, SMS choice, slip, clearing the screen |
 | Tehsil office | Work queue with search and filters, earlier answers to the same remark, a view of what the applicant will see, and undo |
 | Review team | Which remarks cause the most questions, rules drafted from repeated answers, reports of wrong advice, failed checks and tests. English only |
@@ -127,7 +127,7 @@ cd app
 npm ci
 npm run dev        # open the address it prints
 npm run build      # writes one file, app/dist/index.html
-npm test           # 179 engine, reader and workflow tests
+npm test           # 180 engine, reader and workflow tests
 ```
 
 `npm run test:regressions` and `npm run test:ui` click through the built page and need Google Chrome.
@@ -147,7 +147,7 @@ The [test report](docs/test-report.md) has the full results, and [requirements](
 
 ## About this project
 
-Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typefaces are Anek Devanagari and Mukta, both by Ek Type and both covering English and Marathi.
+Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typeface is Mukta by Ek Type, which covers English and Marathi.
 
 Sources cited in the Round 1 deck. The ones behind the portal's own pages are in [research](docs/research.md).
 
