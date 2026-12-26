@@ -1,3 +1,5 @@
+import type { ProblemId } from '../reader/problems'
+
 /** Text in both interface languages. */
 export type L = { en: string; mr: string }
 export type Lang = keyof L
@@ -10,6 +12,7 @@ export type Field = 'income_proof' | 'identity_proof' | 'address_proof' | 'age_p
 export type ActionId =
   | 'replace_readable'
   | 'replace_full_page'
+  | 'sign_again'
   | 'use_earlier_layout'
   | 'ask_officer'
   | 'buy_affidavit' // exists only because of the seeded faulty rule entry
@@ -32,6 +35,11 @@ export interface Rule {
   instruction: L
   /** The officer's words must contain one of these before free text can use the rule. */
   evidence: string[]
+  /** Whole remarks this rule was approved for, word for word. Matching one needs no AI, like a known code. */
+  phrases?: string[]
+  /** Set when the rule came out of repeated officer answers. */
+  origin?: { remark: string; answer: string; same: number; of: number }
+  tried?: { ok: number; of: number; own: boolean; passed: boolean }
   source: { ref: string; date: string; check: 'verified' | 'failed' }
   effective: string
   expiry: string | null
@@ -54,10 +62,13 @@ export interface AssistResult {
   draftQuestion: L
   /** What the remark leaves open, when the reading found a topic but no correction. */
   missing?: L
+  /** What the remark reader sorted the remark into, and how sure it was, from 0 to 1. */
+  problem?: ProblemId
+  sure?: number
 }
 
 export interface AssistInput { remark: string; field: Field; rules: Rule[] }
-/** Swap point: a governed model service can replace the simulation behind this interface. */
+/** Swap point: a larger or department-run model can replace the remark reader behind this interface. */
 export interface AssistLayer { interpret(input: AssistInput): AssistResult }
 
 export interface ValidationResult { ok: boolean; checks: Check[]; failed: CheckId[] }
@@ -65,7 +76,7 @@ export interface ValidationResult { ok: boolean; checks: Check[]; failed: CheckI
 export type Outcome =
   | { kind: 'rule'; aiUsed: false; rule: Rule; checks: Check[] }
   | { kind: 'explain'; aiUsed: true; rule: Rule; checks: Check[]; quotes: string[]; explanation: L; bypassed: boolean }
-  | { kind: 'ask'; aiUsed: boolean; missing: L; draft: L }
+  | { kind: 'ask'; aiUsed: boolean; missing: L; draft: L; problem: ProblemId; sure: number }
   | { kind: 'withheld'; aiUsed: boolean; rule?: Rule; checks: Check[]; failed: CheckId[] }
 
 export type CaseId = string
@@ -115,10 +126,12 @@ export interface Application {
   stage: 'returned' | 'sent' | 'replied' | 'resubmitted' | 'issued'
   viewed: boolean
   draft: Partial<L>
+  /** Checks the applicant ticked on their own papers, by position in the list for that problem. */
+  found?: number[]
   sent?: { text: string; at: string; edited: boolean }
   reply?: { text: OfficerText; at: string; direct?: Direct }
   /** Earlier questions and replies, kept when the applicant has to ask again. */
-  earlier: { question: string; reply: OfficerText; at: string }[]
+  earlier: { question: string; reply: OfficerText; direct?: Direct; at: string; remark: string }[]
   /** SMS choice for this application. Undefined until the applicant is asked. */
   sms?: boolean
   replacement?: 'full' | 'other'
@@ -127,6 +140,8 @@ export interface Application {
   alerted?: 'withdrawn'
   receipt?: string
   timeline: TimelineEvent[]
+  /** Order of arrival at the office during this visit, so new work can be shown first. */
+  arrived?: number
 }
 
 export type IncidentStatus =

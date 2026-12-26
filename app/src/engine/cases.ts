@@ -13,7 +13,8 @@ export const ALL_DESKS = DESKS
 export const deskName = (c: Pick<Application, 'desk' | 'deskKnown'>): L => c.deskKnown ? DESKS[c.desk] : { en: 'tehsil office', mr: 'तहसील कार्यालय' }
 /** The exact correction picked by the office for the latest message, if there is one. */
 export const directOf = (c: Application) => c.reply ? c.reply.direct : c.direct
-export const isExample = (id: CaseId) => !id.startsWith('own-')
+export const isTest = (id: CaseId) => id.startsWith('test-')
+export const isExample = (id: CaseId) => !id.startsWith('own-') && !isTest(id)
 
 export const FIELDS: Record<Field, L> = {
   income_proof: { en: 'Income proof', mr: 'उत्पन्नाचा पुरावा' },

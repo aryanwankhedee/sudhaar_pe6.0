@@ -6,6 +6,9 @@ import type { AssistResult, Check, CheckId, Field, L, Rule, Service, ValidationR
 export const norm = (s: string) =>
   s.normalize('NFC').toLowerCase().replace(/[“”"']/g, '').replace(/\s+/g, ' ').trim()
 
+/** A remark reduced to its words, so that capitals, spacing and full stops do not matter. */
+export const phrase = (s: string) => norm(s).replace(/[.,:;!।]+/g, ' ').replace(/\s+/g, ' ').trim()
+
 /** Things advice must not introduce on its own. Lists are explicit because \b does not work in Devanagari. */
 const CONCEPTS: { id: string; terms: string[] }[] = [
   { id: 'payment', terms: ['₹', ' rs', ' inr', 'rupee', ' fee', 'pay ', 'payment', ' paid', 'buy ', 'purchase', 'challan', ' cost', 'charge', ' फी ', 'शुल्क', 'पैसे', 'रुपये', 'रु.', 'विकत', 'खरेदी', 'भरणा', 'खर्च येईल'] },

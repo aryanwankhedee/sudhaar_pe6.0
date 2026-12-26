@@ -28,6 +28,13 @@ These support the same solution and do not change its scope. Facts come from [pu
 | Tehsil office section | The officer's reply is half of the solution, so it needs a screen |
 | Exact answers and a warning for vague replies | A second vague message would send the applicant back to the start |
 | Tracker for the three desks | Shows who returned the application and who sees it next |
+| Step-by-step checks for each kind of problem | The applicant can tell the officer what they already found, so one reply is enough |
+| Rules drafted from repeated answers | Stops the same question being asked again. Revenue still approves each rule |
+| Photo check the applicant does themselves | Catches a cut or blurred copy before it is sent, without the system inspecting it |
+| One question a page, pictures, *Listen*, text size and contrast | For people who read little or use a phone |
+| One-page slip | For someone who goes to the office or a Seva Kendra in person |
+| Side-by-side view | Shows the applicant and the office at the same moment |
+| 120 test applications | The office and review sections can be judged with a realistic workload |
 | Dates, time limit and appeals | A return can cost someone an admission or a scholarship |
 | Remarks about other documents and form entries | They are part of the same income certificate application |
 
@@ -35,4 +42,4 @@ These support the same solution and do not change its scope. Facts come from [pu
 
 The pilot plan and budget stay in the deck (pages 5 and 6), because the prototype shows the service itself.
 
-Also left out: other certificates, eligibility decisions, automatic approval, document inspection, payments, live portal connections, real personal data and voice recording.
+Also left out: other certificates, eligibility decisions, automatic approval, automatic document or photo inspection, training on applicants' data, payments, live portal connections, real personal data and voice recording.

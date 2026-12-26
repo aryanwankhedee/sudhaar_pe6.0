@@ -4,9 +4,15 @@ import type { Incident, Rule } from '../engine/types'
 import { FIELDS } from '../engine/cases'
 import { TODAY } from '../engine/rules'
 import { runReleaseTests, type Category } from '../engine/releaseTests'
+import { REAL_REMARKS, REMARK_SOURCES, type RemarkSource } from '../data/remarks'
+import { asOfficerText } from '../engine/cases'
+import { decide } from '../engine/pipeline'
+import { PROBLEMS, type ProblemId } from '../reader/problems'
+import report from '../reader/report.json'
 import { Btn, Notice, Tag, fmt } from '../ui'
+import { Remarks } from './Remarks'
 
-type Tab = 'incidents' | 'rules' | 'checks' | 'tests'
+type Tab = 'remarks' | 'incidents' | 'rules' | 'checks' | 'tests'
 const STATUS: Record<Incident['status'], [string, 'rose' | 'amber' | 'navy' | 'green']> = {
   reported: ['Reported', 'rose'], review: ['Under review', 'amber'], disabled: ['Advice disabled', 'amber'], alerted: ['Applicants alerted', 'amber'],
   corrected: ['Corrected, needs retest', 'navy'], retested: ['Retested, needs approval', 'navy'], closed: ['Closed', 'green'],
@@ -15,20 +21,21 @@ const expired = (r: Rule) => !!r.expiry && r.expiry < TODAY
 
 export function Console() {
   const { s } = useStore()
-  const [tab, setTab] = useState<Tab>('incidents')
+  const [tab, setTab] = useState<Tab>('remarks')
   const open = s.incidents.filter(i => i.status !== 'closed').length
   const stale = s.rules.filter(r => r.status === 'active' && expired(r)).length, off = s.rules.filter(r => r.status === 'disabled').length
-  const tabs: [Tab, string][] = [['incidents', `Reports (${open} open)`], ['checks', `Failed checks (${s.failedChecks.length})`], ['rules', 'Rules'], ['tests', 'Rule tests']]
+  const tabs: [Tab, string][] = [['remarks', 'Remarks'], ['incidents', `Reports (${open} open)`], ['checks', `Failed checks (${s.failedChecks.length})`], ['rules', 'Rules'], ['tests', 'Tests']]
   return (
     <div className="console">
-      <div className="wrap page-body">
-        <div className="head">
-          <h1>Review team</h1>
-          <p>For portal and Revenue staff. {stale} expired {stale === 1 ? 'rule' : 'rules'}, {off} switched off.</p>
-        </div>
+      <div className="band"><div className="wrap wide">
+        <h1>Review team</h1>
+        <p className="lead">For portal and Revenue staff. {stale} expired {stale === 1 ? 'rule' : 'rules'}, {off} switched off.</p>
         <div className="tabs" role="tablist">
           {tabs.map(([k, v]) => <button type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} key={k} onClick={() => setTab(k)}>{v}</button>)}
         </div>
+      </div></div>
+      <div className="wrap wide page-body">
+        {tab === 'remarks' && <Remarks />}
         {tab === 'incidents' && <Incidents />}
         {tab === 'rules' && <Rules />}
         {tab === 'checks' && <Failed />}
@@ -126,16 +133,16 @@ function Rules() {
   const names = { income_certificate: 'Income certificate', residence_certificate: 'Residence certificate' }
   return (
     <div className="stack">
-      <p>Dates are checked against {fmt(TODAY)}. To change an entry, staff work through a report so that a retest and Revenue approval always come first.</p>
+      <p>Dates are checked against {fmt(TODAY)}. An entry changes only through a report or a draft from repeated answers. Both need a passed test and Revenue approval.</p>
       <div className="scroll">
         <table>
           <thead><tr><th>Rule</th><th>Applies to</th><th>Permitted correction</th><th>Source</th><th>In force</th><th>Approval</th><th>Status</th></tr></thead>
           <tbody>{[...s.rules].sort((a, b) => a.id.localeCompare(b.id) || b.version - a.version).map(r => (
             <tr key={r.id + r.version}>
               <td><b>{r.id}</b><br /><span className="nowrap">Version {r.version}</span></td>
-              <td>{names[r.service]}: {[r.field, ...(r.also ?? [])].map(f => FIELDS[f].en.toLowerCase()).join(', ')}<br /><small>{r.code ? `Code ${r.code}` : `Free text: ${r.title.toLowerCase()}`}</small></td>
+              <td>{names[r.service]}: {[r.field, ...(r.also ?? [])].map(f => FIELDS[f].en.toLowerCase()).join(', ')}<br /><small>{r.code ? `Code ${r.code}` : r.origin ? `Exact remark: “${r.origin.remark}”` : `Free text: ${r.title.toLowerCase()}`}</small></td>
               <td>{r.instruction.en}{r.seededFault && r.status !== 'active' && <><br /><Tag tone="rose">Finding: the source had been replaced</Tag></>}</td>
-              <td>{r.source.ref}<br /><small>{fmt(r.source.date)}</small></td>
+              <td>{r.source.ref ? <>{r.source.ref}<br /><small>{fmt(r.source.date)}</small></> : 'None yet'}</td>
               <td>{fmt(r.effective)}<br /><small>{r.expiry ? `to ${fmt(r.expiry)}` : 'No end date recorded'}</small></td>
               <td>{r.approval === 'approved' ? 'Approved' : 'Waiting for Revenue'}</td>
               <td><Tag tone={state(r)[1]}>{state(r)[0]}</Tag></td>
@@ -161,6 +168,56 @@ function Failed() {
 
 const WORD = { rule: 'Approved rule, no AI', explain: 'Explained, rule agrees', ask: 'Question for the officer', withheld: 'Withheld' }
 function Tests() {
+  const [set, setSet] = useState<'rules' | 'real' | 'reader'>('rules')
+  return (
+    <div className="stack">
+      <div className="switch" role="group" aria-label="Test set"><button type="button" aria-pressed={set === 'rules'} onClick={() => setSet('rules')}>60 rule tests</button><button type="button" id="real-set" aria-pressed={set === 'real'} onClick={() => setSet('real')}>{REAL_REMARKS.length} published remarks</button><button type="button" id="reader-set" aria-pressed={set === 'reader'} onClick={() => setSet('reader')}>Remark reader</button></div>
+      {set === 'rules' ? <RuleTests /> : set === 'real' ? <RealRemarks /> : <Reader />}
+    </div>
+  )
+}
+
+/** Wordings officers have really used, run through the live rules. There is no pass or fail, only what each one leads to. */
+function RealRemarks() {
+  const { s } = useStore()
+  const rows = REAL_REMARKS.map(r => ({ ...r, o: decide({ officer: asOfficerText(r.text), service: 'income_certificate', field: r.field, rules: s.rules, today: TODAY }) }))
+  const asked = rows.filter(r => r.o.kind === 'ask').length, sources = Object.keys(REMARK_SOURCES) as RemarkSource[]
+  return (
+    <>
+      <div className="score">
+        <p><b>{asked} of {rows.length}</b> published remark wordings are too vague to match one correction, so the applicant gets a question to send. None led to invented advice.</p>
+        <p className="fine">These are wordings officers used on public admission and scholarship lists, in their original spelling. No public list of returned income certificate applications was found. Only the wording was kept.</p>
+      </div>
+      <div className="scroll"><table className="tests"><thead><tr><th>Remark as published</th><th>What the applicant gets</th><th>List</th></tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}><td>{r.text}</td><td>{r.o.kind === 'ask' ? `Question: ${r.o.draft.en}` : r.o.kind === 'withheld' ? 'Nothing. Withheld' : `Instruction: ${r.o.rule.instruction.en}`}</td><td>{sources.indexOf(r.source) + 1}</td></tr>)}</tbody></table></div>
+      <ol className="source-list">{sources.map((k, i) => <li key={k}>{i + 1}. <a href={REMARK_SOURCES[k].url} target="_blank" rel="noreferrer">{REMARK_SOURCES[k].name}</a></li>)}</ol>
+    </>
+  )
+}
+
+/** How the remark reader was trained and how it did, copied from the last training run. */
+function Reader() {
+  const { published: p, heldOut: h } = report
+  return (
+    <>
+      <div className="score">
+        <p><b>{p.right} of {p.of}</b> published remarks were sorted into the right kind of problem. None of them was used for training.</p>
+        <p><b>{h.right} of {h.of.toLocaleString('en-IN')}</b> variations of {h.phrases} phrases kept back from training were sorted correctly. When it is not sure, the remark is treated as unclear and the applicant gets a question.</p>
+      </div>
+      <dl className="facts">
+        <div><dt>What it is</dt><dd>A small text classifier that sorts a remark into one of {report.kinds} kinds. It runs on this device and does not write any text.</dd></div>
+        <div><dt>What it learned from</dt><dd>{report.examples.toLocaleString('en-IN')} variations of {report.phrases} phrases written for this project, in English and Marathi, with typical spelling slips.</dd></div>
+        <div><dt>What it never learns from</dt><dd>Anything an applicant, operator or officer enters. It changes only when staff train and release a new version.</dd></div>
+        <div><dt>What it cannot do</dt><dd>Approve or show a correction. That still needs a current rule and every fixed check.</dd></div>
+      </dl>
+      <h3>Published remarks it got wrong</h3>
+      <ul className="plain">{p.wrong.map(w => <li key={w.remark}>“{w.remark}” is about {PROBLEMS[w.expected as ProblemId].about.en}. It read {PROBLEMS[w.got as ProblemId].about.en}.</li>)}</ul>
+      <p className="fine">The person who wrote the training phrases had read the published list, so this is a fair check but not a blind one. A trial with real returned applications would be needed before use.</p>
+    </>
+  )
+}
+
+function RuleTests() {
   const results = useMemo(() => runReleaseTests(), [])
   const [show, setShow] = useState<Category | 'All'>('All')
   const cats = [...new Set(results.map(r => r.test.category))]

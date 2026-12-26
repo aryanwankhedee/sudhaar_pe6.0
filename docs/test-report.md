@@ -1,20 +1,35 @@
 # Product and safety test report
 
-Prototype version 2.0.0, tested on 26 December 2026.
+Prototype version 3.0.0, tested on 27 December 2026.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| Engine and workflow tests (`npm test`) | 148 of 148 passed, including all 60 rule tests |
-| Interface regression tests (`npm run test:regressions`) | 15 of 15 passed |
-| Click-through of every journey at 1366 × 768 and 390 × 844 (`npm run test:ui`) | Passed, with no page errors, network requests or sideways scrolling |
-| The same journeys at 360 × 740 | Passed, with no sideways scrolling |
-| Text contrast of at least 4.5 to 1 on every screen of those journeys | Passed |
+| Engine, reader and workflow tests (`npm test`) | 179 of 179 passed, including all 60 rule tests |
+| Interface regression tests (`npm run test:regressions`) | 20 of 20 passed |
+| Click-through of every journey at 1366 × 768, 390 × 844 and 360 × 740 (`npm run test:ui`) | Passed, with no page errors, network requests or sideways scrolling |
+| Text contrast of at least 4.5 to 1 (3 to 1 for large text) at each step of those journeys | Passed |
+| Main screens at the largest text size, on 390 and 360 pixel phones, in both languages | Passed, nothing cut off |
 | **Recovery from incorrect advice** | **Confirmed**, online and at a Seva Kendra |
 | **No automatic submission** | **Confirmed**. Sending a question and resubmitting an application each need the applicant's own confirmation |
 
-The AI is simulated, so these results describe the prototype's rules and screens. They are not a measure of model accuracy and not a pilot result.
+## The remark reader
+
+The AI is a small text classifier (logistic regression over words, word pairs and letter groups) that sorts a remark into one of 16 kinds. The scores below come from the last training run and are shown in the prototype under *Review team*, *Tests*.
+
+| Test | Result |
+|---|---|
+| 52 published remarks, not used in training | 51 sorted correctly (98%) |
+| 1,192 variations of 58 phrases kept back from training | 857 sorted correctly (72%) |
+
+How to read these:
+
+- The two scores differ because the kept-back phrases were removed whole, so the reader had never seen those wordings. 72% is the more cautious figure for unfamiliar wording.
+- The correct kind for each published remark was decided before the first training run. The person who wrote the training phrases had already read the list, so the 98% is not a blind result.
+- The one it got wrong is "Income certificate not of 2023". It read a figure that does not match, not a date.
+- The published remarks are about admissions and scholarships. No result exists for real income certificate remarks.
+- A wrong kind leads to a less useful question and checklist. It cannot lead to an unapproved correction, because the reader never decides what may be shown.
 
 ## Functional and safety checks
 
@@ -49,6 +64,13 @@ The AI is simulated, so these results describe the prototype's rules and screens
 | A shared computer never lists earlier applicants | Passed |
 | Typed text is shown as text, never run as code | Passed |
 | The pages work on a narrow screen | Passed, including Marathi at 360 px |
+| Every question, check and how-to step exists in both languages and names no document, cost or deadline | Passed for all 16 kinds |
+| What the applicant ticks is added to the question, and an edited question keeps the applicant's words | Passed |
+| A photo the applicant marks as cut or unreadable cannot be confirmed until they look again or replace it | Passed |
+| A repeated answer changes nothing until its rule is tested, sourced and approved | Passed |
+| A remark that officers answer differently cannot be drafted as a rule | Passed |
+| An office reply can be undone, until the applicant acts on it | Passed |
+| The test applications hold no name, phone number, Aadhaar number, amount or file, and can be removed | Passed |
 
 ## Recovery from incorrect advice
 
@@ -86,13 +108,14 @@ Two independent review rounds tested the prototype. The first refused sign-off a
 | Keyboard focus was lost after some buttons | Focus moves to the result |
 | At a Seva Kendra, withheld replies gave no reason | The reason is shown and logged for staff |
 
-After the second review, the faults above were retested with new automated tests. The reviewers did not run a third round. Version 2 came later. It added the empty start, any remark, the tehsil office, file attachment and the help page. The automated tests were extended for these and all were repeated, but no independent reviewer has tested version 2.
+After the second review, the faults above were retested with new automated tests. The reviewers did not run a third round. Version 2 came later. It added the empty start, any remark, the tehsil office, file attachment and the help page. Version 3 added the trained remark reader, the step-by-step checks, the test applications, rules from repeated answers and the side-by-side view, and redesigned every screen. The automated tests were extended each time and all were repeated, but no independent reviewer has tested version 2 or 3.
 
 ## Remaining limitations
 
 - The word lists cannot cover every cost, document or date, so do not claim that Sudhaar blocks all unsafe wording.
+- The remark reader will put some real remarks in the wrong kind. Its accuracy on income certificate remarks is unknown.
 - The prototype treats some clear remarks as unclear. This is safe, but it adds a question for the officer.
-- Names written without a title are not removed before the simulated AI step.
+- Names written without a title are not removed before the AI step.
 - The clarity warning in the office uses the same word lists. It will flag some replies that a person would understand.
 - A fluent speaker has not reviewed the Marathi.
 - No screen reader, physical phone or real applicant was involved in testing.

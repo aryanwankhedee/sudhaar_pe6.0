@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { SMS_TEXT, outcomeFor, useStore, useT, type AssistStep } from '../store'
 import type { CaseId } from '../engine/types'
 import { isExample } from '../engine/cases'
-import { AddForm } from './Applicant'
+import { AddForm, Slip } from './Applicant'
 import { Btn, LangSwitch, Notice, Officer } from '../ui'
 import { Correction, Guidance, Question, Receipt, type Nav } from '../flows'
 
 const ORDER: AssistStep[][] = [['start', 'permission'], ['new', 'read'], ['alert', 'away'], ['permission2', 'reply', 'entry'], ['correct', 'receipt']]
 
 export function Assisted() {
-  const { s, do: go } = useStore(), t = useT()
+  const { s, do: go, top } = useStore(), t = useT()
   const { step, caseId: id } = s.session
   const sms = id ? s.cases[id].sms : undefined
-  const to = (next: AssistStep) => () => { go({ t: 'session', patch: { step: next } }); window.scrollTo(0, 0) }
+  const to = (next: AssistStep) => () => { go({ t: 'session', patch: { step: next } }); top() }
   const steps = [t('Permission', 'परवानगी'), t('Read the remark', 'शेरा वाचा'), t('Notify', 'संदेश'), t('Read the reply', 'उत्तर वाचा'), t('Applicant confirms', 'अर्जदाराची खात्री')]
   const at = ORDER.findIndex(g => g.includes(step))
   const nav: Nav = {
@@ -151,9 +151,10 @@ function QuickExit({ id }: { id: CaseId }) {
 }
 
 function ExitBox({ id }: { id: CaseId }) {
-  const { s, do: go } = useStore(), t = useT()
+  const { s, do: go, top } = useStore(), t = useT()
   const c = s.cases[id], ref = c.receipt ?? c.reviewRef
   const refs = [c.reviewRef, c.receipt].filter(Boolean), key = refs.join(' '), handed = s.session.handedOver === key
+  const [slip, setSlip] = useState(false)
   return (
     <section className="exit" id="exit-box">
       {ref && (
@@ -163,7 +164,9 @@ function ExitBox({ id }: { id: CaseId }) {
           <label className="tick"><input type="checkbox" id="handed" checked={handed} onChange={e => go({ t: 'session', patch: { handedOver: e.target.checked ? key : '' } })} />{t('Read back and handed over', 'वाचून दाखवले आणि लिहून दिले')}</label>
         </>
       )}
-      <Btn id="clear-session" disabled={!!ref && !handed} onClick={() => { go({ t: 'clearSession' }); window.scrollTo(0, 0) }}>{t('End session and clear this screen', 'काम संपवा आणि स्क्रीनवरील माहिती पुसा')}</Btn>
+      <Btn kind="link" id="kendra-slip" onClick={() => setSlip(!slip)}>{slip ? t('Hide the slip', 'चिठ्ठी लपवा') : t('Print a slip to hand over', 'देण्यासाठी चिठ्ठी प्रिंट करा')}</Btn>
+      {slip && <Slip id={id} />}
+      <Btn id="clear-session" disabled={!!ref && !handed} onClick={() => { go({ t: 'clearSession' }); top() }}>{t('End session and clear this screen', 'काम संपवा आणि स्क्रीनवरील माहिती पुसा')}</Btn>
       <p className="fine">{t('Clears permission and everything on this computer. The question and any reply stay with the application.', 'परवानगी संपते आणि या संगणकावरील सर्व माहिती पुसली जाते. प्रश्न आणि आलेले उत्तर अर्जासोबत राहतात.')}</p>
     </section>
   )

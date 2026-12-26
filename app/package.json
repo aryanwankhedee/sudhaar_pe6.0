@@ -1,12 +1,13 @@
 {
   "name": "sudhaar-prototype",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
+    "train": "node model/train.ts",
     "test:ui": "node tests/ui-walk.mjs",
     "test:regressions": "node tests/ui-regressions.mjs",
     "lint": "oxlint",
@@ -17,6 +18,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/anek-devanagari": "^6.0.0",
     "@fontsource/mukta": "^6.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

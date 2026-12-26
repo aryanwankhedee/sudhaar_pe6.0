@@ -1,7 +1,8 @@
 import type { AssistLayer, AssistResult, Field, L, OfficerText, Outcome, Rule, Service } from './types'
-import { questionFor, redact, simulatedAssist } from './assist'
+import { questionFor, redact, readerAssist } from './assist'
+import { PROBLEMS } from '../reader/problems'
 import { covers, live } from './rules'
-import { introduced, norm, unsupported, validate } from './validate'
+import { introduced, norm, phrase, unsupported, validate } from './validate'
 
 export interface DecideInput {
   officer: OfficerText
@@ -41,8 +42,8 @@ export function decide(i: DecideInput): Outcome {
   const standard = questionFor(i.field)
   /** Prefers a rule written for this exact service and part. If there is none, the checks say what is wrong. */
   const fitting = (r: Rule[]) => { const own = r.filter(x => x.service === i.service && covers(x, i.field)); return own.length ? own : r }
-  const ask = (aiUsed: boolean, draft: L = standard, missing?: L): Outcome => ({
-    kind: 'ask', aiUsed, draft,
+  const ask = (aiUsed: boolean, draft: L = standard, missing?: L, a?: AssistResult): Outcome => ({
+    kind: 'ask', aiUsed, draft, problem: a?.problem && a.problem in PROBLEMS ? a.problem : 'vague', sure: a?.sure ?? 0,
     missing: missing ?? (norm(i.officer.text).includes('income proof insufficient') || i.officer.text.includes('पुरावा अपुरा') ? MISSING_INCOME : MISSING_ANY),
   })
   const base = { service: i.service, field: i.field, today: i.today, remark }
@@ -61,7 +62,16 @@ export function decide(i: DecideInput): Outcome {
     }
   }
 
-  const a = safely(() => (i.assist ?? simulatedAssist).interpret({ remark, field: i.field, rules }))
+  // A remark that Revenue has already approved an instruction for, word for word. No AI call here either.
+  const known = fitting(rules.filter(r => r.phrases?.includes(phrase(i.officer.text))))
+  if (known.length) {
+    const v = validate({ ...base, rules: known })
+    if (v.ok) return { kind: 'rule', aiUsed: false, rule: known[0], checks: v.checks }
+    if (v.failed.includes('field')) return ask(false) // approved for another part of the application
+    return { kind: 'withheld', aiUsed: false, rule: known[0], checks: v.checks, failed: v.failed }
+  }
+
+  const a = safely(() => (i.assist ?? readerAssist).interpret({ remark, field: i.field, rules }))
   if (!a) return { kind: 'withheld', aiUsed: true, checks: [{ id: 'answer', pass: false }], failed: ['answer'] }
   const draftIsSafe = introduced([a.draftQuestion, ...(a.missing ? [a.missing] : [])], i.officer.text).length === 0
   const draft = draftIsSafe ? a.draftQuestion : standard
@@ -71,7 +81,7 @@ export function decide(i: DecideInput): Outcome {
     // No rule covers this. Ask, unless the AI text itself carries a cost, document, date or approval.
     return unsupported([a.explanation], undefined, remark).length
       ? { kind: 'withheld', aiUsed: true, checks: [{ id: 'guard', pass: false }], failed: ['guard'] }
-      : ask(true, draft, missing)
+      : ask(true, draft, missing, a)
   }
 
   // Rules are found by action first, so the checks can report a wrong service or field.
@@ -83,6 +93,6 @@ export function decide(i: DecideInput): Outcome {
     }
   }
   // The rule is sound but the officer's words do not clearly support it: ask, do not alert staff.
-  if (v.failed.length === 1 && v.failed[0] === 'evidence') return ask(true, draft)
+  if (v.failed.length === 1 && v.failed[0] === 'evidence') return ask(true, draft, undefined, a)
   return { kind: 'withheld', aiUsed: true, rule: sameAction[0], checks: v.checks, failed: v.failed }
 }

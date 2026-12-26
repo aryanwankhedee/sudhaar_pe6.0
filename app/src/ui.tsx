@@ -1,7 +1,8 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Application, CaseId, Check, Field, L, Lang, OfficerText, Outcome, Rule } from './engine/types'
+import { PROBLEMS } from './reader/problems'
 import { redact } from './engine/assist'
-import { ALL_DESKS, NOTIFIED_DAYS, daysBetween } from './engine/cases'
+import { ALL_DESKS, NOTIFIED_DAYS, daysBetween, deskName, directOf } from './engine/cases'
 import { TODAY } from './engine/rules'
 import { CHECKLIST, INCOME_NOTE } from './service'
 import { CHECK_NAMES, useStore, useT } from './store'
@@ -19,6 +20,32 @@ export const Tag = ({ tone = 'navy', children }: { tone?: 'navy' | 'amber' | 'gr
 export const Notice = ({ tone, title, children }: { tone: 'rose' | 'green' | 'amber' | 'navy'; title: ReactNode; children?: ReactNode }) => (
   <div className={`notice ${tone}`} role="status"><strong>{title}</strong>{children}</div>
 )
+
+/** Reads a text aloud with a voice that is already on this device. Voices that work over the internet are left out. */
+export function useVoice(lang: Lang) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return
+    const read = () => setVoices(speechSynthesis.getVoices().filter(v => v.localService))
+    read(); speechSynthesis.addEventListener?.('voiceschanged', read)
+    return () => speechSynthesis.removeEventListener?.('voiceschanged', read)
+  }, [])
+  const find = (code: string) => voices.find(v => v.lang.toLowerCase().startsWith(code))
+  return lang === 'mr' ? find('mr') : find('en-in') ?? find('en')
+}
+export function Listen({ text, lang }: { text: string; lang: Lang }) {
+  const t = useT(), voice = useVoice(lang), [on, setOn] = useState(false)
+  useEffect(() => () => { if (on) speechSynthesis.cancel() }, [on])
+  if (!voice) return null
+  const press = () => {
+    speechSynthesis.cancel()
+    if (on) return setOn(false)
+    const u = new SpeechSynthesisUtterance(text)
+    u.voice = voice; u.lang = voice.lang; u.rate = 0.9; u.onend = u.onerror = () => setOn(false)
+    speechSynthesis.speak(u); setOn(true)
+  }
+  return <button type="button" className="listen" aria-pressed={on} onClick={press}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5v5h3.2L11 16.5v-13L6.2 7.5z" /><path d="M13.5 6.5c2 2 2 5 0 7M15.8 4.2c3.3 3.3 3.3 8.3 0 11.6" className="wave" /></svg>{on ? t('Stop', 'थांबवा') : t('Listen', 'ऐका')}</button>
+}
 
 /* ---- Three voices: officer, approved rule, AI. Each has its own label, shape and surface. ---- */
 
@@ -44,6 +71,7 @@ export function Officer({ text, kind = 'remark', at, quotes = [], big }: { text:
       <header>
         <span>{kind === 'reply' ? t('Officer’s reply', 'अधिकाऱ्याचे उत्तर') : t('Officer’s remark', 'अधिकाऱ्याचा शेरा')}</span>
         {at && <small>{at}</small>}
+        <Listen text={s.lang === 'mr' && !marathi && text.reading.mr ? text.reading.mr : text.text} lang={marathi || (s.lang === 'mr' && !!text.reading.mr) ? 'mr' : 'en'} />
       </header>
       <blockquote lang={marathi ? 'mr' : 'en'}>“{highlight(text.text, quotes)}”</blockquote>
       {reading && (
@@ -57,12 +85,12 @@ export function RuleCard({ rule }: { rule: Rule }) {
   const t = useT(), { s } = useStore()
   return (
     <section className="rule-card">
-      <h3>{t('Approved instruction', 'मंजूर सूचना')}</h3>
+      <h3>{t('Approved instruction', 'मंजूर सूचना')} <Listen text={rule.instruction[s.lang]} lang={s.lang} /></h3>
       <p className="instruction">{rule.instruction[s.lang]}</p>
       <p className="fine">
         {rule.id}, {t('version', 'आवृत्ती')} {rule.version}. {t('Source', 'स्रोत')}: {rule.source.ref}, {fmt(rule.source.date)}.{' '}
         {t('In force', 'लागू')} {rule.expiry ? <>{fmt(rule.effective)} {t('to', 'ते')} {fmt(rule.expiry)}</> : <>{fmt(rule.effective)} {t('onwards', 'पासून')}</>}.{' '}
-        {t('Starter rule, to be replaced by the department’s own.', 'हा सुरुवातीचा नियम आहे. त्याजागी विभागाचा स्वतःचा नियम येईल.')}
+        {rule.origin ? t(`Approved after officers gave the same answer ${rule.origin.same} of ${rule.origin.of} times.`, `अधिकाऱ्यांनी ${rule.origin.of} पैकी ${rule.origin.same} वेळा हेच उत्तर दिल्यानंतर मंजूर.`) : t('Starter rule, to be replaced by the department’s own.', 'हा सुरुवातीचा नियम आहे. त्याजागी विभागाचा स्वतःचा नियम येईल.')}
       </p>
     </section>
   )
@@ -74,7 +102,7 @@ export function AiCard({ title, children }: { title: string; children: ReactNode
     <section className="ai-card">
       <h3>{title}</h3>
       {children}
-      <p className="fine">{t('Written by AI, not by the officer.', 'हे AI ने लिहिले आहे, अधिकाऱ्याने नाही.')}</p>
+      <p className="fine">{t('AI read the remark and chose this text, which was written in advance. These are not the officer’s words.', 'AI ने शेरा वाचून आधीच लिहून ठेवलेला हा मजकूर निवडला आहे. हे अधिकाऱ्याचे शब्द नाहीत.')}</p>
     </section>
   )
 }
@@ -90,7 +118,9 @@ export function Decision({ o, reply }: { o: Outcome; reply?: boolean }) {
   const t = useT()
   if (o.kind === 'withheld') return null // the withheld section explains itself
   const text = {
-    rule: t('This remark uses a standard code, so you see the approved instruction for it. AI was not used.', 'या शेऱ्यात ठरलेला कोड आहे, म्हणून त्यासाठीची मंजूर सूचना दाखवली आहे. AI वापरलेले नाही.'),
+    rule: o.kind === 'rule' && o.rule.phrases
+      ? t('The department has an approved instruction for exactly this remark. AI was not used.', 'नेमक्या याच शेऱ्यासाठी विभागाची मंजूर सूचना आहे. AI वापरलेले नाही.')
+      : t('This remark uses a standard code, so you see the approved instruction for it. AI was not used.', 'या शेऱ्यात ठरलेला कोड आहे, म्हणून त्यासाठीची मंजूर सूचना दाखवली आहे. AI वापरलेले नाही.'),
     explain: reply
       ? t('The reply says what to correct, and a current rule supports it.', 'काय दुरुस्त करायचे हे उत्तरात सांगितले आहे आणि ते सध्याच्या नियमात बसते.')
       : t('The remark says what to correct, and a current rule supports it.', 'काय दुरुस्त करायचे हे शेऱ्यात सांगितले आहे आणि ते सध्याच्या नियमात बसते.'),
@@ -141,6 +171,29 @@ export function Timeline({ id }: { id: CaseId }) {
   )
 }
 
+/** The one thing to do now, in a few words. It is the title of every application page. */
+export function nextStep(c: Application, o: Outcome | undefined, t: (en: string, mr: string) => string): { title: string; more?: string } {
+  const direct = directOf(c), said = (l: L) => t(l.en, l.mr)
+  if (c.stage === 'issued') return { title: t('Your certificate is ready', 'तुमचे प्रमाणपत्र तयार आहे') }
+  if (c.stage === 'sent') return { title: t('Wait for the office to reply', 'कार्यालयाच्या उत्तराची वाट पाहा'), more: t(`Your question is with the ${deskName(c).en}. You do not need to visit to check.`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}. चौकशीसाठी जाण्याची गरज नाही.`) }
+  if (c.stage === 'resubmitted') return { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: t(`Your corrected application is with the ${deskName(c).en}.`, `दुरुस्त केलेला अर्ज तपासणीसाठी गेला आहे: ${deskName(c).mr}.`) }
+  if (direct) return {
+    document: { title: t(`Attach: ${direct.detail.en}`, `जोडा: ${direct.detail.mr}`) },
+    entry: { title: t('Correct one entry in the form', 'अर्जातील एक नोंद दुरुस्त करा'), more: said(direct.detail) },
+    visit: { title: t('Visit the tehsil office once', 'एकदा तहसील कार्यालयात जा'), more: t(`Bring: ${direct.detail.en}`, `सोबत न्या: ${direct.detail.mr}`) },
+    wait: { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: said(direct.detail) },
+  }[direct.kind]
+  if (o?.kind === 'ask') return { title: t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा'), more: o.problem === 'vague' ? t('The remark does not say enough. The question is ready for you.', 'शेऱ्यात पुरेशी माहिती नाही. तुमच्यासाठी प्रश्न तयार आहे.') : t(`The remark is about ${PROBLEMS[o.problem].about.en}, but not what to do.`, `शेरा ${PROBLEMS[o.problem].about.mr} आहे, पण काय करायचे ते सांगितलेले नाही.`) }
+  if (o?.kind === 'rule' || (o?.kind === 'explain' && !o.bypassed)) return {
+    replace_readable: { title: t('Send a copy that can be read', 'वाचता येईल अशी प्रत पाठवा'), more: t('The document stays the same. Only the copy changes.', 'कागदपत्र तेच राहील. फक्त प्रत बदलायची आहे.') },
+    replace_full_page: { title: t('Send a copy that shows the whole page', 'पूर्ण पान दिसेल अशी प्रत पाठवा'), more: t('The document stays the same. Only the copy changes.', 'कागदपत्र तेच राहील. फक्त प्रत बदलायची आहे.') },
+    sign_again: { title: t('Sign the self-declaration and send it again', 'स्वघोषणापत्रावर सही करून पुन्हा पाठवा') },
+    use_earlier_layout: { title: said(o.rule.instruction) }, ask_officer: { title: said(o.rule.instruction) }, buy_affidavit: { title: said(o.rule.instruction) },
+  }[o.rule.action]
+  if (o?.kind === 'withheld') return { title: t('Ask the reviewing office', 'तपासणाऱ्या कार्यालयाला विचारा'), more: t('There is no current approved instruction for this remark.', 'या शेऱ्यासाठी सध्या लागू असलेली मंजूर सूचना नाही.') }
+  return { title: t('Compare before you do anything', 'काहीही करण्यापूर्वी तुलना करा') }
+}
+
 /** The published route of an application, with the point it has reached. */
 export function Tracker({ c }: { c?: Application }) {
   const t = useT(), { s } = useStore()
@@ -157,7 +210,7 @@ export function Tracker({ c }: { c?: Application }) {
   ]
   return (
     <ol className={`tracker ${c ? '' : 'plain-route'}`} aria-label={t('Where the application is', 'अर्ज कुठे आहे')}>
-      {nodes.map((n, i) => <li key={i} className={n.state} aria-current={n.state === 'back' || n.state === 'now' ? 'step' : undefined}><b>{n.label}</b>{n.note && <small>{n.note}</small>}</li>)}
+      {nodes.map((n, i) => <li key={i} className={n.state === 'back' ? 'back-here' : n.state} aria-current={n.state === 'back' || n.state === 'now' ? 'step' : undefined}><b>{n.label}</b>{n.note && <small>{n.note}</small>}</li>)}
     </ol>
   )
 }
@@ -185,6 +238,7 @@ export function KeyDates({ c }: { c: Application }) {
         </div>
       ) : (
         <>
+          {age !== undefined && c.stage !== 'issued' && <DayLine age={age} left={left} />}
           {left !== undefined && <p className={left <= 7 ? 'urgent' : ''}><b>{left < 0 ? t('The date you needed it by has passed', 'हवी असलेली तारीख उलटली आहे') : left === 0 ? t('Needed today', 'आजच हवे आहे') : t(`Needed in ${left} ${left === 1 ? 'day' : 'days'}`, `${left} दिवसांत हवे आहे`)}</b>{c.needFor ? <><br />{t('For', 'यासाठी')}: {c.needFor}</> : null}</p>}
           {age !== undefined && <p>{t(`${age} ${age === 1 ? 'day' : 'days'} since you applied.`, `अर्ज करून ${age} दिवस झाले.`)} <span className="fine">{t(`The notified service time is ${NOTIFIED_DAYS} days, counted from a complete application.`, `पूर्ण अर्ज मिळाल्यापासून ${NOTIFIED_DAYS} दिवसांत सेवा देणे अपेक्षित आहे.`)}</span></p>}
           {over && <Btn kind="link" onClick={() => go({ t: 'go', route: 'help' })}>{t('What you can do about a delay', 'उशीर झाल्यास काय करता येईल')}</Btn>}
@@ -192,6 +246,17 @@ export function KeyDates({ c }: { c: Application }) {
         </>
       )}
     </section>
+  )
+}
+
+/** Applied, today, day 15 and the date it is needed, drawn to one scale. */
+function DayLine({ age, left }: { age: number; left?: number }) {
+  const t = useT(), need = left === undefined ? undefined : age + left, end = Math.max(NOTIFIED_DAYS, age, need ?? 0), at = (d: number) => `${Math.min(100, Math.max(0, (d / end) * 100))}%`
+  return (
+    <div className="dayline" role="img" aria-label={t(`Day ${age}. The notified time is ${NOTIFIED_DAYS} days.${need !== undefined ? ` Needed on day ${need}.` : ''}`, `${age} वा दिवस. अपेक्षित मुदत ${NOTIFIED_DAYS} दिवस.${need !== undefined ? ` ${need} व्या दिवशी हवे.` : ''}`)}>
+      <div className="bar"><i style={{ width: at(age) }} /><b style={{ left: at(NOTIFIED_DAYS) }} />{need !== undefined && need > 0 && <b className="need" style={{ left: at(need) }} />}</div>
+      <p><span>{t(`Day ${age}`, `दिवस ${age}`)}</span><span>{need !== undefined && need > NOTIFIED_DAYS ? t('Needed', 'हवे') : t('Day 15', 'दिवस 15')}</span></p>
+    </div>
   )
 }
 
@@ -203,34 +268,6 @@ export function Checklist({ field }: { field: Field }) {
       <summary>{t('What the department’s checklist says', 'विभागाच्या यादीत काय दिले आहे')}</summary>
       {list ? <div><p>{list.rule[s.lang]}:</p><ul className="plain two">{list.items.map(i => <li key={i.en}>{i[s.lang]}</li>)}</ul></div> : <p>{INCOME_NOTE[s.lang]}</p>}
     </details>
-  )
-}
-
-/** Drawn pages. These are illustrations, never real or inspected files. */
-export function Page({ kind, label }: { kind: 'cut' | 'blurred' | 'plain' | 'full' | 'other'; label: string }) {
-  const id = useId(), t = useT()
-  const rows = kind === 'other' ? [52, 66, 80, 94] : [52, 64, 76, 88, 100, 112, 124, 136]
-  return (
-    <figure className="page">
-      <svg viewBox="0 0 150 200" role="img" aria-label={label}>
-        <defs>
-          <clipPath id={id}><path d={kind === 'cut' ? 'M8 6h134v134l-22 5-24-6-26 7-24-6-22 5-16-4z' : 'M8 6h134v188H8z'} /></clipPath>
-          <filter id={`${id}b`}><feGaussianBlur stdDeviation="2.6" /></filter>
-        </defs>
-        {kind === 'cut' && <path d="M8 142v52h134v-52" className="gone" />}
-        <g clipPath={`url(#${id})`}>
-          <rect x="8" y="6" width="134" height="188" className="sheet" />
-          <g filter={kind === 'blurred' ? `url(#${id}b)` : undefined}>
-            <rect x="8" y="6" width="134" height="22" className="head" />
-            <rect x="20" y="36" width={kind === 'other' ? 40 : 66} height="6" className="strong" />
-            {rows.map((y, i) => <rect key={y} x="20" y={y} width={[108, 96, 104, 84][i % 4]} height="4" className="line" />)}
-            {kind === 'other' ? <circle cx="75" cy="146" r="24" className="seal" /> : <><rect x="20" y="152" width="48" height="4" className="line" /><circle cx="116" cy="164" r="13" className="seal" /><rect x="20" y="172" width="38" height="5" className="strong" /></>}
-          </g>
-        </g>
-        {kind === 'cut' && <text x="75" y="174" textAnchor="middle" className="gone-text">{t('missing', 'दिसत नाही')}</text>}
-      </svg>
-      <figcaption>{label}</figcaption>
-    </figure>
   )
 }
 

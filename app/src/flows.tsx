@@ -4,7 +4,10 @@ import { deskName, directOf, isDocument, isExample } from './engine/cases'
 import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
-import { AiCard, Btn, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, Page, fmt, ReportButton, ReportReceipt, RuleCard } from './ui'
+import { AiCard, Btn, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReportButton, ReportReceipt, RuleCard } from './ui'
+import { HOW_TO, PROBLEMS, type Step } from './reader/problems'
+import { PagePicture } from './art'
+import { GoodAndBad, PhotoCheck } from './PhotoCheck'
 
 /** Where the shared pieces send the applicant next. Online uses pages; assisted uses its own steps. */
 export interface Nav { ask: () => void; correct: () => void; usual: () => void }
@@ -12,11 +15,50 @@ export interface Nav { ask: () => void; correct: () => void; usual: () => void }
 /** The drafted question. A reported seeded case falls back to the ordinary, guarded assistant. */
 export function draftFor(s: State, id: CaseId): L | null {
   const o = outcomeFor(s, id, 'remark')
-  if (o.kind === 'ask') return o.draft
+  if (o.kind === 'ask') return withFound(o.draft, PROBLEMS[o.problem].steps, s.cases[id].found)
   const c = s.cases[id]
   if (id !== 'seeded' && id !== 'assistSeeded') return null
   const plain = decide({ officer: c.remark, service: c.service, field: c.field, rules: s.rules.filter(r => r.id !== 'RULE-07'), today: TODAY })
   return plain.kind === 'ask' ? plain.draft : null
+}
+
+/** Adds what the applicant found on their own papers to the question. */
+const withFound = (q: L, steps: Step[], found: number[] = []): L => {
+  const said = found.map(i => steps[i]?.found).filter(x => !!x)
+  return { en: [q.en, ...said.map(x => x.en)].join(' '), mr: [q.mr, ...said.map(x => x.mr)].join(' ') }
+}
+
+/** What an unclear remark is about, what it leaves open, and what the applicant can check before asking. */
+function Reading({ id, o }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }> }) {
+  const { s, do: go } = useStore(), t = useT(), c = s.cases[id], p = PROBLEMS[o.problem], known = o.aiUsed && o.problem !== 'vague'
+  return (
+    <>
+      <AiCard title={t('What the remark means', 'शेऱ्याचा अर्थ')}>
+        {known && <p className="about">{t(`It is about ${p.about.en}.`, `हा शेरा ${p.about.mr} आहे.`)}</p>}
+        <p>{o.missing[s.lang]}</p>
+      </AiCard>
+      {c.stage === 'returned' && (
+        <section className="look-first">
+          <h2>{t('Check your papers first', 'आधी तुमची कागदपत्रे तपासा')}</h2>
+          <p>{t('Tick anything you find. It is added to your question, so the officer can answer in one go.', 'जे आढळेल त्यावर खूण करा. ते तुमच्या प्रश्नात जोडले जाईल, म्हणजे अधिकारी एकदाच नेमके उत्तर देऊ शकतील.')}</p>
+          <ol>{p.steps.map((x, i) => (
+            <li key={i}>
+              <p>{x.look[s.lang]}</p>
+              <label className="tick"><input type="checkbox" id={`found-${i}`} checked={!!c.found?.includes(i)} onChange={e => go({ t: 'found', id, step: i, on: e.target.checked })} /><span>{x.found[s.lang]}</span></label>
+            </li>
+          ))}</ol>
+          <div className="draft"><small>{t('Your question so far', 'आतापर्यंतचा प्रश्न')}</small><p id="draft-so-far" lang={s.lang}>{draftFor(s, id)?.[s.lang]}</p></div>
+        </section>
+      )}
+    </>
+  )
+}
+
+/** How to carry out an approved correction, one step at a time. */
+function HowTo({ o }: { o: Extract<Outcome, { kind: 'rule' | 'explain' }> }) {
+  const { s } = useStore(), t = useT(), steps = HOW_TO[o.rule.action]
+  if (!steps) return null
+  return <section className="how-to"><h2>{t('How to do it', 'हे कसे करायचे')}</h2><ol>{steps.map(x => <li key={x.en}>{x[s.lang]}</li>)}</ol></section>
 }
 
 const Usual = ({ onClick }: { onClick: () => void }) => {
@@ -60,6 +102,7 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
           {o.kind === 'rule' && (
             <>
               <RuleCard rule={o.rule} />
+              <HowTo o={o} />
               <p>{t(`This applies to the document attached as “${c.proofType.en}”. Choose a new copy and check it yourself. Nothing is sent until you confirm.`, `ही सूचना “${c.proofType.mr}” म्हणून जोडलेल्या कागदपत्रासाठी आहे. नवीन प्रत निवडा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.`)}</p>
               <div className="actions"><Btn id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
             </>
@@ -70,13 +113,14 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
                 <p>{o.explanation[s.lang]}</p>
               </AiCard>
               <RuleCard rule={o.rule} />
+              <HowTo o={o} />
               <div className="actions"><Btn id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
             </>
           )}
           {o.kind === 'ask' && (
             <>
-              <AiCard title={t('What is missing from the remark', 'शेऱ्यात काय सांगितलेले नाही')}><p>{o.missing[s.lang]}</p></AiCard>
-              {!assisted && <div className="actions"><Btn id="to-ask" onClick={nav.ask}>{t('Ask what to correct', 'काय दुरुस्त करायचे ते विचारा')}</Btn><Usual onClick={nav.usual} /></div>}
+              <Reading id={id} o={o} />
+              {!assisted && <div className="actions"><Btn id="to-ask" onClick={nav.ask}>{t('Review and send the question', 'प्रश्न तपासा आणि पाठवा')}</Btn><Usual onClick={nav.usual} /></div>}
             </>
           )}
           {o.kind === 'withheld' && <Withheld id={id} o={o} nav={nav} />}
@@ -271,39 +315,39 @@ const MAX_MB = 20
 /** A file from this device. It is previewed here and never uploaded. */
 function FilePicker({ c }: { c: Application }) {
   const { do: go } = useStore(), t = useT()
-  const [problem, setProblem] = useState(''), [wide, setWide] = useState<number>()
+  const [problem, setProblem] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const take = (f?: File) => {
     if (!f) return
     const image = f.type.startsWith('image/')
     if (!image && f.type !== 'application/pdf') return setProblem(t('Choose a photo or a PDF.', 'फोटो किंवा PDF निवडा.'))
     if (f.size > MAX_MB * 1024 * 1024) return setProblem(t(`Choose a file smaller than ${MAX_MB} MB.`, `${MAX_MB} MB पेक्षा लहान फाइल निवडा.`))
-    setProblem(''); setWide(undefined)
+    setProblem('')
     go({ t: 'attach', id: c.id, file: { name: f.name, size: f.size, image, url: URL.createObjectURL(f) } })
   }
   return (
     <div className="picker">
-      {c.file ? <FileView c={c} onWidth={setWide} /> : <p>{t('Choose a photo or PDF from this device. Nothing is sent until you confirm.', 'या फोन किंवा संगणकावरून फोटो किंवा PDF निवडा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.')}</p>}
-      {wide !== undefined && wide < 900 && <p className="error">{t('This photo is small, so fine print may be hard to read. Zoom in and check it, or take the photo again in good light.', 'हा फोटो लहान आहे, त्यामुळे बारीक अक्षरे वाचता येणार नाहीत. मोठा करून तपासा किंवा चांगल्या प्रकाशात पुन्हा फोटो काढा.')}</p>}
+      {!c.file ? <GoodAndBad /> : c.file.image ? <p><b>{c.file.name}</b> <small>{readable(c.file.size)}</small></p> : <FileView c={c} />}
       <input ref={input} type="file" id="file" className="hidden-file" accept="image/*,application/pdf" aria-label={t('Choose a file', 'फाइल निवडा')} onChange={e => { take(e.target.files?.[0]); e.target.value = '' }} />
-      <Btn kind="plain" id="choose-file" onClick={() => input.current?.click()}>{c.file ? t('Choose another file', 'दुसरी फाइल निवडा') : t('Choose a file', 'फाइल निवडा')}</Btn>
+      <Btn kind={c.file ? 'link' : 'primary'} id="choose-file" onClick={() => input.current?.click()}>{c.file ? t('Choose another file', 'दुसरी फाइल निवडा') : t('Take a photo or choose a file', 'फोटो काढा किंवा फाइल निवडा')}</Btn>
+      {!c.file && <p className="fine">{t('A photo or a PDF. Nothing is sent until you confirm.', 'फोटो किंवा PDF. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.')}</p>}
       {problem && <p className="error" role="alert">{problem}</p>}
     </div>
   )
 }
 
 /** What the applicant attached: a real file, a drawn example page or a corrected entry. */
-export function FileView({ c, onWidth }: { c: Application; onWidth?: (n: number) => void }) {
+export function FileView({ c }: { c: Application }) {
   const t = useT()
   if (c.file) return (
     <figure className="file">
-      {c.file.image && <img src={c.file.url} alt={t('The file you chose', 'निवडलेली फाइल')} onLoad={e => onWidth?.(Math.min(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))} />}
+      {c.file.image && <img src={c.file.url} alt={t('The file you chose', 'निवडलेली फाइल')} />}
       <figcaption><b>{c.file.name}</b> <small>{readable(c.file.size)}</small></figcaption>
       {!c.file.image && <p className="fine">{t('Open the PDF on this device to check every page.', 'सर्व पाने तपासण्यासाठी ही PDF या उपकरणावर उघडा.')}</p>}
     </figure>
   )
   if (c.fix) return <dl className="facts"><div><dt>{t('Entry', 'नोंद')}</dt><dd>{c.fix.entry}</dd></div><div><dt>{t('Should say', 'असे हवे')}</dt><dd>{c.fix.value}</dd></div></dl>
-  if (c.replacement) return <Page kind={c.replacement} label={c.replacement === 'other' ? t('A different document', 'वेगळे कागदपत्र') : t('Same proof, new copy', 'तोच पुरावा, नवीन प्रत')} />
+  if (c.replacement) return <PagePicture kind={c.replacement} label={c.replacement === 'other' ? t('A different document', 'वेगळे कागदपत्र') : t('Same proof, new copy', 'तोच पुरावा, नवीन प्रत')} />
   return null
 }
 
@@ -311,10 +355,10 @@ export function FileView({ c, onWidth }: { c: Application; onWidth?: (n: number)
 export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () => void; nav: Nav; assisted?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
   const c = s.cases[id], o = outcomeFor(s, id), direct = directOf(c)
-  const [same, setSame] = useState(false), [matches, setMatches] = useState(false)
+  const [same, setSame] = useState(false), [matches, setMatches] = useState(false), [looked, setLooked] = useState(false)
   const asked = !c.usualRoute && (direct?.kind === 'document' || direct?.kind === 'entry') ? direct : undefined
   const guided = !c.usualRoute && !direct && (o.kind === 'rule' || o.kind === 'explain') && !(o.kind === 'explain' && o.bypassed) && !isReported(s, id, o)
-  useEffect(() => { setSame(false); setMatches(false) }, [c.replacement, c.file, c.fix])
+  useEffect(() => { setSame(false); setMatches(false); setLooked(false) }, [c.replacement, c.file, c.fix])
   if (c.stage === 'resubmitted' || c.stage === 'issued') return <Receipt id={id} />
 
   const officer = c.reply?.text ?? c.remark
@@ -331,10 +375,10 @@ export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () =
     )
   }
   const entry = asked ? asked.kind === 'entry' : !isDocument(c.field)
-  const damage = guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : 'blurred') : 'plain'
+  const damage = guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : o.rule.action === 'sign_again' ? 'unsigned' : 'blurred') : 'plain'
   const wrongType = guided && !c.file && c.replacement === 'other'
   const chosen = entry ? !!c.fix?.entry.trim() && !!c.fix.value.trim() : !!c.file || !!c.replacement
-  const samples = isExample(id) && !c.file
+  const samples = isExample(id) && !c.file, photo = !entry && !!c.file?.image
   const setFix = (p: Partial<NonNullable<Application['fix']>>) => go({ t: 'fix', id, fix: { entry: c.fix?.entry ?? asked?.detail[s.lang] ?? '', value: c.fix?.value ?? '', ...p } })
   return (
     <div className="stack">
@@ -357,7 +401,7 @@ export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () =
           {!asked && (
             <div>
               <h2>{t('Attached now', 'आता जोडलेले')}</h2>
-              <Page kind={damage} label={c.proofType[s.lang]} />
+              <PagePicture kind={damage} label={c.proofType[s.lang]} />
               <p className="fine">{damage === 'plain' ? t('A drawing, not your file.', 'हे फक्त चित्र आहे, तुमची फाइल नाही.') : t('A drawing of the problem the officer described. Sudhaar has not seen your file.', 'अधिकाऱ्याने सांगितलेल्या अडचणीचे चित्र. सुधारने तुमची फाइल पाहिलेली नाही.')}</p>
             </div>
           )}
@@ -377,15 +421,16 @@ export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () =
         </div>
       )}
 
+      {photo && <PhotoCheck key={c.file!.url} c={c} done={setLooked} />}
       {wrongType && (
         <Notice tone="rose" title={t('This instruction keeps the same proof type', 'या सूचनेत पुराव्याचा प्रकार तोच ठेवायचा आहे')}>
           <p>{t('You chose a document filed under a different type. Choose the same proof, or ask the officer if a different document is needed.', 'तुम्ही वेगळ्या प्रकारचे कागदपत्र निवडले आहे. आधीचाच पुरावा निवडा किंवा वेगळे कागदपत्र हवे का ते अधिकाऱ्याला विचारा.')}</p>
         </Notice>
       )}
-      {chosen && !wrongType && (
+      {chosen && !wrongType && (!photo || looked) && (
         <section className="confirm">
           <h2>{assisted ? t('Applicant: check before you confirm', 'अर्जदार: खात्री करण्यापूर्वी तपासा') : t('Check before you confirm', 'खात्री करण्यापूर्वी तपासा')}</h2>
-          {!entry && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{guided ? t('This is the same document as before. All four corners show and every line can be read.', 'हे आधीचेच कागदपत्र आहे. चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.') : t('This is the right document. All four corners show and every line can be read.', 'हे योग्य कागदपत्र आहे. चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
+          {!entry && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{guided ? t('This is the same document as before.', 'हे आधीचेच कागदपत्र आहे.') : t('This is the right document.', 'हे योग्य कागदपत्र आहे.')} {!photo && t('All four corners show and every line can be read.', 'चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
           <label className="tick"><input type="checkbox" id={`match-${id}`} checked={matches} onChange={e => setMatches(e.target.checked)} />{c.reply ? t('I have checked that this correction matches the officer’s response.', 'ही दुरुस्ती अधिकाऱ्याच्या उत्तराशी जुळते हे मी तपासले आहे.') : t('I have checked that this correction matches the officer’s remark.', 'ही दुरुस्ती अधिकाऱ्याच्या शेऱ्याशी जुळते हे मी तपासले आहे.')}</label>
           <p className="fine">{t('Nothing has been uploaded or sent yet.', 'अजून काहीही अपलोड केलेले किंवा पाठवलेले नाही.')}</p>
           <div className="actions">
@@ -409,6 +454,11 @@ export function Receipt({ id }: { id: CaseId }) {
       <p>{t(`You confirmed this yourself. It is now with the ${deskName(c).en} for review. This is not an approval.`, `तुम्ही स्वतः खात्री केली आहे. अर्ज आता तपासणीसाठी गेला आहे: ${deskName(c).mr}. ही मंजुरी नाही.`)}</p>
       <div className="sent-file"><FileView c={c} /></div>
       <p className="fine">{t('Same application:', 'तोच अर्ज:')} {c.ref}.</p>
+      <h3>{t('What happens next', 'पुढे काय होईल')}</h3>
+      <ul className="plain">
+        <li>{t('The office checks your correction. You do not need to visit to ask about it.', 'कार्यालय तुमची दुरुस्ती तपासेल. चौकशीसाठी जाण्याची गरज नाही.')}</li>
+        <li>{t('If it comes back again, the new remark shows here with everything you sent before.', 'अर्ज पुन्हा परत आल्यास नवीन शेरा आणि तुम्ही आधी पाठवलेली सर्व माहिती इथेच दिसेल.')}</li>
+      </ul>
     </section>
   )
 }

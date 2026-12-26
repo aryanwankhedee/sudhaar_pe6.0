@@ -5,7 +5,16 @@ import { decide } from '../src/engine/pipeline'
 import { TODAY, RULES } from '../src/engine/rules'
 import { CASES, FIELDS, asOfficerText, isDocument, type NewCase } from '../src/engine/cases'
 import type { AssistLayer, Field } from '../src/engine/types'
-import { initial, isReported, withExamples, outcomeFor, reduce, type Action, type State } from '../src/store'
+import { introduced } from '../src/engine/validate'
+import { clarity, isClear } from '../src/engine/clarity'
+import { REAL_REMARKS } from '../src/data/remarks'
+import { testApplications } from '../src/data/testdata'
+import { HOW_TO, PROBLEMS, PROBLEM_IDS } from '../src/reader/problems'
+import { SURE, readRemark } from '../src/reader/read'
+import report from '../src/reader/report.json'
+import { LABELS } from '../model/labels'
+import { draftFor } from '../src/flows'
+import { initial, isReported, withExamples, withTestData, reportsOf, outcomeFor, reduce, type Action, type State } from '../src/store'
 
 /** The officer's reply that comes with each example application. */
 const reply = (id: string): Action => ({ t: 'answer', id, text: CASES()[id].scriptedReply! })
@@ -233,5 +242,75 @@ describe('own applications and the tehsil office', () => {
   it('clearing a shared session drops the chosen file, and clear everything leaves nothing', () => {
     const s = run(initial(), { t: 'newSession' }, add('Page is blurred.', {}, 'kendra'), { t: 'attach', id, file }); expect(s.session.caseId).toBe(id)
     expect(run(s, { t: 'clearSession' }).cases[id].file).toBeUndefined(); expect(run(s, { t: 'reset' })).toEqual(initial())
+  })
+})
+
+describe('the remark reader and what it is allowed to say', () => {
+  it.each(PROBLEM_IDS)('%s: every text is in both languages and names no document, cost or date', id => {
+    const p = PROBLEMS[id], all = [p.about, p.missing, p.question, ...p.steps.flatMap(x => [x.look, x.found])]
+    for (const x of all) { expect(x.en.trim()).not.toBe(''); expect(x.mr).toMatch(/[\u0900-\u097F]/) }
+    expect(p.steps.length).toBeGreaterThan(0); expect(introduced([p.question, ...p.steps.map(x => x.found)], '')).toEqual([])
+  })
+  it('how-to steps exist for every correction a rule can approve, and add no document or cost', () => {
+    for (const a of ['replace_readable', 'replace_full_page', 'sign_again'] as const) { expect(HOW_TO[a]!.length).toBeGreaterThan(2); expect(introduced(HOW_TO[a]!, '')).toEqual([]) }
+  })
+  it('the score shown on screen is the score this reader gets now', () => {
+    const right = REAL_REMARKS.filter(r => readRemark(r.text).problem === LABELS[r.text]).length
+    expect({ of: REAL_REMARKS.length, right }).toEqual({ of: report.published.of, right: report.published.right })
+  })
+  it('published remarks lead to a question or an approved instruction, never to invented advice', () => {
+    for (const r of REAL_REMARKS) { const o = decide({ officer: asOfficerText(r.text), service: 'income_certificate', field: r.field, rules: RULES, today: TODAY }); expect(o.kind).toBeOneOf(['ask', 'explain', 'rule']); if (o.kind === 'ask') expect(introduced([o.draft], r.text)).toEqual([]) }
+  })
+  it('being unsure falls back to the general question', () => {
+    const r = readRemark('xqzt brmf'); expect(r.sure < SURE || r.problem === 'vague').toBe(true)
+  })
+  it('what the applicant finds is added to the question, and taken out again', () => {
+    const id = 'own-1', s = run(initial(), { t: 'add', via: 'online', form: { ref: 'T', remark: 'date not vailed', field: 'income_proof' } }), first = PROBLEMS.date.steps[0].found.en
+    const on = run(s, { t: 'found', id, step: 0, on: true }); expect(draftFor(on, id)!.en).toContain(first)
+    expect(draftFor(run(on, { t: 'found', id, step: 0, on: false }), id)!.en).not.toContain(first)
+    const own = run(s, { t: 'draft', id, lang: 'en', text: 'My own question.' }, { t: 'found', id, step: 0, on: true }); expect(own.cases[id].draft.en).toBe(`My own question. ${first}`)
+    expect(run(own, { t: 'found', id, step: 0, on: false }).cases[id].draft.en).toBe('My own question.')
+  })
+})
+
+describe('test applications', () => {
+  const all = testApplications()
+  it('are 120, the same each time, and removable', () => {
+    expect(all).toHaveLength(120); expect(testApplications()).toEqual(all); expect(new Set(all.map(c => c.ref)).size).toBe(120)
+    expect(run(withTestData(), { t: 'testData', on: false }).cases).toEqual({})
+  })
+  it('hold no name, phone number, Aadhaar number, amount or file', () => {
+    const text = JSON.stringify(all); expect(text).not.toMatch(/\d{10}|\d{4} \d{4} \d{4}|₹|Rs\.? ?\d|श्री |Shri |Smt/); expect(all.every(c => !c.file)).toBe(true); expect(new Set(all.flatMap(c => c.fix ? [c.fix.value] : []))).toEqual(new Set(['As on the Aadhaar card', 'आधार कार्डाप्रमाणे']))
+  })
+  it('never appear as the applicant’s own', () => expect(withTestData().scenario).toBeNull())
+})
+
+describe('a repeated answer becomes a rule only with a test, a source and an approval', () => {
+  const s = withTestData(), ready = reportsOf(s).find(r => r.verdict === 'ready')!, drafted = run(s, { t: 'propose', key: ready.key }), id = drafted.rules.find(r => r.status === 'draft')!.id
+  const ask = (x: State) => outcomeFor(run(x, { t: 'add', via: 'online', form: { ref: 'NEW', remark: ready.text, field: 'income_proof' } }), 'own-1').kind
+  it('a draft changes nothing', () => { expect(ask(s)).toBe('ask'); expect(ask(drafted)).toBe('ask') })
+  it('cannot be approved untested or without a source', () => {
+    expect(run(drafted, { t: 'approveRule', id, source: 'Circular 1' }).rules.find(r => r.id === id)!.status).toBe('draft')
+    expect(run(drafted, { t: 'tryRule', id }, { t: 'approveRule', id, source: ' ' }).rules.find(r => r.id === id)!.status).toBe('draft')
+  })
+  it('once approved, the next applicant sees the instruction without asking', () => {
+    const live = run(drafted, { t: 'tryRule', id }, { t: 'approveRule', id, source: 'Circular 1' }); expect(live.rules.find(r => r.id === id)!.tried).toMatchObject({ ok: 60, of: 60, passed: true }); expect(ask(live)).toBe('rule')
+  })
+  it('remarks that officers answer differently can never be drafted', () => {
+    for (const r of reportsOf(s).filter(x => x.verdict === 'differs' || x.verdict === 'specific' || x.verdict === 'more')) expect(run(s, { t: 'propose', key: r.key }).rules).toEqual(s.rules)
+  })
+})
+
+describe('office tools', () => {
+  it('undo brings the application back as it was, once', () => {
+    const s = withTestData(), id = Object.values(s.cases).find(c => c.stage === 'sent')!.id, sent = run(s, { t: 'answer', id, text: asOfficerText('Page is blurred.') })
+    expect(sent.cases[id].stage).toBe('replied'); const back = run(sent, { t: 'undo' }); expect(back.cases[id]).toEqual(s.cases[id]); expect(run(back, { t: 'undo' })).toBe(back)
+  })
+  it('the wording check tells a vague remark from a complete one', () => {
+    expect(isClear(clarity('Give proper proof'))).toBe(false); expect(isClear(clarity('Income proof is cut off at the bottom. Upload the full page.'))).toBe(true)
+  })
+  it('the phone and the staff screen share applications but not their page or language', () => {
+    const s = run(initial(), { t: 'pane', pane: 'phone', a: { t: 'add', via: 'online', form: { ref: 'P', remark: 'Not proper', field: 'income_proof' } } }, { t: 'pane', pane: 'phone', a: { t: 'lang', lang: 'mr' } })
+    expect(Object.keys(s.cases)).toEqual(['own-1']); expect([s.panes.phone.lang, s.panes.staff.lang, s.lang]).toEqual(['mr', 'en', 'en'])
   })
 })

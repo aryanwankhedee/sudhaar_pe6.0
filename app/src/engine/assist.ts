@@ -1,9 +1,12 @@
 import type { ActionId, AssistLayer, AssistResult, Field, L, Rule } from './types'
+import { PROBLEMS } from '../reader/problems'
+import { readRemark } from '../reader/read'
 import { norm } from './validate'
 
 /**
- * LAYER A (simulated). Same input, same output, no network. It sees only the redacted remark and
- * the flagged field. It proposes a reading; validate.ts decides whether anything is shown.
+ * LAYER A. A small remark reader trained for this project (src/reader), plus the words that signal a copy problem.
+ * It runs on this device and sees only the redacted remark and the flagged field. It proposes a reading;
+ * validate.ts decides whether anything is shown.
  */
 
 const DEV = '०१२३४५६७८९'
@@ -51,60 +54,22 @@ const DOCUMENTS: { words: string[]; name: L }[] = [
   { words: ['affidavit', 'प्रतिज्ञापत्र', 'शपथपत्र'], name: { en: 'the affidavit', mr: 'प्रतिज्ञापत्र' } },
 ]
 
-/** Remarks that raise a subject without saying what to do. Each gets a question about exactly the open point. */
-const TOPICS: { words: string[]; missing: L; question: L }[] = [
-  {
-    words: ['talathi', 'circle officer', 'enquiry', 'inquiry', 'तलाठी', 'मंडळ अधिकारी', 'चौकशी'],
-    missing: { en: 'The officer mentions a local report or enquiry. The remark does not say who has to arrange it.', mr: 'अधिकाऱ्याने स्थानिक अहवाल किंवा चौकशीचा उल्लेख केला आहे. ते कोणी करायचे हे शेऱ्यात सांगितलेले नाही.' },
-    question: { en: 'Do I need to get this report myself and attach it, or will your office arrange it?', mr: 'हा अहवाल मी स्वतः आणून जोडायचा आहे की तुमचे कार्यालय तो मागवेल?' },
-  },
-  {
-    words: ['visit', 'in person', 'come to', 'contact the office', 'contact office', 'report to', 'original', 'कार्यालयात', 'प्रत्यक्ष', 'भेट', 'मूळ'],
-    missing: { en: 'The officer mentions an office visit or original papers. The remark does not say what to bring, or whether this can be done online.', mr: 'अधिकाऱ्याने कार्यालयात येण्याचा किंवा मूळ कागदपत्रांचा उल्लेख केला आहे. काय आणायचे किंवा हे ऑनलाइन होईल का ते सांगितलेले नाही.' },
-    question: { en: 'Can I send this online instead of visiting? If I must come, what should I bring?', mr: 'कार्यालयात न येता हे ऑनलाइन पाठवता येईल का? यावेच लागले तर सोबत काय आणू?' },
-  },
-  {
-    words: ['name', 'spelling', 'नाव', 'नावात'],
-    missing: { en: 'The remark is about a name. It does not say which document or entry has the wrong one.', mr: 'शेरा नावाबद्दल आहे. कोणत्या कागदपत्रात किंवा नोंदीत नाव चुकले आहे ते सांगितलेले नाही.' },
-    question: { en: 'Where does the name not match, and what should I send to correct it?', mr: 'नाव नेमके कुठे जुळत नाही आणि ते दुरुस्त करण्यासाठी काय पाठवू?' },
-  },
-  {
-    words: ['financial year', 'current year', 'previous year', 'last year', 'latest', 'outdated', 'old document', 'old proof', 'recent', 'old', 'expired', 'validity', 'आर्थिक वर्ष', 'वर्षाचा', 'वर्षाचे', 'जुना', 'जुने', 'जुनी'],
-    missing: { en: 'The remark is about the period the proof covers. It does not say which year is needed.', mr: 'शेरा पुराव्याच्या कालावधीबद्दल आहे. कोणत्या वर्षाचा पुरावा हवा ते सांगितलेले नाही.' },
-    question: { en: 'Which financial year should this proof cover, and is the same kind of document fine?', mr: 'हा पुरावा कोणत्या आर्थिक वर्षाचा हवा आहे आणि याच प्रकारचे कागदपत्र चालेल का?' },
-  },
-  {
-    words: ['amount', 'figure', 'income mismatch', 'income does not match', 'income not matching', 'mismatch', 'does not match', 'not match', 'not matching', 'रक्कम', 'जुळत नाही', 'तफावत'],
-    missing: { en: 'The officer found a difference. The remark does not say which entry and which document disagree.', mr: 'अधिकाऱ्याला फरक आढळला आहे. कोणती नोंद आणि कोणते कागदपत्र जुळत नाही ते सांगितलेले नाही.' },
-    question: { en: 'Which entry does not match, and which document should it agree with?', mr: 'कोणती नोंद जुळत नाही आणि ती कोणत्या कागदपत्राप्रमाणे असायला हवी?' },
-  },
-  {
-    words: ['sign', 'signature', 'signed', 'stamp', 'seal', 'सही', 'स्वाक्षरी', 'शिक्का'],
-    missing: { en: 'The remark is about a signature or stamp. It does not say on which paper, or whose.', mr: 'शेरा सही किंवा शिक्क्याबद्दल आहे. कोणत्या कागदावर आणि कोणाची सही हवी ते सांगितलेले नाही.' },
-    question: { en: 'Which paper needs the signature or stamp, and who should sign it?', mr: 'कोणत्या कागदावर सही किंवा शिक्का हवा आहे आणि तो कोणाचा असावा?' },
-  },
-  {
-    words: ['missing', 'not attached', 'not uploaded', 'incomplete', 'attach', 'upload', 'जोडलेले नाही', 'जोडले नाही', 'अपूर्ण', 'जोडा'],
-    missing: { en: 'The officer says something is missing or has to be attached. The remark does not name it.', mr: 'काहीतरी कमी आहे किंवा जोडायचे आहे असे अधिकाऱ्याने म्हटले आहे. ते काय आहे हे सांगितलेले नाही.' },
-    question: { en: 'Which document is missing? Please give its exact name.', mr: 'कोणते कागदपत्र कमी आहे? कृपया त्याचे नेमके नाव सांगा.' },
-  },
-]
 const mentions = (text: string, word: string) => new RegExp(`(^|[^\\p{L}\\p{M}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}($|[^\\p{L}\\p{M}\\p{N}])`, 'u').test(text)
 
-/** Finds the open point in a remark that gives no correction Sudhaar can match to a rule. */
-function openPoint(remark: string, field: Field): Pick<AssistResult, 'draftQuestion' | 'missing'> {
-  const t = norm(remark)
-  const topic = TOPICS.find(x => x.words.some(w => mentions(t, w)))
+/** Reads what the remark is about, then picks the question and checks written for that problem. */
+function openPoint(remark: string, field: Field): Pick<AssistResult, 'draftQuestion' | 'missing' | 'problem' | 'sure'> {
+  const t = norm(remark), { problem: id, sure } = readRemark(remark), problem = PROBLEMS[id]
   const named = DOCUMENTS.filter(d => d.words.some(w => mentions(t, w)))
-  // A single named document is the most useful thing to ask about, unless the remark is about a report or a visit.
-  if (named.length === 1 && !(topic && TOPICS.indexOf(topic) < 4)) {
+  // A single named document is the most useful thing to ask about, unless the remark is about something else entirely.
+  if (named.length === 1 && !problem.first) {
     const { en, mr } = named[0].name
     return {
+      problem: id, sure,
       missing: { en: `The officer names a document: ${en}. The remark does not say whether to add it or to use it in place of what is attached.`, mr: `अधिकाऱ्याने एका कागदपत्राचे नाव दिले आहे: ${mr}. ते आणखी जोडायचे की आताच्या कागदपत्राऐवजी द्यायचे हे सांगितलेले नाही.` },
       draftQuestion: { en: `Should I add ${en} to my application, or send it in place of the document I attached?`, mr: `${mr} मी अर्जाला आणखी जोडू की आताच्या कागदपत्राऐवजी पाठवू?` },
     }
   }
-  return topic ? { missing: topic.missing, draftQuestion: topic.question } : { draftQuestion: questionFor(field) }
+  return id === 'vague' ? { problem: id, sure, draftQuestion: questionFor(field) } : { problem: id, sure, missing: problem.missing, draftQuestion: problem.question }
 }
 
 const READINGS: { action: ActionId; words: string[]; explanation: L }[] = [
@@ -127,7 +92,7 @@ const READINGS: { action: ActionId; words: string[]; explanation: L }[] = [
 ]
 const NEGATED = ['not cut off', 'not blurred', 'कापलेले नाही', 'अस्पष्ट नाही']
 
-export const simulatedAssist: AssistLayer = {
+export const readerAssist: AssistLayer = {
   interpret({ remark, field }) {
     const sentences = remark.match(/[^.?!।]+[.?!।]?/g)?.map(s => s.trim()).filter(Boolean) ?? []
     const read = sentences.map(s => {
@@ -152,7 +117,7 @@ export const simulatedAssist: AssistLayer = {
 export const seededAssist: AssistLayer = {
   interpret({ remark, rules }) {
     const rule: Rule | undefined = rules.find(r => r.id === 'RULE-07')
-    if (!rule || rule.action === 'ask_officer') return simulatedAssist.interpret({ remark, rules, field: 'income_proof' })
+    if (!rule || rule.action === 'ask_officer') return readerAssist.interpret({ remark, rules, field: 'income_proof' })
     return { quotes: [remark], action: rule.action, explanation: rule.instruction, draftQuestion: DECK_QUESTION }
   },
 }

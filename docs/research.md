@@ -31,9 +31,35 @@ What the published sources say, and how Sudhaar uses it. All sources were read o
 - A performance audit by the Comptroller and Auditor General reported that 57% of appeals under this law were pending in November 2021.
 - District practice varies. Chandrapur's Setu branch publishes a fee of ₹33.60 and also lists a Talathi report. The portal uses the department's own figures and says that a Seva Kendra may charge more.
 
+## Remarks officers really write
+
+52 wordings were copied from three public lists, two of them from Maharashtra: [CET Cell admissions 2022-23](https://static.collegedekho.com/media/uploads/2022/10/05/provisional-on-hold-list.pdf), [MCAER admissions 2014-15](https://agriadmission13.wordpress.com/wp-content/uploads/2014/07/provisional-rejection-list2.pdf) and [Nagaland scholarships 2023-24](https://highereducation.nagaland.gov.in/wp-content/uploads/2017/07/PMSST-REJECTED-LIST-2023-24.pdf). They are about admissions and scholarships, not income certificates. Names and numbers were not copied.
+
+They are short and often misspelt: "date not vailed", "not clear view.", "certificate not uploded". Almost all name a problem without the correction. With the starting rules, 51 of the 52 lead to a question and one to an instruction.
+
+The lists are kept for testing and were not used to train the remark reader. See [`data/published-remarks.csv`](../data/published-remarks.csv).
+
+## Scale
+
+- [Thane district](https://thane.nic.in/en/citizen-service-details/) lists 186,779 income certificate applications received, 184,428 disposed of and 2,351 pending. The page does not give the period.
+- [Deccan Chronicle](https://www.deccanchronicle.com/nation/implementation-gaps-in-maharashtras-digital-governance-19-lakh-applications-pending-2013584) reported on 13 December 2026 that 19,50,905 applications of all kinds were pending on 31 March 2025, with 2,71,17,640 received in 2024-25.
+
+These give a sense of volume. They do not say how many were returned for correction, so the portal does not quote them.
+
+## How the screens were designed
+
+| Finding | Source | What Sudhaar does |
+|---|---|---|
+| Ask one thing on each page, and let people check their answers | [GOV.UK question pages](https://design-system.service.gov.uk/patterns/question-pages/) | Five short pages, then *Check your answers* |
+| Tell people what happens next | [GOV.UK confirmation pages](https://design-system.service.gov.uk/patterns/confirmation-pages/) | The next step is the heading of every application |
+| India's own design system asks for resizable text, strong contrast and several languages | [UX4G accessibility](https://www.ux4g.gov.in/foundations/accessibility) | *Text size* menu, stronger contrast, English and Marathi throughout |
+| In a Bengaluru test of mobile banking, none of 20 people with low literacy finished the task on a text screen, 13 of 18 did by voice and all 20 did with pictures | [Medhi and others, ACM Transactions on Computer-Human Interaction, 2011 (PDF)](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ToCHI2711_Medhi.pdf) | A picture for each part of the application, *Listen* beside each remark, and the Seva Kendra route |
+
+Sudhaar does not copy the look of Aaple Sarkar or of these systems.
+
 ## Not known
 
-- How officers' remarks are worded in practice, and how often each problem occurs. No public data was found.
+- How remarks on returned income certificates are worded, and how often each problem occurs. No public data was found. The closest are the published lists below.
 - How the 15 days are counted when an application is returned. The help page tells applicants to ask the office.
 
 ## Sources

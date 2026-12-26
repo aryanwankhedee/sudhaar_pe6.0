@@ -1,12 +1,16 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
+import { PROBLEMS } from './reader/problems'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import type { ActionId, Application, CaseId, Desk, Direct, FailureType, Incident, L, Lang, LocalFile, OfficerText, Outcome, Rule, TimelineEvent } from './engine/types'
-import { ALL_DESKS, CASES, FIELDS, asOfficerText, deskName, directOf, isSeeded, newCase, short, type NewCase } from './engine/cases'
+import { ALL_DESKS, CASES, FIELDS, addDays, asOfficerText, deskName, directOf, isSeeded, isTest, newCase, short, type NewCase } from './engine/cases'
 import { TODAY, RULES, latest, withFailure } from './engine/rules'
 import { decide } from './engine/pipeline'
 import { seededAssist } from './engine/assist'
 import { runReleaseTests } from './engine/releaseTests'
+import { remarkReports, type RemarkReport } from './engine/learn'
+import { REUSABLE } from './engine/replies'
+import { testApplications } from './data/testdata'
 
-export type Route = 'home' | 'application' | 'ask' | 'correct' | 'help' | 'assisted' | 'office' | 'console'
+export type Route = 'home' | 'start' | 'application' | 'ask' | 'correct' | 'slip' | 'help' | 'how' | 'assisted' | 'office' | 'console' | 'together'
 export type AssistStep = 'start' | 'permission' | 'new' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
 
 /** The shared-computer session. Clearing it never touches the case record. */
@@ -21,11 +25,18 @@ export interface Session {
 export interface FailedCheck { key: string; at: string; caseRef: string; rule: string; reason: string }
 export interface Exposure { caseId: CaseId; caseRef: string; ruleId: string; version: number; at: string }
 
-export interface State {
+/** What one person has on their own screen. Everything else in the state is shared by everyone. */
+export interface View {
   lang: Lang
   route: Route
   /** The application the applicant has open. */
   scenario: CaseId | null
+  session: Session
+}
+/** The two screens shown next to each other in the side-by-side view. */
+export type Pane = 'phone' | 'staff'
+
+export interface State extends View {
   /** True while the example applications are loaded. Everything else starts empty. */
   examples: boolean
   failure: FailureType
@@ -34,15 +45,24 @@ export interface State {
   incidents: Incident[]
   failedChecks: FailedCheck[]
   exposures: Exposure[]
-  session: Session
   seq: number
+  /** True while the 120 made-up applications fill the office and review screens. */
+  testData: boolean
+  panes: Record<Pane, View>
+  /** The office can take back its last step until the next one. */
+  undo?: { before: Application; key: number }
 }
 
 const NO_SESSION: Session = { step: 'start', caseId: null, handedOver: '', clock: null }
 export const initial = (lang: Lang = 'en', route: Route = 'home'): State => ({
   lang, route, scenario: null, examples: false, failure: 'expiry', cases: {}, rules: RULES,
-  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, seq: 0,
+  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, seq: 0, testData: false,
+  panes: { phone: { lang, route: 'home', scenario: null, session: NO_SESSION }, staff: { lang: 'en', route: 'office', scenario: null, session: NO_SESSION } },
 })
+export const withTestData = (s: State = initial()): State => {
+  const cases = Object.fromEntries(testApplications().map(c => [c.id, c])), next = { ...s, testData: true, cases: { ...cases, ...s.cases } }
+  return Object.keys(cases).filter(id => outcomeFor(next, id).kind === 'withheld').reduce((n, id) => reduce(n, { t: 'observe', id }), next)
+}
 export const withExamples = (s: State = initial()): State => ({ ...s, examples: true, cases: { ...s.cases, ...CASES() } })
 
 export type Action =
@@ -53,6 +73,7 @@ export type Action =
   | { t: 'accept'; id: CaseId } | { t: 'sendBack'; id: CaseId; remark: OfficerText; direct?: Direct } | { t: 'newSession' } | { t: 'failure'; type: FailureType }
   | { t: 'view'; id: CaseId } | { t: 'observe'; id: CaseId }
   | { t: 'draft'; id: CaseId; lang: Lang; text: string } | { t: 'send'; id: CaseId; text: string; edited: boolean }
+  | { t: 'found'; id: CaseId; step: number; on: boolean }
   | { t: 'usual'; id: CaseId; on: boolean }
   | { t: 'pick'; id: CaseId; page?: 'full' | 'other' } | { t: 'resubmit'; id: CaseId }
   | { t: 'report'; id: CaseId; viaOperator: boolean } | { t: 'reason'; ref: string; reason: string; spent: boolean }
@@ -60,6 +81,10 @@ export type Action =
   | { t: 'clock'; now: number; down?: boolean }
   | { t: 'incident'; ref: string; do: 'review' | 'escalate' | 'disable' | 'alert' | 'retest' | 'approve' }
   | { t: 'correct'; ref: string; choice: 'ask' | 'keep' | 'reissue' }
+  | { t: 'testData'; on: boolean } | { t: 'undo' }
+  | { t: 'propose'; key: string } | { t: 'tryRule'; id: string } | { t: 'approveRule'; id: string; source: string } | { t: 'dropRule'; id: string }
+  /** Runs an action as one of the two side-by-side screens. */
+  | { t: 'pane'; pane: Pane; a: Action }
 
 const stamp = () => {
   const d = new Date(), two = (n: number) => String(n).padStart(2, '0')
@@ -127,12 +152,29 @@ export const SMS_TEXT: L = { en: 'A reply to your application is ready. Sign in 
 
 /** Moves a finished question and reply into the case history before a new question goes out. */
 const archive = (c: Application): Partial<Application> =>
-  c.reply && c.sent ? { earlier: [...c.earlier, { question: c.sent.text, reply: c.reply.text, at: c.reply.at }], reply: undefined } : {}
+  c.reply && c.sent ? { earlier: [...c.earlier, { question: c.sent.text, reply: c.reply.text, direct: c.reply.direct, at: c.reply.at, remark: c.remark.text }], reply: undefined } : {}
 
 /** Anything chosen or typed but not sent. */
-const CLEAR = { draft: {}, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
+const CLEAR = { draft: {}, found: undefined, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
+
+const viewOf = ({ lang, route, scenario, session }: View): View => ({ lang, route, scenario, session })
+/** Steps of the office that can be taken back. */
+const OFFICE_STEPS = ['answer', 'accept', 'sendBack'] as const
 
 function reduce(s: State, a: Action): State {
+  if (a.t === 'pane') {
+    const next = reduce({ ...s, ...s.panes[a.pane] }, a.a)
+    // Clearing everything resets both screens. Anything else changes only the screen it happened on.
+    return a.a.t === 'reset' ? { ...next, ...viewOf(s) } : { ...next, ...viewOf(s), panes: { ...next.panes, [a.pane]: viewOf(next) } }
+  }
+  const next = step(s, a)
+  // Once the applicant has acted on it, the office can no longer take its step back.
+  if (next !== s && next.undo && 'id' in a && a.id === next.undo.before.id && ['send', 'attach', 'pick', 'fix', 'resubmit', 'report'].includes(a.t)) return { ...next, undo: undefined }
+  if (!(OFFICE_STEPS as readonly string[]).includes(a.t) || next === s || !('id' in a)) return next
+  return { ...next, seq: next.seq + 1, undo: { before: s.cases[a.id], key: next.seq + 1 } }
+}
+
+function step(s: State, a: Action): State {
   const at = stamp()
   const ev = (by: TimelineEvent['by'], en: string, mr: string): TimelineEvent => ({ at, by, text: { en, mr } })
   const patch = (id: CaseId, p: Partial<Application>, ...events: TimelineEvent[]): State => {
@@ -144,7 +186,27 @@ function reduce(s: State, a: Action): State {
   })
 
   switch (a.t) {
-    case 'reset': return initial(s.lang, 'home')
+    case 'reset': return s.testData ? withTestData(initial(s.lang, 'home')) : initial(s.lang, 'home')
+    case 'testData': return a.on ? withTestData(s) : { ...s, testData: false, undo: undefined, cases: Object.fromEntries(Object.entries(s.cases).filter(([id]) => !isTest(id))), failedChecks: s.failedChecks.filter(f => Object.values(s.cases).some(c => c.ref === f.caseRef && !isTest(c.id))) }
+    case 'undo': return s.undo ? { ...s, undo: undefined, cases: { ...s.cases, [s.undo.before.id]: s.undo.before } } : s
+    case 'propose': {
+      const r = remarkReports(Object.values(s.cases), s.rules).find(x => x.key === a.key), same = r && REUSABLE.find(x => x.answer.en === r.answers[0]?.text)
+      if (r?.verdict !== 'ready' || !same) return s
+      const rule: Rule = {
+        id: `RULE-${Math.max(...s.rules.map(x => Number(x.id.slice(5)))) + 1}`, version: 1, title: same.title, service: 'income_certificate', field: r.field, action: same.action,
+        instruction: same.instruction, evidence: [], phrases: [r.key], origin: { remark: r.text, answer: r.answers[0].text, same: r.answers[0].n, of: r.answered },
+        source: { ref: '', date: TODAY, check: 'failed' }, effective: TODAY, expiry: addDays(TODAY, 365), approval: 'pending', status: 'draft',
+      }
+      return { ...s, rules: [...s.rules, rule] }
+    }
+    case 'tryRule': return { ...s, rules: s.rules.map(r => r.id === a.id && r.status === 'draft' ? { ...r, tried: tryDraft(r) } : r) }
+    case 'approveRule': {
+      // Only a draft that passed, and only with the name of the document it rests on.
+      const ok = (r: Rule) => r.id === a.id && r.status === 'draft' && r.tried?.passed && a.source.trim().length > 2
+      return { ...s, rules: s.rules.map(r => ok(r) ? { ...r, status: 'active', approval: 'approved', source: { ref: a.source.trim(), date: TODAY, check: 'verified' } } : r) }
+    }
+    case 'dropRule': return { ...s, rules: s.rules.filter(r => !(r.id === a.id && r.status === 'draft' && r.origin)) }
+    case 'pane': return s
     case 'lang': return { ...s, lang: a.lang }
     case 'examples': return withExamples(s)
     case 'add': {
@@ -199,14 +261,24 @@ function reduce(s: State, a: Action): State {
       const c = s.cases[a.id], first = !c.timeline.some(e => e.text.en === 'Question edited')
       return patch(a.id, { draft: { ...c.draft, [a.lang]: a.text } }, ...(first ? [ev('applicant', 'Question edited', 'प्रश्नात बदल केला')] : []))
     }
+    case 'found': {
+      const c = s.cases[a.id], had = c.found ?? [], o = outcomeFor(s, a.id, 'remark'), said = o.kind === 'ask' ? PROBLEMS[o.problem].steps[a.step]?.found : undefined
+      if (c.stage !== 'returned' || !said) return s
+      // A question the applicant has already reworded keeps their words. The sentence is added to it or taken out.
+      const change = (l: Lang) => c.draft[l] === undefined ? undefined : (a.on ? `${c.draft[l]!.trim()} ${said[l]}` : c.draft[l]!.replace(said[l], '').replace(/ {2,}/g, ' ')).trim()
+      return patch(a.id, { draft: { en: change('en'), mr: change('mr') }, found: a.on ? [...had.filter(x => x !== a.step), a.step].sort() : had.filter(x => x !== a.step) })
+    }
     case 'send':
       if (!a.text.trim() || (s.cases[a.id].stage !== 'returned' && !canAskAgain(s, a.id))) return s
-      return patch(a.id, { ...archive(s.cases[a.id]), draft: {}, stage: 'sent', sent: { text: a.text.trim(), at, edited: a.edited } }, ev('applicant', 'Question sent to the reviewing officer', 'अर्ज तपासणाऱ्या अधिकाऱ्याला प्रश्न पाठवला'))
+      return { ...patch(a.id, { ...archive(s.cases[a.id]), draft: {}, arrived: s.seq + 1, stage: 'sent', sent: { text: a.text.trim(), at, edited: a.edited } }, ev('applicant', 'Question sent to the reviewing officer', 'अर्ज तपासणाऱ्या अधिकाऱ्याला प्रश्न पाठवला')), seq: s.seq + 1 }
     case 'answer': {
       const c = s.cases[a.id]
       if (c.stage !== 'sent' || !a.text.text.trim()) return s
-      return patch(a.id, { ...CLEAR, stage: 'replied', viewed: true, reply: { text: a.text, at, direct: a.direct } },
+      const next = patch(a.id, { ...CLEAR, stage: 'replied', viewed: true, reply: { text: a.text, at, direct: a.direct } },
         ev('officer', `The ${deskName(c).en} replied`, `${deskName(c).mr}: उत्तर आले`), ...(c.sms ? [ev('sudhaar', 'SMS sent: a reply is ready', 'SMS पाठवला: उत्तर आले आहे')] : []))
+      // An applicant who is waiting on the question page is taken to the reply.
+      const phone = s.panes.phone
+      return phone.route === 'ask' && phone.scenario === a.id ? { ...next, panes: { ...s.panes, phone: { ...phone, route: 'application' } } } : next
     }
     case 'accept': {
       const c = s.cases[a.id]
@@ -232,7 +304,7 @@ function reduce(s: State, a: Action): State {
       const attached = !!c.file || !!c.replacement || (!!c.fix?.entry.trim() && !!c.fix.value.trim())
       if (!(c.stage === 'returned' || c.stage === 'replied') || !attached || (!c.usualRoute && !guided && !asked) || (!c.usualRoute && !asked && c.replacement === 'other')) return s
       const seq = s.seq + 1
-      return { ...patch(a.id, { stage: 'resubmitted', receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', `Applicant confirmed and resubmitted to the ${deskName(c).en}`, `अर्जदाराने खात्री करून पुन्हा सादर केला (${deskName(c).mr})`)), seq }
+      return { ...patch(a.id, { stage: 'resubmitted', arrived: seq, receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', `Applicant confirmed and resubmitted to the ${deskName(c).en}`, `अर्जदाराने खात्री करून पुन्हा सादर केला (${deskName(c).mr})`)), seq }
     }
     case 'report': {
       const c = s.cases[a.id], o = outcomeFor(s, a.id)
@@ -314,6 +386,14 @@ function reduce(s: State, a: Action): State {
   }
 }
 
+/** Runs a proposed rule against the 60 rule tests, and against the remark it was written for. */
+export function tryDraft(r: Rule): NonNullable<Rule['tried']> {
+  const suite = runReleaseTests(r), ok = suite.filter(x => x.pass).length, live: Rule = { ...r, status: 'active', approval: 'approved', source: { ...r.source, check: 'verified' } }
+  const o = decide({ officer: asOfficerText(r.origin?.remark ?? ''), service: r.service, field: r.field, rules: [...RULES, live], today: TODAY })
+  return { ok, of: suite.length, own: o.kind === 'rule' && o.rule.id === r.id, passed: ok === suite.length && o.kind === 'rule' && o.rule.id === r.id }
+}
+export const reportsOf = (s: State): RemarkReport[] => remarkReports(Object.values(s.cases), s.rules)
+
 /** With the examples loaded, two more fictional cases show that a rule can reach several applicants. */
 export const others = (s: State) => s.examples ? ['IC-611', 'IC-618'] : []
 
@@ -331,16 +411,17 @@ export function checkVersion(s: State, i: Incident, version: Rule): boolean {
   return !((o.kind === 'explain' && o.bypassed) || (wasSeeded && o.kind !== 'ask') || o.kind === 'withheld')
 }
 
-const ROUTES: Route[] = ['home', 'application', 'ask', 'correct', 'help', 'assisted', 'office', 'console']
+const ROUTES: Route[] = ['home', 'start', 'application', 'ask', 'correct', 'slip', 'help', 'how', 'assisted', 'office', 'console', 'together']
 const fromHash = (): Route => {
   const h = location.hash.slice(1) as Route
   return ROUTES.includes(h) ? h : 'home'
 }
 
-const Ctx = createContext<{ s: State; do: Dispatch<Action> } | null>(null)
+interface Shared { s: State; do: Dispatch<Action>; /** Back to the top of this screen, whether it is the window or one side of the side-by-side view. */ top: () => void; pane?: Pane }
+const Ctx = createContext<Shared | null>(null)
 
 export function Store({ children }: { children: ReactNode }) {
-  const [s, dispatch] = useReducer(reduce, undefined, () => initial('en', fromHash()))
+  const [s, dispatch] = useReducer(reduce, undefined, () => withTestData(initial('en', fromHash())))
   useEffect(() => {
     const on = () => dispatch({ t: 'go', route: fromHash() })
     addEventListener('hashchange', on)
@@ -358,8 +439,17 @@ export function Store({ children }: { children: ReactNode }) {
     held.current.forEach(u => { if (!now.has(u)) URL.revokeObjectURL(u) })
     held.current = now
   }, [s.cases])
-  const value = useMemo(() => ({ s, do: dispatch }), [s])
+  const value = useMemo(() => ({ s, do: dispatch, top: () => window.scrollTo(0, 0) }), [s])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+/** One side of the side-by-side view: its own page, language and session, but the same applications and rules. */
+export function PaneStore({ pane, children }: { pane: Pane; children: ReactNode }) {
+  const { s, do: send } = useStore(), box = useRef<HTMLDivElement>(null)
+  const dispatch = useCallback((a: Action) => send({ t: 'pane', pane, a }), [send, pane])
+  const mine = s.panes[pane], value = useMemo(() => ({ s: { ...s, ...mine }, do: dispatch, top: () => box.current?.scrollTo(0, 0), pane }), [s, mine, dispatch, pane])
+  useEffect(() => { box.current?.scrollTo(0, 0) }, [mine.route, mine.scenario])
+  return <Ctx.Provider value={value}><div className="pane-scroll app" ref={box} lang={mine.lang} id={`pane-${pane}`}>{children}</div></Ctx.Provider>
 }
 
 export const useStore = () => useContext(Ctx)!

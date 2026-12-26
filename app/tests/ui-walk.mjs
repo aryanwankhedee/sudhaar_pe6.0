@@ -1,5 +1,5 @@
-// Walks every journey in the built file at desktop and phone size, and saves a screenshot of each step.
-// Usage: npm run build && npm run test:ui -- [output folder] [d or m for one size]     Set CHROME to your Chrome path if it is not found.
+// Walks every journey in the built file at desktop and two phone sizes, measures text contrast, and saves a screenshot of each step.
+// Usage: npm run build && npm run test:ui -- [output folder] [d, m or s for one size]     Set CHROME to your Chrome path if it is not found.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,56 +15,91 @@ const type = async (sel, v) => { await p.waitForSelector(sel, { timeout: 4000 })
 const text = async t => { const ok = await p.evaluate(t => { const e = [...document.querySelectorAll('main button')].find(x => x.textContent.includes(t)); e?.click(); return !!e }, t); if (!ok) throw Error('no button ' + t); await wait() }
 const go = async r => { await click(`[data-section=${r}]`); await wait(100) }
 const open = async ref => { await click('[data-section=home]'); if (!(await p.$('#mine'))) throw Error('no list'); await text(ref) }
+/** Opens one application in the office queue. */
+const queue = async ref => { await go('office'); await p.$eval('#find', e => e.select()); await type('#find', ref); await wait(150); const n = (await p.$$('[data-queue]')).length; if (n !== 1) throw Error(`${n} in the queue for ${ref}`); await click('[data-queue]') }
 const has = async t => { if (!(await p.evaluate(t => document.querySelector('main').innerText.includes(t), t))) errs.push('expected text: ' + t) }
 const lang = i => p.evaluate(i => document.querySelectorAll('.top .seg button')[i].click(), i).then(() => wait())
-const date = (sel, back) => p.$eval(sel, (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })) }, new Date(Date.now() + back * 864e5).toISOString().slice(0, 10))
+const day = back => new Date(Date.now() + back * 864e5).toISOString().slice(0, 10)
+const date = (sel, back) => p.$eval(sel, (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })) }, day(back))
+
+/** Text that falls below 4.5 to 1 against the colour behind it (3 to 1 for large text). Disabled buttons are exempt. */
+const faint = () => {
+  const parse = c => { const m = c.match(/[\d.]+/g).map(Number); return m.length > 3 ? m : [...m, 1] }, lum = ([r, g, b]) => { const f = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const over = (a, b) => a.slice(0, 3).map((v, i) => v * a[3] + b[i] * (1 - a[3])), out = new Set()
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let n; (n = walk.nextNode());) {
+    const e = n.parentElement, st = getComputedStyle(e), r = e.getBoundingClientRect()
+    if (!n.data.trim() || !r.width || st.visibility === 'hidden' || e.closest('svg, script, style, :disabled, .hide, .skip, .slip-page, option')) continue
+    const stack = []; for (let x = e; x; x = x.parentElement) { const c = parse(getComputedStyle(x).backgroundColor); if (c[3]) stack.push(c); if (c[3] === 1) break }
+    const bg = stack.reverse().reduce((b, c) => over(c, b), [255, 255, 255]), fg = over(parse(st.color), bg), [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a), ratio = (hi + 0.05) / (lo + 0.05), px = parseFloat(st.fontSize), big = px >= 24 || (px >= 18.66 && +st.fontWeight >= 700)
+    if (ratio < (big ? 3 : 4.5)) out.add(`${ratio.toFixed(2)} "${n.data.trim().slice(0, 30)}"`)
+  }
+  return [...out]
+}
 
 // A drawn page stands in for a scan. No real document is used.
-await p.setContent('<div style="width:1000px;height:1400px;padding:80px;font:34px sans-serif;box-sizing:border-box;background:#fff"><h2>Sample document</h2><p>Drawn for testing. Not a real document.</p></div>')
+await p.setContent(`<div style="width:1000px;height:1400px;padding:80px;background:#5b4a3c;box-sizing:border-box"><div style="background:#fbfaf4;height:1160px;padding:60px;box-sizing:border-box;transform:rotate(1.5deg);font:30px/2 sans-serif"><b>Drawn page</b>${'<br>Made for testing. Not a real document.'.repeat(15)}</div></div>`)
 const file = join(tmpdir(), 'sample-page.png'); writeFileSync(file, await (await p.$('div')).screenshot())
 
-for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm']].filter(x => !process.argv[3] || x[2] === process.argv[3])) {
-  await p.setViewport({ width: w, height: h, isMobile: tag === 'm', hasTouch: tag === 'm' })
-  const shot = async (n, full = true) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) errs.push(`${tag} ${n} overflow ${over}`); await p.screenshot({ path: `${out}/${tag}-${n}.jpg`, type: 'jpeg', quality: 80, fullPage: full }) }
-  const attach = async () => { const i = await p.waitForSelector('#file'); await i.uploadFile(file); await p.waitForSelector('.file img'); await wait() }
+for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].filter(x => !process.argv[3] || x[2] === process.argv[3])) {
+  await p.setViewport({ width: w, height: h, isMobile: tag !== 'd', hasTouch: tag !== 'd' })
+  const shot = async (n, full = true) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) errs.push(`${tag} ${n} overflow ${over}`); for (const f of await p.evaluate(faint)) errs.push(`${tag} ${n} contrast ${f}`); await p.screenshot({ path: `${out}/${tag}-${n}.jpg`, type: 'jpeg', quality: 80, fullPage: full }) }
+  const looks = async () => { for (let i = 0; i < 5; i++) await click('#look-yes') }
+  const attach = async () => { const i = await p.waitForSelector('#file'); await i.uploadFile(file); await p.waitForSelector('.photo-check img'); await wait() }
+  const confirm = async () => { await click('[id^=same-]'); await click('[id^=match-]'); await click('#resubmit') }
   await p.goto('about:blank'); await p.goto(page); await p.waitForSelector('.home'); await p.evaluate(() => document.fonts.ready)
 
-  // 1. Starts empty. Own application, unclear remark, office answers with an exact document, certificate issued.
+  // 1. Starts empty. One question a page, an unclear remark, checks before asking, an exact answer, certificate issued.
   if (await p.$('#mine')) errs.push('applications listed before anything was entered')
-  await shot('01-home'); await click('#add-go'); await shot('02-home-errors')
-  await type('#add-ref', 'TEST-0001'); await type('#add-remark', 'Income proof is of old financial year.')
-  await click('.add summary'); await p.select('#add-desk', '1'); await date('#add-applied', -18); await date('#add-returned', -2); await date('#add-need', 6); await type('#add-for', 'College admission')
-  await shot('03-home-filled'); await click('#add-go'); await has('Application TEST-0001'); await shot('04-unclear')
-  await click('#to-ask'); await has('financial year'); await shot('05-question'); await click('#send-question'); await click('#confirm-send'); await shot('06-waiting')
-  await go('office'); await shot('07-office-question')
-  await click('#r-own'); await type('.reply-form textarea', 'Give proper proof'); await has('This may not be clear'); await shot('08-office-vague')
-  await click('#r-document'); await type('#r-detail', 'Form 16 for 2025-26'); await shot('09-office-document'); await click('#send-reply'); await shot('10-office-sent')
-  await open('TEST-0001'); await has('Form 16 for 2025-26'); await shot('11-exact-answer')
-  await click('#to-correct'); await attach(); await click('[id^=same-]'); await click('[id^=match-]'); await shot('12-attach'); await click('#resubmit'); await shot('13-resubmitted')
-  await go('office'); await shot('14-office-check'); await click('#return-again'); await click('#r-full'); await shot('15-office-return'); await click('#send-reply')
-  await open('TEST-0001'); await has('full page'); await shot('16-returned-again'); await click('#to-correct'); await attach(); await click('[id^=same-]'); await click('[id^=match-]'); await click('#resubmit')
-  await go('office'); await click('#accept'); await click('#accept'); await go('home'); await shot('17-list'); await text('TEST-0001'); await has('certificate is issued'); await shot('18-issued')
-  await text('All applications'); await click('.top nav button:nth-child(2)'); await has('First appeal'); await shot('19-help')
+  await shot('01-home'); await click('#begin'); await shot('02-start-part'); await click('[data-field=income_proof]'); await click('#start-next'); await shot('03-start-error')
+  await type('#add-remark', 'date not vailed'); await shot('04-start-remark'); await click('#start-next'); await type('#add-ref', 'TEST-0001'); await click('#desk-1'); await shot('05-start-number'); await click('#start-next')
+  await date('#add-applied', -18); await date('#add-returned', -2); await date('#add-need', 6); await type('#add-for', 'College admission'); await shot('06-start-dates'); await click('#start-next'); await shot('07-start-answers'); await click('#add-go')
+  await has('Application TEST-0001'); await has('a date on the document'); await click('#found-0'); await has('My document was issued in an earlier year.'); await shot('08-unclear')
+  await click('#to-slip'); await has('issued in an earlier year'); await shot('09-slip'); await open('TEST-0001')
+  await click('#to-ask'); await shot('10-question'); await click('#send-question'); await click('#confirm-send'); await shot('11-waiting')
+  await queue('TEST-0001'); await shot('12-office-question'); await click('#r-own'); await type('#r-words', 'Give proper proof'); await p.waitForSelector('#vague'); await shot('13-office-vague')
+  await click('#r-document'); await type('#r-detail', 'Form 16 for 2025-26'); await p.waitForSelector('#clear'); await shot('14-office-clear'); await click('#send-reply'); await shot('15-office-sent')
+  await open('TEST-0001'); await has('Form 16 for 2025-26'); await shot('16-exact-answer')
+  await click('#to-correct'); await shot('17-attach'); await attach(); await shot('18-photo-look'); await click('#look-yes'); await click('#look-no'); await click('#look-yes'); await click('#look-yes'); await click('#look-no'); await has('Take the photo again'); if (await p.$('#resubmit')) errs.push('could confirm a photo the applicant rejected'); await shot('19-photo-again')
+  await text('Look again'); await looks(); await shot('20-photo-good'); await confirm(); await shot('21-resubmitted')
+  await queue('TEST-0001'); await click('#return-again'); await click('#r-full'); await shot('22-office-return'); await click('#send-reply')
+  await open('TEST-0001'); await has('full page'); await shot('23-returned-again'); await click('#to-correct'); await attach(); await looks(); await confirm()
+  await queue('TEST-0001'); await click('#accept'); await queue('TEST-0001'); await click('#accept'); await go('home'); await shot('24-list'); await text('TEST-0001'); await has('certificate is issued'); await shot('25-issued')
+  await click('[data-nav=help]'); await has('First appeal'); await shot('26-help'); await click('[data-nav=how]'); await shot('27-how')
 
   // 2. A wrong entry in the form, in Marathi.
-  await lang(1); await go('home'); await type('#add-ref', 'TEST-0002'); await p.select('#add-field', 'form_entry'); await type('#add-remark', 'नाव जुळत नाही.'); await shot('20-home-mr'); await click('#add-go'); await shot('21-entry-mr')
-  await click('#to-ask'); await click('#send-question'); await click('#confirm-send'); await go('office'); await click('#r-entry'); await type('#r-detail', 'अर्जदाराचे नाव'); await shot('22-office-mr'); await click('#send-reply')
-  await open('TEST-0002'); await click('#to-correct'); await type('#fix-value', 'नमुना नाव'); await click('[id^=match-]'); await shot('23-fix-mr'); await click('#resubmit'); await shot('24-fixed-mr')
+  await lang(1); await shot('28-how-mr'); await go('home'); await shot('29-home-mr'); await click('#begin'); await shot('30-start-mr'); await click('[data-field=form_entry]'); await type('#add-remark', 'नाव जुळत नाही.'); await click('#start-next'); await type('#add-ref', 'TEST-0002'); await click('#start-next'); await click('#start-next'); await shot('31-answers-mr'); await click('#add-go'); await click('#found-0'); await shot('32-entry-mr')
+  await click('#to-ask'); await click('#send-question'); await click('#confirm-send'); await queue('TEST-0002'); await click('#r-entry'); await type('#r-detail', 'अर्जदाराचे नाव'); await shot('33-office-mr'); await click('#send-reply')
+  await open('TEST-0002'); await click('#to-correct'); await type('#fix-value', 'नमुना नाव'); await click('[id^=match-]'); await shot('34-fix-mr'); await click('#resubmit'); await shot('35-fixed-mr')
 
   // 3. Seva Kendra with a new applicant.
-  await go('assisted'); await shot('25-kendra-mr'); await click('#kendra-new'); await shot('26-permission-mr'); await click('#consent-yes'); await type('#add-ref', 'TEST-0003'); await type('#add-remark', 'Talathi report pending'); await shot('27-kendra-form-mr'); await click('#add-go'); await has('अहवाल'); await shot('28-kendra-read-mr')
-  await click('#send-question'); await click('#confirm-send'); await click('#to-alert'); await click('#sms-yes'); await shot('29-kendra-sms-mr'); await click('#clear-session'); await shot('30-kendra-cleared-mr')
-  await go('office'); await text('TEST-0003'); await click('#r-visit'); await type('#r-detail', 'मूळ शिधापत्रिका'); await click('#send-reply')
-  await go('assisted'); await shot('31-kendra-texted-mr'); await click('#next-applicant'); await type('#kendra-ref', 'TEST-0003'); await click('#kendra-find'); await click('#consent-yes'); await has('मूळ शिधापत्रिका'); await shot('32-kendra-reply-mr')
+  await go('assisted'); await shot('36-kendra-mr'); await click('#kendra-new'); await shot('37-permission-mr'); await click('#consent-yes'); await type('#add-ref', 'TEST-0003'); await type('#add-remark', 'Talathi report pending'); await shot('38-kendra-form-mr'); await click('#add-go'); await has('अहवाल'); await shot('39-kendra-read-mr')
+  await click('#send-question'); await click('#confirm-send'); await click('#to-alert'); await click('#sms-yes'); await click('#kendra-slip'); await shot('40-kendra-sms-mr'); await click('#clear-session'); await shot('41-kendra-cleared-mr')
+  await queue('TEST-0003'); await click('#r-visit'); await type('#r-detail', 'मूळ शिधापत्रिका'); await click('#send-reply')
+  await go('assisted'); await shot('42-kendra-texted-mr'); await click('#next-applicant'); await type('#kendra-ref', 'TEST-0003'); await click('#kendra-find'); await click('#consent-yes'); await has('मूळ शिधापत्रिका'); await shot('43-kendra-reply-mr')
   await lang(0)
 
   // 4. Example applications, including the wrong suggestion and its recovery.
-  await click('#load-examples'); await shot('33-examples')
-  await click('[data-case=code]'); await shot('34-code'); await go('home'); await click('[data-case=clear]'); await shot('35-clear'); await click('#to-correct'); await shot('36-example-pages'); await click('#pick-other'); await has('keeps the same proof type'); await text('Choose again'); await click('#pick-full')
-  await go('home'); await click('[data-case=expired]'); await has('cannot verify'); await shot('37-withheld')
-  await go('home'); await click('[data-case=seeded]'); await shot('38-wrong'); await text('This looks wrong'); await shot('39-reported')
-  await go('console'); await shot('40-review'); await click('#i-review'); await click('#i-disable'); await click('#i-alert'); await click('#fix-keep'); await click('#i-correct'); await click('#i-retest'); await shot('41-retest-failed'); await click('#fix-ask'); await click('#i-correct'); await click('#i-retest'); await click('#i-approve'); await shot('42-closed'); await click('#i-see'); await has('withdrawn the wrong suggestion'); await shot('43-recovered')
-  await go('console'); await click('#tab-rules'); await shot('44-rules'); await click('#tab-checks'); await shot('45-checks'); await click('#tab-tests'); await shot('46-tests', false)
-  await go('home'); await click('#reset'); if (await p.$('#mine')) errs.push('applications survived Clear everything'); await shot('47-cleared', false)
+  await go('home'); await click('#load-examples'); await go('home'); await shot('44-examples')
+  await click('[data-case=code]'); await shot('45-code'); await go('home'); await click('[data-case=clear]'); await shot('46-clear'); await click('#to-correct'); await shot('47-example-pages'); await click('#pick-other'); await has('keeps the same proof type'); await text('Choose again'); await click('#pick-full')
+  await go('home'); await click('[data-case=expired]'); await has('cannot verify'); await shot('48-withheld')
+  await go('home'); await click('[data-case=seeded]'); await shot('49-wrong'); await text('This looks wrong'); await shot('50-reported')
+  await go('console'); await click('#tab-incidents'); await shot('51-review'); await click('#i-review'); await click('#i-disable'); await click('#i-alert'); await click('#fix-keep'); await click('#i-correct'); await click('#i-retest'); await shot('52-retest-failed'); await click('#fix-ask'); await click('#i-correct'); await click('#i-retest'); await click('#i-approve'); await shot('53-closed'); await click('#i-see'); await has('withdrawn the wrong suggestion'); await shot('54-recovered')
+
+  // 5. A repeated answer becomes a rule, and the next applicant with that remark does not have to ask.
+  await go('console'); await click('#tab-remarks'); await shot('55-remarks'); await click('#draft-rule'); await click('#try-rule'); await has('60 of 60'); await shot('56-rule-tested'); if (!(await p.$eval('#approve-rule', e => e.disabled))) errs.push('a rule could be approved without a source')
+  await type('#rule-source', 'Test circular 1'); await click('#approve-rule'); await has('is live'); await shot('57-rule-live')
+  await go('home'); await click('#begin'); await click('[data-field=income_proof]'); await type('#add-remark', 'not clear view'); await click('#start-next'); await type('#add-ref', 'TEST-0004'); await click('#start-next'); await click('#start-next'); await click('#add-go'); await has('Upload a readable copy'); if (await p.$('#to-ask')) errs.push('learned rule still asks'); await shot('58-rule-used')
+  await go('console'); await click('#tab-rules'); await shot('59-rules'); await click('#tab-checks'); await shot('60-checks'); await click('#tab-tests'); await shot('61-tests', false); await click('#real-set'); await shot('62-real', false); await click('#reader-set'); await shot('63-reader')
+
+  // 6. Both sides at once, larger text and strong contrast.
+  if (tag === 'd') {
+    await go('together'); await p.$eval('.phone-body [data-section], .phone-body .brand', e => e.click()); await wait(); await shot('64-together', false)
+    const phone = s => click('.phone-body ' + s), staff = s => click('.monitor-body ' + s)
+    await phone('#begin'); await phone('[data-field=income_proof]'); await type('.phone-body #add-remark', 'Sign not present'); await phone('#start-next'); await type('.phone-body #add-ref', 'TEST-0005'); await phone('#start-next'); await phone('#start-next'); await phone('#add-go'); await phone('#to-ask'); await phone('#send-question'); await phone('#confirm-send')
+    await shot('65-together-sent', false); if (!(await p.$('.monitor-body #fresh'))) errs.push('the question did not arrive on the staff side'); await staff('#r-document'); await type('.monitor-body #r-detail', 'Form 16'); await staff('#send-reply'); await wait(300); if (!(await p.$eval('.phone-body', e => e.innerText)).includes('Form 16')) errs.push('the reply did not reach the phone'); await shot('66-together-reply', false)
+  }
+  await go('home'); await click('#display'); await click('#size-130'); await click('#contrast'); await click('#display'); await shot('67-large-strong'); await go('office'); await shot('68-large-office', false); await go('home'); await text('TEST-0004'); await shot('69-large-application')
+  await click('#reset'); if (await p.$('#mine')) errs.push('applications survived Clear'); await shot('70-cleared', false)
 }
 console.log(errs.length ? errs : 'no errors, no network requests, no overflow'); await b.close(); process.exit(errs.length ? 1 : 0)

@@ -1,0 +1,22 @@
+{
+  "examples": 8438,
+  "phrases": 440,
+  "kinds": 16,
+  "heldOut": {
+    "of": 1192,
+    "phrases": 58,
+    "right": 857
+  },
+  "published": {
+    "of": 52,
+    "right": 51,
+    "wrong": [
+      {
+        "remark": "Income certificate not of 2023",
+        "expected": "date",
+        "got": "amount",
+        "sure": 0.51
+      }
+    ]
+  }
+}

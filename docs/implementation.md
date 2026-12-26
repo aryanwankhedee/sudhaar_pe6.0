@@ -10,6 +10,8 @@ This guide is for a department or delivery team that wants to turn the prototype
 | Decision flow | `app/src/engine/pipeline.ts` | `decide()` is the single entry point for every screen and test |
 | Rule format | `app/src/engine/types.ts` | Service, field, version, dates, source, approval and status for each rule |
 | Published facts | `app/src/service.ts` | Checklist, sources and helpline in one place, with the date each was read |
+| Repeated answers | `app/src/engine/learn.ts` | Finds remarks that officers keep answering the same way, and says which can become a rule |
+| Remark reader | `app/src/reader/`, `app/model/` | Retrain on the department's own redacted remarks before use |
 | Rule tests | `app/src/engine/releaseTests.ts` | Starting set. Add real, redacted remarks reviewed by Revenue staff |
 | Screens | `app/src/screens/`, `app/src/flows.tsx` | Applicant, Seva Kendra, tehsil office and help screens in English and Marathi, and the review screens in English |
 
@@ -20,8 +22,8 @@ This guide is for a department or delivery team that wants to turn the prototype
 | Aaple Sarkar applications | Typed in by the applicant or operator | Read the returned application and remark. Send the correction through the portal's own resubmission step |
 | Officer's queue | The tehsil office section, in the same browser tab | Deliver questions to the desk that returned the application. Return the reply, and record which officer sent it |
 | Documents | Held in the browser tab | Upload through the portal's own storage, with its size and file type limits |
-| Rule registry | A fixed list in `rules.ts` | A database with version history, and edit rights for Revenue staff only |
-| AI model | Fixed answers in `assist.ts` | An approved model behind the `AssistLayer` interface. It receives only the redacted remark |
+| Rule registry | A starting list in `rules.ts`, plus rules approved in the open tab | A database with version history, and edit rights for Revenue staff only |
+| AI model | A small classifier in `reader/`, trained on phrases written for this project | The same classifier retrained and tested on approved data, or another approved model behind the `AssistLayer` interface. It receives only the redacted remark |
 | SMS | Shown on screen | The portal's existing message service, with the same neutral wording |
 | Sign-in and roles | None | The portal's sign-in for citizens and operators, and separate staff roles for reviewing, disabling and approving |
 | Records | Kept in memory until the page closes | A log of advice shown, checks failed, reports and approvals, with agreed deletion dates |
@@ -33,9 +35,11 @@ This guide is for a department or delivery team that wants to turn the prototype
 3. If a rule, its source or the AI answer cannot be verified, show no advice and keep the usual route open.
 4. Send a question or a correction only after the applicant confirms it.
 5. Let one person correct a rule and a different person approve it.
-6. Do not reactivate a disabled rule until the new version passes every test and Revenue approves it.
+6. Never turn a repeated answer into a rule automatically. It needs passed tests, a named order or circular, and Revenue approval.
+7. Do not train on what applicants enter.
+8. Do not reactivate a disabled rule until the new version passes every test and Revenue approves it.
 
-In the prototype, two sample cases switch off one safety check to show recovery from wrong advice. Remove `skipGuard`, `seededAssist` and the examples in `cases.ts` before any real use.
+In the prototype, two sample cases switch off one safety check to show recovery from wrong advice. Remove `skipGuard`, `seededAssist`, the examples in `cases.ts` and the test applications in `data/testdata.ts` before any real use.
 
 ## Decisions for the department
 
@@ -51,7 +55,7 @@ In the prototype, two sample cases switch off one safety check to show recovery 
 
 - Revenue staff review every rule and its source.
 - A fluent reader reviews all Marathi text.
-- Reviewers test the chosen AI model on redacted real remarks in both languages.
+- Reviewers test the remark reader, or the model chosen in its place, on redacted real remarks in both languages.
 - Independent teams check security, privacy and accessibility, including screen readers and basic phones.
 - Applicants and Seva Kendra operators try it.
 - A small pilot compares it with a simple checklist, as set out in the Round 1 deck.
