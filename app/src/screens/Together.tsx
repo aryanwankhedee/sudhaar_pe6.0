@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { PaneStore, SMS_TEXT, useStore, useT } from '../store'
-import { isTest } from '../engine/cases'
 import { LangSwitch } from '../ui'
 import { Applicant } from '../App'
 import { Office } from './Office'
@@ -35,7 +34,7 @@ export function Together() {
 function Message() {
   const { s, do: go } = useStore(), t = useT()
   const [read, setRead] = useState<string[]>([])
-  const c = Object.values(s.cases).find(x => !isTest(x.id) && x.via === 'online' && x.sms && x.stage === 'replied' && !read.includes(x.id + x.reply?.at + x.earlier.length))
+  const c = Object.values(s.cases).find(x => x.via === 'online' && x.sms && x.stage === 'replied' && !read.includes(x.id + x.reply?.at + x.earlier.length))
   if (!c) return null
   return <button type="button" className="text-message" onClick={() => { setRead([...read, c.id + c.reply?.at + c.earlier.length]); go({ t: 'scenario', id: c.id }) }}><small>{t('New message', 'नवीन संदेश')}</small>{SMS_TEXT[s.lang]}</button>
 }

@@ -145,10 +145,10 @@ section > h2 + p, section > h2 + .fine { margin-top: 6px }
 .officer blockquote { font: 600 28px/1.35 var(--text); margin-top: 4px } .officer blockquote:lang(mr) { line-height: 1.5; font-size: 28px }
 .officer .reading { font-size: 24px; margin-top: 12px } .officer .reading small { display: block }
 .officer.big blockquote { font-size: 36px } .officer.big .reading { font-size: 34px; line-height: 1.5 }
-.rule-card, .follow { border: 1px solid var(--edge); border-radius: 4px; padding: 20px 24px 22px; display: grid; gap: 8px; background: #fff } .rule-card h3 { font: 400 17px/1.5 var(--text); color: var(--muted) }
+.rule-card, .follow { border: 1px solid var(--edge); border-radius: 4px; padding: 20px 24px 22px; display: grid; gap: 8px; background: #fff } .rule-card h2, .rule-card h3 { font: 400 17px/1.5 var(--text); color: var(--muted) }
 .instruction { font: 600 22px/1.4 var(--text) } .instruction:lang(mr) { line-height: 1.5; font-size: 23px }
 .follow { font-weight: 600; gap: 2px } .follow small { font-weight: 400 }
-.ai-card { background: var(--grey); border-radius: 4px; padding: 18px 24px 20px; display: grid; gap: 6px } .ai-card h3 { font: 400 17px/1.5 var(--text); color: var(--muted) } .ai-card > p:not(.fine) { font-size: 20px }
+.ai-card { background: var(--grey); border-radius: 4px; padding: 18px 24px 20px; display: grid; gap: 6px } .ai-card h2, .ai-card h3 { font: 400 17px/1.5 var(--text); color: var(--muted) } .ai-card > p:not(.fine) { font-size: 20px }
 .decision { font-size: 19px }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px } .facts dt { font-size: 16px; color: var(--muted) } .facts.large { grid-template-columns: minmax(0, 1fr) } .facts.large dd { font-size: 24px } .facts.four { grid-template-columns: repeat(4, auto); justify-content: space-between }
 .under { display: grid; border-top: 1px solid var(--line) }
@@ -310,3 +310,7 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
 }
 @media (max-width: 1000px) { .together { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto } .phone-body { height: 760px; max-width: 420px } .monitor-body { height: 760px } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none } * { animation: none !important; transition: none !important } }
+.your-question { display: grid; gap: 10px } .your-question p { font-size: inherit; line-height: inherit; animation: settle .35s ease both } @keyframes settle { from { opacity: 0; transform: translateY(6px) } }
+#draft-so-far, .sent p, .preview { white-space: pre-line }
+.true-of-you { border: 0; padding: 0; margin-top: 16px; min-width: 0 } .true-of-you legend { font-weight: 600; font-size: 18px; margin-bottom: 2px; padding: 0 } .true-of-you .tick { padding-block: 5px; min-height: 40px; line-height: 1.4 }
+.wording .origin { font-size: 16.5px }

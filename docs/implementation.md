@@ -39,7 +39,7 @@ This guide is for a department or delivery team that wants to turn the prototype
 7. Do not train on what applicants enter.
 8. Do not reactivate a disabled rule until the new version passes every test and Revenue approves it.
 
-In the prototype, two sample cases switch off one safety check to show recovery from wrong advice. Remove `skipGuard`, `seededAssist`, the examples in `cases.ts` and the test applications in `data/testdata.ts` before any real use.
+In the prototype, one example switches off one safety check to show recovery from wrong advice. Remove `skipGuard`, `seededAssist`, and the examples in `cases.ts` before any real use.
 
 ## Decisions for the department
 

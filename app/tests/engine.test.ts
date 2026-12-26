@@ -14,7 +14,11 @@ import { SURE, readRemark } from '../src/reader/read'
 import report from '../src/reader/report.json'
 import { LABELS } from '../model/labels'
 import { draftFor } from '../src/flows'
-import { initial, isReported, withExamples, withTestData, reportsOf, outcomeFor, reduce, type Action, type State } from '../src/store'
+import { withExamples, withTestData } from './data'
+import { ASKS, ASK_IDS } from '../src/reader/asks'
+import { detailsOf, withFindings } from '../src/reader/compose'
+import { word } from '../src/reader/wording'
+import { withExamples as opened, initial, isReported, reportsOf, outcomeFor, reduce, type Action, type State } from '../src/store'
 
 /** The officer's reply that comes with each example application. */
 const reply = (id: string): Action => ({ t: 'answer', id, text: CASES()[id].scriptedReply! })
@@ -101,7 +105,7 @@ describe('recovery from a wrong suggestion', () => {
     s = { ...s, rules: s.rules.map(r => (r.id === 'RULE-01' ? { ...r, status: 'disabled' } : r)) }
     expect(run(s, { t: 'resubmit', id: 'code' }).cases.code.receipt).toBeUndefined()
   })
-  it('reset restores the starting state', () => expect(run(reported, { t: 'reset' })).toEqual(initial()))
+  it('reset restores the starting state', () => expect(run(reported, { t: 'reset' })).toEqual(opened()))
 })
 
 describe('privacy', () => {
@@ -184,7 +188,7 @@ describe('QA regressions: second pass', () => {
 describe('any remark', () => {
   const at = (text: string, field: Field = 'income_proof') => decide({ officer: asOfficerText(text), service: 'income_certificate', field, rules: RULES, today: TODAY })
   it.each([
-    ['Attach Form 16', 'Form 16'], ['Talathi report pending', 'report'], ['Name mismatch in Aadhaar', 'name'], ['Old income proof, submit latest', 'financial year'], ['Visit office with original documents', 'visiting'],
+    ['Attach Form 16', 'Form 16'], ['Talathi report pending', 'report'], ['Name mismatch in Aadhaar', 'name'], ['Old income proof, submit latest', 'year'], ['Visit office with original documents', 'visiting'],
     ['Documents incomplete', 'missing'], ['Signature missing', 'signature'], ['Income does not match', 'match'], ['तलाठी अहवाल नाही', 'report'], ['नावात फरक आहे', 'name'], ['Affidavit required', 'affidavit'],
   ])('%s asks about the open point', (remark, word) => {
     const o = at(remark); expect(o.kind).toBe('ask'); expect(o.kind === 'ask' && o.draft.en.toLowerCase()).toContain(word.toLowerCase())
@@ -268,16 +272,15 @@ describe('the remark reader and what it is allowed to say', () => {
     const id = 'own-1', s = run(initial(), { t: 'add', via: 'online', form: { ref: 'T', remark: 'date not vailed', field: 'income_proof' } }), first = PROBLEMS.date.steps[0].found.en
     const on = run(s, { t: 'found', id, step: 0, on: true }); expect(draftFor(on, id)!.en).toContain(first)
     expect(draftFor(run(on, { t: 'found', id, step: 0, on: false }), id)!.en).not.toContain(first)
-    const own = run(s, { t: 'draft', id, lang: 'en', text: 'My own question.' }, { t: 'found', id, step: 0, on: true }); expect(own.cases[id].draft.en).toBe(`My own question. ${first}`)
+    const own = run(s, { t: 'draft', id, lang: 'en', text: 'My own question.' }, { t: 'found', id, step: 0, on: true }); expect(own.cases[id].draft.en).toBe(`My own question.\n${first} ${PROBLEMS.date.steps[0].ask!.en}`)
     expect(run(own, { t: 'found', id, step: 0, on: false }).cases[id].draft.en).toBe('My own question.')
   })
 })
 
 describe('test applications', () => {
   const all = testApplications()
-  it('are 120, the same each time, and removable', () => {
+  it('are 120 and the same each time', () => {
     expect(all).toHaveLength(120); expect(testApplications()).toEqual(all); expect(new Set(all.map(c => c.ref)).size).toBe(120)
-    expect(run(withTestData(), { t: 'testData', on: false }).cases).toEqual({})
   })
   it('hold no name, phone number, Aadhaar number, amount or file', () => {
     const text = JSON.stringify(all); expect(text).not.toMatch(/\d{10}|\d{4} \d{4} \d{4}|₹|Rs\.? ?\d|श्री |Shri |Smt/); expect(all.every(c => !c.file)).toBe(true); expect(new Set(all.flatMap(c => c.fix ? [c.fix.value] : []))).toEqual(new Set(['As on the Aadhaar card', 'आधार कार्डाप्रमाणे']))
@@ -317,4 +320,50 @@ describe('office tools', () => {
     const s = run(initial(), { t: 'pane', pane: 'phone', a: { t: 'add', via: 'online', form: { ref: 'P', remark: 'Not proper', field: 'income_proof' } } }, { t: 'pane', pane: 'phone', a: { t: 'lang', lang: 'mr' } })
     expect(Object.keys(s.cases)).toEqual(['own-1']); expect([s.panes.phone.lang, s.panes.staff.lang, s.lang]).toEqual(['mr', 'en', 'en'])
   })
+})
+
+describe('the examples', () => {
+  it('are three, and can be taken out without touching what the applicant entered', () => {
+    const s = run(opened(), { t: 'add', via: 'online', form: { ref: 'T', remark: 'old proof', field: 'income_proof' } })
+    expect(Object.keys(opened().cases)).toHaveLength(3); expect(Object.keys(run(s, { t: 'examples', on: false }).cases)).toEqual(['own-1'])
+  })
+  it('hold no test application', () => expect(Object.keys(opened().cases).some(id => id.startsWith('test-'))).toBe(false))
+  it('the waiting question is what Sudhaar would write today', () => { const c = opened().cases.waiting; expect(draftFor(opened(), 'waiting')!.mr).toBe(c.sent!.text) })
+})
+
+describe('questions are short, specific and cover each problem', () => {
+  const asks = (text: string, field: Field = 'income_proof') => { const o = decide({ officer: asOfficerText(text), service: 'income_certificate', field, rules: RULES, today: TODAY }); if (o.kind !== 'ask') throw new Error(o.kind); return o }
+  it.each([
+    ['Land record not signed by talathi', 'Should I get the Talathi’s signature on the land record extract myself?'], ['Submit salary slip for 2024-25', 'Should I add the salary slip, or send it in place of what I attached?'],
+    ['Name on aadhaar and salary slip not matching', 'Should I use the name on the salary slip or on the Aadhaar card?'], ['Back side of aadhaar not uploaded', 'Should I send both sides of the Aadhaar card?'],
+    ['Income does not match salary slip', 'Should I change the income in my form to match the salary slip?'], ['Rejected by office', undefined],
+  ] as const)('%s', (text, want) => { const o = asks(text); expect(o.lines).toHaveLength(1); if (want) expect(o.draft.en).toBe(want) })
+  it('two problems get one question each, and never more than three', () => {
+    const two = asks('Bottom of 7/12 cut and not signed by talathi'); expect(two.problems).toEqual(['cut_off', 'signature']); expect(two.lines).toHaveLength(2)
+    expect(asks('Photo not clear, sign missing, income mismatch, old proof, not attested').lines.length).toBeLessThanOrEqual(3)
+  })
+  it('every question the page can write is short, in both languages, and names no paper the officer did not', () => {
+    for (const f of Object.keys(FIELDS) as Field[]) for (const ask of ASK_IDS) {
+      const q = ASKS[ask].say(detailsOf('see remarks', f)); expect(q.en.split(' ').length, q.en).toBeLessThanOrEqual(20); expect(q.mr).toMatch(/[\u0900-\u097F]/); expect(introduced([q], ''), q.en).toEqual([])
+    }
+    for (const ask of ASK_IDS) if (ask !== 'copy_or_other') expect(ASKS[ask].say(detailsOf('salary slip', 'income_proof')).en.split(' ').length, ask).toBeLessThanOrEqual(15)
+  })
+  it('what follows from a check adds no document, cost or date', () => { for (const p of Object.values(PROBLEMS)) for (const x of p.steps) if (x.ask) expect(introduced([x.ask], ''), x.ask.en).toEqual([]) })
+  it('a finding replaces the general question', () => {
+    const o = asks('Sign not present'), q = withFindings(o.lines, o.steps, [0]); expect(q.draft.en).toBe('My self-declaration has no signature. Should I sign it and send it again?')
+  })
+  it('a financial year is kept for the question, a phone number is not', () => { expect(redact('Salary slip 2024-25 needed')).toContain('2024-25'); expect(redact('2024-25 98765 43210')).not.toMatch(/\d/); expect(redact('call -9876543210')).not.toMatch(/\d/) })
+})
+
+describe('help with wording an answer', () => {
+  const none = { en: '', mr: '' }, slip = { en: 'Salary slip', mr: 'पगारपत्रक' }
+  it('states the problem the officer named, then their choice', () => {
+    expect(word('document', slip, 'Income proof insufficient.', 'income_proof', false).text.text).toBe('The income proof you sent is not enough on its own. Attach this document: Salary slip.')
+    expect(word('entry', { en: 'Name', mr: 'नाव' }, 'नाव जुळत नाही.', 'identity_proof', false, 'आधार कार्ड').text.text).toBe('The name on the Aadhaar card does not match your form. Correct this entry in the form: Name.')
+  })
+  it('a worded copy problem is still understood by the applicant’s page', () => {
+    for (const f of (Object.keys(FIELDS) as Field[]).filter(isDocument)) for (const pick of ['readable', 'full'] as const) for (const mr of [false, true])
+      expect(decide({ officer: word(pick, none, 'not ok', f, mr).text, service: 'income_certificate', field: f, rules: RULES, today: TODAY }).kind, `${f} ${pick} ${mr}`).toBe('explain')
+  })
+  it('keeps the exact next step', () => expect(word('document', slip, 'old proof', 'income_proof', true).direct).toEqual({ kind: 'document', detail: slip }))
 })

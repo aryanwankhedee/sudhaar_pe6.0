@@ -1,11 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { reportsOf, useStore, useT, withOffice } from '../store'
+import { useStore, useT, withOffice } from '../store'
 import type { Application, CaseId, L } from '../engine/types'
-import { ALL_DESKS, NOTIFIED_DAYS, asOfficerText, daysBetween, deskName, directOf, isTest } from '../engine/cases'
+import { ALL_DESKS, NOTIFIED_DAYS, asOfficerText, daysBetween, deskName, directOf } from '../engine/cases'
 import { Chai } from '../art'
 import { clarity } from '../engine/clarity'
 import { decide } from '../engine/pipeline'
-import { picksFor, reply, type Pick, type Reply } from '../engine/replies'
+import { picksFor, type Pick, type Reply } from '../engine/replies'
+import { word } from '../reader/wording'
 import { TODAY } from '../engine/rules'
 import { phrase } from '../engine/validate'
 import { CHECKLIST } from '../service'
@@ -60,7 +61,6 @@ export function Office() {
       <div className="band">
         <div className="wrap wide">
           <h1>{t('Tehsil office', 'तहसील कार्यालय')}</h1>
-          {s.testData && <p className="lead">{t('120 made-up applications for testing. None belongs to a real person.', 'चाचणीसाठी तयार केलेले 120 अर्ज. यातील एकही खऱ्या व्यक्तीचा नाही.')}</p>}
           <div className="counts" role="group" aria-label={t('Show', 'दाखवा')}>{tiles.map(([k, label]) => <button type="button" key={k} data-show={k} aria-pressed={show === k} onClick={() => { setShow(k); setReading(false) }}><b>{inDesk.filter(SHOW[k]).length}</b>{label}</button>)}</div>
         </div>
       </div>
@@ -114,7 +114,7 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
       )}
       {c.stage !== 'sent' && (
         <>
-          {c.stage === 'resubmitted' && <section><h2>{t('What the applicant sent', 'अर्जदाराने काय पाठवले')}</h2>{isTest(c.id) && !c.fix ? <p>{t('A new copy. Test applications carry no real file.', 'नवीन प्रत. चाचणी अर्जांना खरी फाइल जोडलेली नसते.')}</p> : <FileView c={c} />}</section>}
+          {c.stage === 'resubmitted' && <section><h2>{t('What the applicant sent', 'अर्जदाराने काय पाठवले')}</h2><FileView c={c} /></section>}
           {returning
             ? <ReplyForm c={c} title={t('New remark for the applicant', 'अर्जदारासाठी नवीन शेरा')} button={t('Return the application', 'अर्ज परत पाठवा')} cancel={() => setReturning(false)}
                 send={r => { go({ t: 'sendBack', id: c.id, remark: r.text, direct: r.direct }); done(t(`${c.ref}: returned to the applicant`, `${c.ref}: अर्जदाराकडे परत पाठवला`)) }} />
@@ -133,13 +133,14 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
  * way the applicant's screen will read it, so a vague remark is noticed before it goes out.
  */
 function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
-  const { s } = useStore(), t = useT(), inWords = useRead()
+  const { s } = useStore(), t = useT()
   const start = c.stage === 'sent' && !c.earlier.length ? c.scriptedReply : undefined // example applications only
-  const [choice, setChoice] = useState<Pick | 'own' | `before-${number}` | undefined>(start ? 'own' : undefined)
+  const [choice, setChoice] = useState<Pick | 'own' | undefined>(start ? 'own' : undefined)
   const [detail, setDetail] = useState(''), [own, setOwn] = useState(start?.text ?? ''), box = useRef<HTMLElement>(null)
-  useEffect(() => setDetail(''), [choice])
+  // The wording is drafted from what the officer picked. Once they change it, it is theirs.
+  const [edit, setEdit] = useState<string>(), [rough, setRough] = useState('')
+  useEffect(() => { setDetail(''); setEdit(undefined) }, [choice])
   const known = CHECKLIST[c.field]?.items ?? []
-  const before = useMemo(() => reportsOf(s).find(r => r.key === phrase(c.remark.text)), [s, c.remark.text])
   const names: Record<Pick, string> = {
     readable: t('The same document, a copy that can be read', 'तेच कागदपत्र, वाचता येईल अशी प्रत'), full: t('The same document, showing the full page', 'तेच कागदपत्र, पूर्ण पान दिसेल असे'),
     signed: t('The same self-declaration, signed', 'तेच स्वघोषणापत्र, सही करून'), document: t('A different or extra document', 'वेगळे किंवा आणखी एक कागदपत्र'),
@@ -150,10 +151,10 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
     visit: t('What should the applicant bring?', 'अर्जदाराने काय आणावे?'), wait: t('What the office is doing', 'कार्यालय काय करत आहे'),
   }
   const d = detail.trim(), named: L = known.find(k => k.en === d || k.mr === d) ?? both(d), needs = !!choice && !!ask[choice]
+  const drafted = choice && choice !== 'own' && !(needs && !d) ? word(choice, named, rough || c.remark.text, c.field, s.lang === 'mr', c.attached) : undefined
   const out: Reply | undefined = !choice || (needs && !d) ? undefined
     : choice === 'own' ? (own.trim() ? { text: start && own.trim() === start.text ? start : asOfficerText(own) } : undefined)
-    : choice.startsWith('before-') ? before?.answers[Number(choice.slice(7))]?.reply
-    : reply(choice as Pick, named, s.lang === 'mr')
+    : edit !== undefined ? (edit.trim() ? { text: asOfficerText(edit), direct: drafted?.direct } : undefined) : drafted
   const seen = out && !out.direct ? decide({ officer: out.text, service: c.service, field: c.field, rules: s.rules, today: TODAY }) : undefined
   // The applicant's page title, worked out by the same code that will show it.
   const step = out && nextStep({ ...c, stage: 'replied', reply: { ...out, at: '' } }, seen, t), score = choice === 'own' ? clarity(own) : undefined
@@ -164,14 +165,8 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
       <div className="write-side">
         <fieldset>
           <legend>{title}</legend>
-          {before && before.answers.length > 0 && c.stage === 'sent' && (
-            <div className="before">
-              <p>{t(`This remark has been answered ${before.answered} ${before.answered === 1 ? 'time' : 'times'}`, `या शेऱ्याला आतापर्यंत ${before.answered} वेळा उत्तर दिले आहे`)}</p>
-              {before.answers.slice(0, 3).map((a, i) => <label key={a.text} className="tick"><input type="radio" name="reply" id={`r-before-${i}`} checked={choice === `before-${i}`} onChange={() => setChoice(`before-${i}`)} /><span>{s.readIn ? inWords(a.text, a.reply.text.reading).text : s.lang === 'mr' ? a.reply.text.reading.mr || a.reply.text.text : a.text} <small>{t(`${a.n} of ${before.answered}`, `${before.answered} पैकी ${a.n}`)}</small></span></label>)}
-            </div>
-          )}
           <p>{t('What does the applicant need to send or do?', 'अर्जदाराने काय पाठवायचे किंवा करायचे आहे?')}</p>
-          {[...picksFor(c.field).map(k => [k, names[k]] as const), ['own', t('Write it in my own words', 'माझ्या शब्दांत लिहितो')] as const].map(([k, label]) => <label key={k} className="tick"><input type="radio" name="reply" id={`r-${k}`} checked={choice === k} onChange={() => setChoice(k)} />{label}</label>)}
+          {[...picksFor(c.field).map(k => [k, names[k]] as const), ['own', t('Write it in my own words', 'माझ्या शब्दांत लिहितो')] as const].map(([k, label]) => <label key={k} className="tick"><input type="radio" name="reply" id={`r-${k}`} checked={choice === k} onChange={() => { if (choice === 'own') setRough(own.trim()); setChoice(k) }} />{label}</label>)}
         </fieldset>
         {needs && (
           <div className="fix">
@@ -187,6 +182,13 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
             <ul className="ticks points" id="points">{points.map(([ok, l]) => <li key={l} className={ok ? 'pass' : 'todo'}>{l}<span className="hide">: {ok ? t('yes', 'हो') : t('not yet', 'अजून नाही')}</span></li>)}</ul>
           </div>
         )}
+        {choice && choice !== 'own' && (drafted || edit !== undefined) && (
+          <div className="fix wording">
+            <label htmlFor="r-draft">{t('Message to the applicant', 'अर्जदारासाठी संदेश')}</label>
+            <p className="origin"><b>{edit === undefined || edit === drafted?.text.text ? t('Worded by AI from your choice.', 'तुमच्या निवडीवरून AI ने शब्द मांडले.') : t('Your wording.', 'तुमचे शब्द.')}</b> {t('Change anything.', 'हवे ते बदला.')}</p>
+            <textarea id="r-draft" rows={3} maxLength={600} value={edit ?? drafted?.text.text ?? ''} onChange={e => setEdit(e.target.value)} />
+          </div>
+        )}
         <div className="actions">
           <Btn id="send-reply" disabled={!out} onClick={() => out && send(out)}>{button}</Btn>
           {cancel && <Btn kind="plain" onClick={cancel}>{t('Cancel', 'रद्द करा')}</Btn>}
@@ -195,7 +197,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
       <aside className={`mirror ${out ? '' : 'blank'}`} aria-live="polite">
         <small>{t('What the applicant will see', 'अर्जदाराला असे दिसेल')}</small>
         {out && step ? (vague
-          ? <div id="vague"><strong>{t('They will have to ask again', 'त्यांना पुन्हा विचारावे लागेल')}</strong><p>{seen!.kind === 'ask' ? seen!.missing[s.lang] : t('No approved instruction matches it.', 'याच्याशी जुळणारी मंजूर सूचना नाही.')}</p><p className="fine">{t('You can still send it. Picking one of the listed lines is clearer.', 'आहे तसेही पाठवता येईल. यादीतील पर्याय निवडल्यास अधिक स्पष्ट होईल.')}</p></div>
+          ? <div id="vague"><strong>{t('They will have to ask again', 'त्यांना पुन्हा विचारावे लागेल')}</strong><p>{seen!.kind === 'ask' ? seen!.missing[s.lang] : t('No approved instruction matches it.', 'याच्याशी जुळणारी मंजूर सूचना नाही.')}</p><p className="fine">{t('Pick what they should do from the list. AI will finish the message from your words.', 'त्यांनी काय करायचे ते यादीतून निवडा. तुमच्या शब्दांवरून AI संदेश पूर्ण करेल.')}</p></div>
           : <div id="clear"><strong>{step.title}</strong>{step.more && <p>{step.more}</p>}<p className="fine">“{out.text.text}”</p></div>)
           : <p className="fine">{t('Pick or write a reply to see it here.', 'उत्तर निवडा किंवा लिहा. ते इथे दिसेल.')}</p>}
       </aside>

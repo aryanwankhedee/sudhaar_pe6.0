@@ -6,11 +6,14 @@ import { decide } from '../engine/pipeline'
 import { redact } from '../engine/assist'
 import { TODAY } from '../engine/rules'
 import { PROBLEMS } from '../reader/problems'
+import { ASKS } from '../reader/asks'
+import { compose } from '../reader/compose'
 import { SURE, readRemark } from '../reader/read'
 
 const TRY: { remark: string; field: Field; label: L }[] = [
   { remark: 'Income proof insufficient.', field: 'income_proof', label: { en: 'Unclear', mr: 'अस्पष्ट' } },
   { remark: 'Bottom edge cut off. Send the full page.', field: 'income_proof', label: { en: 'Clear', mr: 'स्पष्ट' } },
+  { remark: 'Bottom of 7/12 cut and not signed by talathi', field: 'income_proof', label: { en: 'Two problems', mr: 'दोन अडचणी' } },
   { remark: 'date not vailed', field: 'income_proof', label: { en: 'Misspelt', mr: 'चुकीचे स्पेलिंग' } },
   { remark: 'C01: Unreadable scan', field: 'income_proof', label: { en: 'Standard code', mr: 'ठरलेला कोड' } },
   { remark: 'C07: Attachment needs correction', field: 'income_proof', label: { en: 'Expired rule', mr: 'मुदत संपलेला नियम' } },
@@ -24,7 +27,7 @@ export function How() {
   const [text, setText] = useState(TRY[0].remark), [field, setField] = useState<Field>('income_proof')
   const ready = text.trim().length > 2, officer = asOfficerText(text), clean = redact(text)
   const o = decide({ officer, service: 'income_certificate', field, rules: s.rules, today: TODAY })
-  const reading = readRemark(clean)
+  const reading = readRemark(clean), { parts } = compose(clean, field), kinds = parts.length > 1 ? parts.map(x => ({ problem: x.problem, p: x.sure })) : reading.ranked.slice(0, 3)
   const fixed = o.kind === 'rule' || (o.kind === 'withheld' && !o.aiUsed), checks = o.kind === 'ask' ? [] : o.checks, failed = checks.filter(c => !c.pass)
   const result = {
     rule: { title: t('The approved instruction is shown', 'मंजूर सूचना दाखवली जाते'), body: o.kind === 'rule' ? o.rule.instruction[s.lang] : '' },
@@ -58,9 +61,14 @@ export function How() {
           <li className={fixed ? 'skipped' : ''}>
             <h2>{t('AI reads the words', 'AI शब्द वाचते')}</h2>
             <p>{fixed ? t('Skipped.', 'गरज नाही.') : o.kind === 'explain' ? <>{t('It found a clear correction in', 'यात स्पष्ट दुरुस्ती सापडली:')} <mark>{o.quotes.join(' ')}</mark></> : o.kind === 'ask' ? o.missing[s.lang] : t('It proposed a correction.', 'त्याने दुरुस्ती सुचवली.')}</p>
-            {!fixed && <><ul className="sorted" aria-label={t('What AI thinks the remark is about', 'शेरा कशाबद्दल आहे असे AI ला वाटते')}>{reading.ranked.slice(0, 3).map(r => <li key={r.problem}><span>{PROBLEMS[r.problem].about[s.lang]}</span><i><b style={{ width: `${Math.max(1, r.p * 100)}%` }} /></i><small>{Math.round(r.p * 100)}%</small></li>)}</ul>
-              <p className="fine">{reading.sure < SURE ? t('Not sure enough, so the remark is treated as unclear.', 'पुरेशी खात्री नाही, म्हणून शेरा अस्पष्ट मानला जातो.') : t('AI only sorts the remark. The questions and checks were written in advance.', 'AI फक्त शेऱ्याचे वर्गीकरण करते. प्रश्न आणि तपासण्या आधीच लिहून ठेवल्या आहेत.')}</p></>}
+            {!fixed && <><ul className="sorted" aria-label={t('What AI thinks the remark is about', 'शेरा कशाबद्दल आहे असे AI ला वाटते')}>{kinds.map(r => <li key={r.problem}><span>{PROBLEMS[r.problem].about[s.lang]}</span><i><b style={{ width: `${Math.max(1, r.p * 100)}%` }} /></i><small>{Math.round(r.p * 100)}%</small></li>)}</ul>
+              <p className="fine">{parts.length < 2 && reading.sure < SURE ? t('Not sure enough, so the remark is treated as unclear.', 'पुरेशी खात्री नाही, म्हणून शेरा अस्पष्ट मानला जातो.') : parts.length > 1 ? t('It holds more than one problem, so each part is read on its own.', 'यात एकापेक्षा जास्त अडचणी आहेत, म्हणून प्रत्येक भाग स्वतंत्र वाचला जातो.') : t('This is how sure it is of each reading.', 'प्रत्येक अर्थाबद्दल त्याला किती खात्री आहे ते इथे दिसते.')}</p></>}
           </li>
+          {o.kind === 'ask' && o.lines.some(x => x.ask) && <li id="how-details">
+            <h2>{t('AI picks what still has to be asked', 'काय विचारायचे ते AI निवडते')}</h2>
+            <ul className="sorted" aria-label={t('Details the remark leaves open', 'शेऱ्यात न सांगितलेल्या गोष्टी')}>{parts.flatMap(x => x.asks.slice(0, parts.length > 1 ? 1 : 3)).map((x, i) => <li key={i}><span>{ASKS[x.ask].label[s.lang]}</span><i><b style={{ width: `${Math.max(1, x.p * 100)}%` }} /></i><small>{Math.round(x.p * 100)}%</small></li>)}</ul>
+            <p className="fine">{t('Only the most useful one is asked for each problem, in a short sentence written in advance.', 'प्रत्येक अडचणीसाठी सर्वात उपयोगी असा एकच प्रश्न विचारला जातो. त्याचे छोटे वाक्य आधीच लिहिलेले आहे.')}</p>
+          </li>}
           <li className={checks.length ? '' : 'skipped'}>
             <h2>{t('Fixed rules check it', 'ठरलेले नियम तपासणी करतात')}</h2>
             {checks.length ? <>

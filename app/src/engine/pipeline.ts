@@ -1,6 +1,7 @@
 import type { AssistLayer, AssistResult, Field, L, OfficerText, Outcome, Rule, Service } from './types'
 import { questionFor, redact, readerAssist } from './assist'
 import { PROBLEMS } from '../reader/problems'
+import { papersIn } from '../reader/compose'
 import { covers, live } from './rules'
 import { introduced, norm, phrase, unsupported, validate } from './validate'
 
@@ -43,7 +44,8 @@ export function decide(i: DecideInput): Outcome {
   /** Prefers a rule written for this exact service and part. If there is none, the checks say what is wrong. */
   const fitting = (r: Rule[]) => { const own = r.filter(x => x.service === i.service && covers(x, i.field)); return own.length ? own : r }
   const ask = (aiUsed: boolean, draft: L = standard, missing?: L, a?: AssistResult): Outcome => ({
-    kind: 'ask', aiUsed, draft, problem: a?.problem && a.problem in PROBLEMS ? a.problem : 'vague', sure: a?.sure ?? 0,
+    kind: 'ask', aiUsed, draft, problem: a?.problem && a.problem in PROBLEMS ? a.problem : 'vague', sure: a?.sure ?? 0, problems: a?.problems ?? [a?.problem ?? 'vague'],
+    lines: draft === a?.draftQuestion && a.lines ? a.lines : [{ q: draft }], steps: a?.steps ?? PROBLEMS[a?.problem ?? 'vague'].steps,
     missing: missing ?? (norm(i.officer.text).includes('income proof insufficient') || i.officer.text.includes('पुरावा अपुरा') ? MISSING_INCOME : MISSING_ANY),
   })
   const base = { service: i.service, field: i.field, today: i.today, remark }
@@ -73,7 +75,8 @@ export function decide(i: DecideInput): Outcome {
 
   const a = safely(() => (i.assist ?? readerAssist).interpret({ remark, field: i.field, rules }))
   if (!a) return { kind: 'withheld', aiUsed: true, checks: [{ id: 'answer', pass: false }], failed: ['answer'] }
-  const draftIsSafe = introduced([a.draftQuestion, ...(a.missing ? [a.missing] : [])], i.officer.text).length === 0
+  // “Pay slip” and “the salary slip” are the same paper, so the names used in the draft count as the officer’s own.
+  const draftIsSafe = introduced([a.draftQuestion, ...(a.missing ? [a.missing] : [])], [i.officer.text, ...papersIn(remark).flatMap(p => [p.en, p.mr])].join(' ')).length === 0
   const draft = draftIsSafe ? a.draftQuestion : standard
   const missing = draftIsSafe ? a.missing : undefined
   const sameAction = fitting(rules.filter(r => a.action && r.action === a.action && r.evidence.length))
@@ -93,6 +96,6 @@ export function decide(i: DecideInput): Outcome {
     }
   }
   // The rule is sound but the officer's words do not clearly support it: ask, do not alert staff.
-  if (v.failed.length === 1 && v.failed[0] === 'evidence') return ask(true, draft, undefined, a)
+  if (v.failed.length === 1 && v.failed[0] === 'evidence') return ask(true, draft, a.problems && a.problems.length > 1 ? missing : undefined, a)
   return { kind: 'withheld', aiUsed: true, rule: sameAction[0], checks: v.checks, failed: v.failed }
 }

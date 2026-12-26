@@ -197,16 +197,17 @@ function RealRemarks() {
 
 /** How the remark reader was trained and how it did, copied from the last training run. */
 function Reader() {
-  const { published: p, heldOut: h } = report
+  const { published: p, heldOut: h, questions: q } = report
   return (
     <>
       <div className="score">
         <p><b>{p.right} of {p.of}</b> published remarks were sorted into the right kind of problem. None of them was used for training.</p>
         <p><b>{h.right} of {h.of.toLocaleString('en-IN')}</b> variations of {h.phrases} phrases kept back from training were sorted correctly. When it is not sure, the remark is treated as unclear and the applicant gets a question.</p>
+        <p><b>{q.heldOut.right} of {q.heldOut.of.toLocaleString('en-IN')}</b> times, the detail it was surest about was one the remark really left open. These wordings were kept back from training.</p>
       </div>
       <dl className="facts">
-        <div><dt>What it is</dt><dd>A small text classifier that sorts a remark into one of {report.kinds} kinds. It runs on this device and does not write any text.</dd></div>
-        <div><dt>What it learned from</dt><dd>{report.examples.toLocaleString('en-IN')} variations of {report.phrases} phrases written for this project, in English and Marathi, with typical spelling slips.</dd></div>
+        <div><dt>What it is</dt><dd>Two small text models that run on this device. One sorts a remark into {report.kinds} kinds of problem. The other picks which of {q.details} details still have to be asked. The sentences themselves were written in advance.</dd></div>
+        <div><dt>What it learned from</dt><dd>{report.examples.toLocaleString('en-IN')} variations of {report.phrases} phrases written for this project, in English and Marathi, with typical spelling slips. The question model also learned from officers’ answers in {q.answers} made-up exchanges. An answer shows what should have been asked.</dd></div>
         <div><dt>What it never learns from</dt><dd>Anything an applicant, operator or officer enters. It changes only when staff train and release a new version.</dd></div>
         <div><dt>What it cannot do</dt><dd>Approve or show a correction. That still needs a current rule and every fixed check.</dd></div>
       </dl>

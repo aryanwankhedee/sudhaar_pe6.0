@@ -2,6 +2,7 @@ import type { L, Lang } from '../engine/types'
 import { reply, type Pick } from '../engine/replies'
 import { redact } from '../engine/assist'
 import { PROBLEMS } from '../reader/problems'
+import { WRITTEN } from '../reader/compose'
 import { SURE, readRemark } from '../reader/read'
 import { JOIN, SKIP, WORDS, type Word } from './words'
 import { pairs } from './pairs'
@@ -26,6 +27,9 @@ function table(): Table<string> {
   for (const p of pairs()) if (p.en && p.mr) for (const from of ['en', 'mr'] as const) { const key = bare(p[from]); if (!written[from].has(key)) written[from].set(key, p[from === 'en' ? 'mr' : 'en']) }
   return written
 }
+
+/** A sentence the question writer made during this visit. It wrote both languages at once. */
+const wrote = (s: string, to: Lang) => WRITTEN.get(s.trim())?.[to]
 
 /** Lines picked from the office's reply form, with the officer's own detail left as a gap. */
 const GAP = '\u0001'
@@ -169,7 +173,7 @@ const FULL_STOP = /[.?!।]$/
 const sentences = (s: string) => s.trim().split(/(?<=[.?!।])\s+(?=\S)/)
 
 function sentence(s: string, from: Lang): Reading {
-  const to = from === 'en' ? 'mr' : 'en', hit = table()[from].get(bare(s)) ?? PLAIN.find(p => bare(p[from]) === bare(s))?.[to]
+  const to = from === 'en' ? 'mr' : 'en', hit = wrote(s, to) ?? table()[from].get(bare(s)) ?? PLAIN.find(p => bare(p[from]) === bare(s))?.[to]
   if (hit) return { text: hit, how: 'written' }
   for (const f of [...FORMS, ...QUESTION]) {
     const [a, b] = f[from].split(GAP), end = b.replace(/\.$/, '')
@@ -199,12 +203,14 @@ export function read(text: string, to: Lang): Reading {
   return r
 }
 function work(text: string, to: Lang): Reading {
-  const from = langOf(text)
+  const from = langOf(text), rows = text.split('\n').filter(x => x.trim())
+  // A question with several points keeps one point on each line.
+  if (from !== to && rows.length > 1) { const all = rows.map(r => work(r, to)); if (all.every(r => r.how === 'written' || r.how === 'words')) return { text: all.map(r => r.text).join('\n'), how: all.every(r => r.how === 'written') ? 'written' : 'words' } }
   if (from === to || !text.trim()) return { text, how: 'written' }
   const list = sentences(text), out: Reading[] = []
   for (let i = 0; i < list.length;) {
     let j = list.length
-    for (; j > i + 1; j--) { const hit = table()[from].get(bare(list.slice(i, j).join(' '))); if (hit) { out.push({ text: hit, how: 'written' }); break } }
+    for (; j > i + 1; j--) { const some = list.slice(i, j).join(' '), hit = wrote(some, to) ?? table()[from].get(bare(some)); if (hit) { out.push({ text: hit, how: 'written' }); break } }
     if (j === i + 1) out.push(sentence(list[i], from))
     i = j
   }

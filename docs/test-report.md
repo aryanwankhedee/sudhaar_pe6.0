@@ -1,27 +1,29 @@
 # Product and safety test report
 
-Prototype version 4.1.0, tested on 27 December 2026.
+Prototype version 4.2.0, tested on 27 December 2026.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| Engine, reader, translation and workflow tests (`npm test`) | 199 of 199 passed, including all 60 rule tests |
-| Interface regression tests (`npm run test:regressions`) | 23 of 23 passed |
+| Engine, reader, translation and workflow tests (`npm test`) | 216 of 216 passed, including all 60 rule tests |
+| Interface regression tests (`npm run test:regressions`) | 25 of 25 passed |
 | Click-through of every journey at 1366 × 768, 390 × 844 and 360 × 740 (`npm run test:ui`) | Passed, with no page errors, network requests or sideways scrolling |
 | Text contrast of at least 4.5 to 1 (3 to 1 for large text) at each step of those journeys | Passed |
+| Automated accessibility check (axe-core, WCAG 2.2 A and AA and best practice) of 12 pages and states, desktop and phone, in English | No problems found |
 | Main screens at the largest text size, on 390 and 360 pixel phones, in both languages | Passed, nothing cut off |
 | **Recovery from incorrect advice** | **Confirmed**, online and at a Seva Kendra |
 | **No automatic submission** | **Confirmed**. Sending a question and resubmitting an application each need the applicant's own confirmation |
 
-## The remark reader
+## The two text models
 
-The AI is a small text classifier (logistic regression over words, word pairs and letter groups) that sorts a remark into one of 16 kinds. The scores below come from the last training run and are shown in the prototype under *Review team*, *Tests*.
+Both are small text classifiers (logistic regression over words, word pairs and letter groups). The reader sorts a remark into one of 16 kinds. The question model picks which of 35 details still have to be asked. The scores below come from the last training run and are shown in the prototype under *Review team*, *Tests*.
 
 | Test | Result |
 |---|---|
 | 52 published remarks, not used in training | 51 sorted correctly (98%) |
 | 1,192 variations of 58 phrases kept back from training | 857 sorted correctly (72%) |
+| Question model, 1,032 variations of 90 phrases kept back | 766 times (74%) the detail it was surest about was one the remark left open |
 
 How to read these:
 
@@ -29,6 +31,7 @@ How to read these:
 - The correct kind for each published remark was decided before the first training run. The person who wrote the training phrases had already read the list, so the 98% is not a blind result.
 - The one it got wrong is "Income certificate not of 2023". It read a figure that does not match, not a date.
 - The published remarks are about admissions and scholarships. No result exists for real income certificate remarks.
+- The details each phrase leaves open were marked by us, so the 74% measures agreement with our own marking.
 - A wrong kind leads to a less useful question and checklist. It cannot lead to an unapproved correction, because the reader never decides what may be shown.
 
 ## Functional and safety checks
@@ -53,10 +56,12 @@ How to read these:
 | Unsupported costs, documents and dates in an AI answer are withheld | Passed for every tested wording |
 | The SMS has no name, income, document or remark | Passed |
 | A Seva Kendra session can be ended and cleared | Passed |
-| It opens with no applications and leaves nothing behind after a reload | Passed |
+| It opens with three examples, and nothing entered is left after a reload | Passed |
 | Any typed remark leads to a question or to a rule that fits. Odd input gives no advice | Passed for every tested remark, in all six parts of the form |
 | A drafted question names a document only if the officer did | Passed |
 | A vague office reply is flagged before it is sent | Passed |
+| Each problem in a remark gets one short question, at most three | Passed |
+| Help with wording a reply only restates the officer's words and choice, and can be changed | Passed |
 | An exact office answer leads to that document, entry or visit without AI | Passed |
 | The office cannot accept an application before a correction or a visit | Passed |
 | A second return keeps earlier questions and replies, and drops the old file | Passed |
@@ -67,12 +72,12 @@ How to read these:
 | Every text in the 120 test applications has a hand-written translation in both directions | Passed |
 | A remark with unknown words is left as written and marked, and a “not” is never lost in translation | Passed |
 | Every question, check and how-to step exists in both languages and names no document, cost or deadline | Passed for all 16 kinds |
-| What the applicant ticks is added to the question, and an edited question keeps the applicant's words | Passed |
+| What the applicant ticks reshapes the question, and an edited question keeps the applicant's words | Passed |
 | A photo the applicant marks as cut or unreadable cannot be confirmed until they look again or replace it | Passed |
 | A repeated answer changes nothing until its rule is tested, sourced and approved | Passed |
 | A remark that officers answer differently cannot be drafted as a rule | Passed |
 | An office reply can be undone, until the applicant acts on it | Passed |
-| The test applications hold no name, phone number, Aadhaar number, amount or file, and can be removed | Passed |
+| The training applications hold no name, phone number, Aadhaar number, amount or file, and are not shown | Passed |
 
 ## Recovery from incorrect advice
 

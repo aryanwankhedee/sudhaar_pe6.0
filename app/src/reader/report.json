@@ -18,5 +18,16 @@
         "sure": 0.51
       }
     ]
+  },
+  "questions": {
+    "details": 35,
+    "examples": 6830,
+    "phrases": 552,
+    "answers": 90,
+    "heldOut": {
+      "phrases": 90,
+      "of": 1032,
+      "right": 766
+    }
   }
 }

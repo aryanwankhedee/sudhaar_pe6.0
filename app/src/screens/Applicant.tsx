@@ -1,6 +1,6 @@
 import { SMS_TEXT, outcomeFor, useStore, useT } from '../store'
 import type { Application, CaseId, L } from '../engine/types'
-import { deskName, directOf, isTest } from '../engine/cases'
+import { deskName, directOf, isExample } from '../engine/cases'
 import { TODAY } from '../engine/rules'
 import { Sky } from '../art'
 import { Check } from './Check'
@@ -43,7 +43,7 @@ const Head = ({ title, more, id }: { title: string; more?: string; id: CaseId })
 
 export function Home() {
   const { s, do: go } = useStore(), t = useT(), show = useRead()
-  const mine = Object.values(s.cases).filter(c => c.via === 'online' && !isTest(c.id)).reverse()
+  const mine = Object.values(s.cases).filter(c => c.via === 'online' || isExample(c.id)).reverse(), only = mine.every(c => isExample(c.id))
   return (
     <div className="home">
       <div className="hero">
@@ -57,8 +57,8 @@ export function Home() {
       <div className="wrap page-body">
         {mine.length > 0 && (
           <section className="block" id="mine">
-            <h2>{t('Your applications', 'तुमचे अर्ज')}</h2>
-            {s.examples && <p className="fine">{t('Includes example applications. IC-105 carries a wrong suggestion on purpose, to show how it is reported and withdrawn.', 'यात नमुना अर्ज आहेत. चूक कशी कळवायची आणि मागे घेतली जाते हे दाखवण्यासाठी IC-105 मध्ये मुद्दाम चुकीची सूचना ठेवली आहे.')}</p>}
+            <h2>{only ? t('Examples', 'नमुना अर्ज') : t('Your applications', 'तुमचे अर्ज')}</h2>
+            {s.cases.seeded?.stage === 'returned' && <p className="fine">{t('IC-105 carries wrong advice on purpose, to show how to report it.', 'चूक कशी कळवायची हे दाखवण्यासाठी IC-105 मध्ये मुद्दाम चुकीची सूचना आहे.')}</p>}
             <ul className="list">
               {mine.map(c => (
                 <li key={c.id}>

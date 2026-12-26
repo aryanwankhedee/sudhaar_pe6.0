@@ -2,7 +2,7 @@ import type { L } from '../engine/types'
 import { questionFor } from '../engine/assist'
 import { CASES, FIELDS } from '../engine/cases'
 import { RULES } from '../engine/rules'
-import { NEEDS, ROWS } from '../data/testdata'
+import { NEEDS, ROWS } from '../data/rows'
 import { PROBLEMS } from '../reader/problems'
 import { CHECKLIST } from '../service'
 
@@ -38,7 +38,7 @@ const MORE: L[] = [
 /** Every pair of texts that Sudhaar itself writes or lists. A new line only has to be added where it is written. */
 export const pairs = (): L[] => [
   ...REMARKS, ...MORE,
-  ...Object.values(PROBLEMS).flatMap(p => [p.question, ...p.steps.map(x => x.found)]),
+  ...Object.values(PROBLEMS).flatMap(p => [p.question, ...p.steps.flatMap(x => x.ask ? [x.found, x.ask] : [x.found])]),
   ...(['income_proof', 'form_entry', 'self_declaration'] as const).map(questionFor),
   ...Object.values(FIELDS), ...RULES.map(r => r.instruction), ...NEEDS,
   ...ROWS.flatMap(r => [...(r.docs ?? []), ...(r.answers ?? []).flatMap(a => a[1] ?? [])]),

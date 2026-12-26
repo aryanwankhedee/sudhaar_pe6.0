@@ -5,7 +5,8 @@ import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
 import { AiCard, Btn, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
-import { HOW_TO, PROBLEMS, type Step } from './reader/problems'
+import { HOW_TO, PROBLEMS } from './reader/problems'
+import { withFindings } from './reader/compose'
 import { Confetti, Fly, PagePicture } from './art'
 import { GoodAndBad, PhotoCheck } from './PhotoCheck'
 
@@ -15,22 +16,16 @@ export interface Nav { ask: () => void; correct: () => void; usual: () => void }
 /** The drafted question. A reported seeded case falls back to the ordinary, guarded assistant. */
 export function draftFor(s: State, id: CaseId): L | null {
   const o = outcomeFor(s, id, 'remark')
-  if (o.kind === 'ask') return withFound(o.draft, PROBLEMS[o.problem].steps, s.cases[id].found)
+  if (o.kind === 'ask') return withFindings(o.lines, o.steps, s.cases[id].found).draft
   const c = s.cases[id]
   if (id !== 'seeded' && id !== 'assistSeeded') return null
   const plain = decide({ officer: c.remark, service: c.service, field: c.field, rules: s.rules.filter(r => r.id !== 'RULE-07'), today: TODAY })
   return plain.kind === 'ask' ? plain.draft : null
 }
 
-/** Adds what the applicant found on their own papers to the question. */
-const withFound = (q: L, steps: Step[], found: number[] = []): L => {
-  const said = found.map(i => steps[i]?.found).filter(x => !!x)
-  return { en: [q.en, ...said.map(x => x.en)].join(' '), mr: [q.mr, ...said.map(x => x.mr)].join(' ') }
-}
-
 /** What an unclear remark is about, what it leaves open, and what the applicant can check before asking. */
 function Reading({ id, o }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }> }) {
-  const { s, do: go } = useStore(), t = useT(), c = s.cases[id], p = PROBLEMS[o.problem], known = o.aiUsed && o.problem !== 'vague'
+  const { s, do: go } = useStore(), t = useT(), c = s.cases[id], p = PROBLEMS[o.problem], known = o.aiUsed && o.problem !== 'vague' && o.problems.length < 2
   return (
     <>
       <AiCard title={t('What the remark means', 'शेऱ्याचा अर्थ')}>
@@ -40,8 +35,8 @@ function Reading({ id, o }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }> }
       {c.stage === 'returned' && (
         <section className="look-first">
           <h2>{t('Check your papers first', 'आधी तुमची कागदपत्रे तपासा')}</h2>
-          <p>{t('Tick anything you find. It is added to your question, so the officer can answer in one go.', 'जे आढळेल त्यावर खूण करा. ते तुमच्या प्रश्नात जोडले जाईल, म्हणजे अधिकारी एकदाच नेमके उत्तर देऊ शकतील.')}</p>
-          <ol>{p.steps.map((x, i) => (
+          <p>{t('Tick anything you find. Your question is rewritten around it, so the officer can answer in one go.', 'जे आढळेल त्यावर खूण करा. त्यानुसार तुमचा प्रश्न बदलेल, म्हणजे अधिकारी एकदाच नेमके उत्तर देऊ शकतील.')}</p>
+          <ol>{o.steps.map((x, i) => (
             <li key={i}>
               <p>{x.look[s.lang]}</p>
               <label className="tick"><input type="checkbox" id={`found-${i}`} checked={!!c.found?.includes(i)} onChange={e => go({ t: 'found', id, step: i, on: e.target.checked })} /><span>{x.found[s.lang]}</span></label>
@@ -152,7 +147,7 @@ function Instructed({ c, direct, nav }: { c: Application; direct: Direct; nav: N
   return (
     <div className="stack">
       <section className="rule-card">
-        <h3>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</h3>
+        <h2>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</h2>
         <p className="instruction">{title}</p>
         <p>{more}</p>
         <p className="fine">{t(`Chosen by the ${deskName(c).en}. AI was not used.`, `${deskName(c).mr} येथून दिलेली सूचना. AI वापरलेले नाही.`)}</p>
@@ -261,7 +256,7 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
           {edited ? <b>{t('Your question.', 'तुमचा प्रश्न.')}</b> : <b>{t('Drafted by AI.', 'AI ने तयार केलेला मसुदा.')}</b>}
           {' '}{edited ? t('Your own words. Not checked by AI.', 'तुमचे स्वतःचे शब्द. AI ने तपासलेले नाहीत.') : t('Check it and change anything before you send it.', 'पाठवण्यापूर्वी तपासा आणि हवे ते बदला.')}
         </p>
-        <textarea id={`q-${id}`} lang={lang} rows={4} value={text} onChange={e => write(e.target.value)} />
+        <textarea id={`q-${id}`} lang={lang} rows={Math.max(4, text.split('\n').length * 2)} value={text} onChange={e => write(e.target.value)} />
         <p className="fine">{t('This is a question, not a confirmed instruction. Leave out Aadhaar, phone and bank numbers.', 'हा फक्त प्रश्न आहे, पक्की सूचना नाही. आधार क्रमांक, फोन क्रमांक किंवा बँक खाते क्रमांक लिहू नका.')}</p>
         <div className="mini">
           {ai && !own && edited && <Btn kind="link" onClick={() => write(ai[lang])}>{t('Bring back the draft', 'मूळ मसुदा परत आणा')}</Btn>}

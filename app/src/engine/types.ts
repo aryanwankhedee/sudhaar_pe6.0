@@ -1,4 +1,5 @@
-import type { ProblemId } from '../reader/problems'
+import type { Line } from '../reader/compose'
+import type { ProblemId, Step } from '../reader/problems'
 
 /** Text in both interface languages. */
 export type L = { en: string; mr: string }
@@ -65,6 +66,11 @@ export interface AssistResult {
   /** What the remark reader sorted the remark into, and how sure it was, from 0 to 1. */
   problem?: ProblemId
   sure?: number
+  /** The question one sentence at a time, each with the detail it asks about. Together they are draftQuestion. */
+  lines?: Line[]
+  /** Every kind of problem found, when the remark holds more than one. */
+  problems?: ProblemId[]
+  steps?: Step[]
 }
 
 export interface AssistInput { remark: string; field: Field; rules: Rule[] }
@@ -76,7 +82,7 @@ export interface ValidationResult { ok: boolean; checks: Check[]; failed: CheckI
 export type Outcome =
   | { kind: 'rule'; aiUsed: false; rule: Rule; checks: Check[] }
   | { kind: 'explain'; aiUsed: true; rule: Rule; checks: Check[]; quotes: string[]; explanation: L; bypassed: boolean }
-  | { kind: 'ask'; aiUsed: boolean; missing: L; draft: L; problem: ProblemId; sure: number }
+  | { kind: 'ask'; aiUsed: boolean; missing: L; draft: L; lines: Line[]; steps: Step[]; problem: ProblemId; problems: ProblemId[]; sure: number }
   | { kind: 'withheld'; aiUsed: boolean; rule?: Rule; checks: Check[]; failed: CheckId[] }
 
 export type CaseId = string

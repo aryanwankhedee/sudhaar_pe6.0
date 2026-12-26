@@ -6,10 +6,10 @@ This maps the Round 1 deck and the Round 2 brief to the prototype. Page numbers 
 |---|---|---|
 | One service: returned income certificate applications | Deck p. 1 | All applicant screens |
 | The officer's original remark stays unchanged | Deck p. 4 | Any application |
-| Known code uses an approved rule without AI | Deck p. 4 | Remark "C01: Unreadable scan", or example IC-101 |
-| AI quotes and explains clear text, checked against the rules | Deck p. 4 | Any clear remark, or example IC-102 |
+| Known code uses an approved rule without AI | Deck p. 4 | Remark "C01: Unreadable scan" |
+| AI quotes and explains clear text, checked against the rules | Deck p. 4 | Any clear remark |
 | Unclear remark leads to an editable question, sent by the applicant | Deck p. 4 | Any vague remark, or example IC-103 |
-| Advice is withheld and logged if a rule fails a check | Deck p. 4 | Example IC-104, then Review team |
+| Advice is withheld and logged if a rule fails a check | Deck p. 4 | Remark "C07: Attachment needs correction", then Review team |
 | Nothing is submitted automatically | Deck p. 4 | Every correction screen |
 | English and Marathi | Deck pp. 3–4 | Language switch |
 | Assisted access with permission and reading aloud | Deck p. 3 | Seva Kendra |
@@ -35,7 +35,7 @@ These support the same solution and do not change its scope. Facts come from [pu
 | *Listen*, text size and contrast | For people who read little or use a phone |
 | One-page slip | For someone who goes to the office or a Seva Kendra in person |
 | Side-by-side view | Shows the applicant and the office at the same moment |
-| 120 test applications | The office and review sections can be judged with a realistic workload |
+| Help with wording a reply | The officer decides, and the applicant gets a message they can act on |
 | Dates, time limit and appeals | A return can cost someone an admission or a scholarship |
 | Remarks about other documents and form entries | They are part of the same income certificate application |
 

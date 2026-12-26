@@ -1,6 +1,5 @@
 import type { ActionId, AssistLayer, AssistResult, Field, L, Rule } from './types'
-import { PROBLEMS } from '../reader/problems'
-import { readRemark } from '../reader/read'
+import { compose, withFindings } from '../reader/compose'
 import { norm } from './validate'
 
 /**
@@ -16,7 +15,8 @@ export function redact(text: string): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[removed]')
     .replace(/(₹|rs\.?|रु\.?)\s*[\d०-९][\d०-९,./-]*/gi, '[removed]')
     .replace(/\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d+\b/g, '[removed]')
-    .replace(new RegExp(`[\\d${DEV}][\\d${DEV}\\s-]{4,}[\\d${DEV}]`, 'g'), '[removed]')
+    // A financial year such as 2025-26 is not personal, and the question may need it.
+    .replace(new RegExp(`[\\d${DEV}][\\d${DEV}\\s-]{4,}[\\d${DEV}]`, 'g'), x => /^20\d\d-(20)?\d\d$/.test(x) ? x : '[removed]')
     .replace(/\b(?:Shri|SHRI|Smt|SMT|Mr|MR|Mrs|MRS|Ms|MS|Dr|DR)\.?\s+[A-Z][A-Za-z]+(\s+[A-Z][A-Za-z]+)?/g, '[removed]')
     .replace(/(श्रीमती|श्री)\.?\s+\S+(\s+\S+)?/g, '[removed]')
 }
@@ -36,40 +36,10 @@ const DECLARATION_QUESTION: L = {
 }
 export const questionFor = (field: Field): L => field === 'form_entry' ? ENTRY_QUESTION : field === 'self_declaration' ? DECLARATION_QUESTION : DECK_QUESTION
 
-/** Documents an officer may name. The name is only ever repeated back, never suggested. */
-const DOCUMENTS: { words: string[]; name: L }[] = [
-  { words: ['form 16', 'form-16', 'form no. 16', 'form no 16', 'फॉर्म 16', 'फॉर्म १६'], name: { en: 'Form 16', mr: 'फॉर्म 16' } },
-  { words: ['salary slip', 'pay slip', 'salary certificate', 'पगारपत्रक', 'वेतन'], name: { en: 'the salary slip', mr: 'पगारपत्रक' } },
-  { words: ['income tax return', 'tax return', 'itr', 'आयकर'], name: { en: 'the income tax return', mr: 'आयकर विवरणपत्र' } },
-  { words: ['bank statement', 'passbook', 'बँक पासबुक', 'पासबुक'], name: { en: 'the bank statement', mr: 'बँक पासबुक' } },
-  { words: ['7/12', '8a', '8-a', 'सातबारा', '७/१२'], name: { en: 'the land record extract', mr: 'जमिनीचा उतारा' } },
-  { words: ['ration card', 'रेशन कार्ड', 'शिधापत्रिका'], name: { en: 'the ration card', mr: 'शिधापत्रिका' } },
-  { words: ['aadhaar', 'aadhar', 'adhar', 'आधार'], name: { en: 'the Aadhaar card', mr: 'आधार कार्ड' } },
-  { words: ['pan card', 'पॅन'], name: { en: 'the PAN card', mr: 'पॅन कार्ड' } },
-  { words: ['electricity bill', 'light bill', 'वीज बिल'], name: { en: 'the electricity bill', mr: 'वीज बिल' } },
-  { words: ['rent receipt', 'rent agreement', 'भाडे'], name: { en: 'the rent receipt', mr: 'भाडे पावती' } },
-  { words: ['leaving certificate', 'शाळा सोडल्याचा'], name: { en: 'the school leaving certificate', mr: 'शाळा सोडल्याचा दाखला' } },
-  { words: ['birth certificate', 'जन्म'], name: { en: 'the birth certificate', mr: 'जन्म दाखला' } },
-  { words: ['bonafide', 'bona fide', 'बोनाफाईड'], name: { en: 'the bonafide certificate', mr: 'बोनाफाईड प्रमाणपत्र' } },
-  { words: ['affidavit', 'प्रतिज्ञापत्र', 'शपथपत्र'], name: { en: 'the affidavit', mr: 'प्रतिज्ञापत्र' } },
-]
-
-const mentions = (text: string, word: string) => new RegExp(`(^|[^\\p{L}\\p{M}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}($|[^\\p{L}\\p{M}\\p{N}])`, 'u').test(text)
-
-/** Reads what the remark is about, then picks the question and checks written for that problem. */
-function openPoint(remark: string, field: Field): Pick<AssistResult, 'draftQuestion' | 'missing' | 'problem' | 'sure'> {
-  const t = norm(remark), { problem: id, sure } = readRemark(remark), problem = PROBLEMS[id]
-  const named = DOCUMENTS.filter(d => d.words.some(w => mentions(t, w)))
-  // A single named document is the most useful thing to ask about, unless the remark is about something else entirely.
-  if (named.length === 1 && !problem.first) {
-    const { en, mr } = named[0].name
-    return {
-      problem: id, sure,
-      missing: { en: `The officer names a document: ${en}. The remark does not say whether to add it or to use it in place of what is attached.`, mr: `अधिकाऱ्याने एका कागदपत्राचे नाव दिले आहे: ${mr}. ते आणखी जोडायचे की आताच्या कागदपत्राऐवजी द्यायचे हे सांगितलेले नाही.` },
-      draftQuestion: { en: `Should I add ${en} to my application, or send it in place of the document I attached?`, mr: `${mr} मी अर्जाला आणखी जोडू की आताच्या कागदपत्राऐवजी पाठवू?` },
-    }
-  }
-  return id === 'vague' ? { problem: id, sure, draftQuestion: questionFor(field) } : { problem: id, sure, missing: problem.missing, draftQuestion: problem.question }
+/** Works out what the remark leaves open and writes the question for it. */
+function openPoint(remark: string, field: Field): Pick<AssistResult, 'draftQuestion' | 'missing' | 'problem' | 'problems' | 'sure' | 'lines' | 'steps'> {
+  const { lines, problem, problems, sure, missing, steps } = compose(remark, field)
+  return { problem, problems, sure, missing, steps, lines, draftQuestion: withFindings(lines, steps).draft }
 }
 
 const READINGS: { action: ActionId; words: string[]; explanation: L }[] = [

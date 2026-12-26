@@ -18,9 +18,8 @@ export function Remarks() {
   return (
     <div className="remarks">
       <div className="finding">
-        <h2>{half} remarks caused {sum} of the {total} questions applicants had to ask</h2>
+        <h2>{total < NEEDED ? `${total} ${total === 1 ? 'question' : 'questions'} asked so far` : `${half} ${half === 1 ? 'remark' : 'remarks'} caused ${sum} of the ${total} questions applicants had to ask`}</h2>
         <p>Each one names a problem but not the correction. Where officers keep giving the same answer, it can be drafted as a rule. Revenue decides if it goes live.</p>
-        {s.testData && <p className="fine">Counted from the 120 test applications and anything added since. How often each remark appears in the test set was chosen by us.</p>}
       </div>
       {learned.filter(r => r.status === 'active').map(r => <Live key={r.id} r={r} waiting={reports.find(x => r.phrases?.includes(x.key))} />)}
       <div className="remark-desk">
@@ -56,7 +55,7 @@ function Detail({ r, draft }: { r: RemarkReport; draft?: Rule }) {
   const top = r.answers[0]
   return (
     <section className="remark-detail stack" id="remark-detail">
-      <header><ReadIn of={r.text} /><blockquote lang={said.lang}>“{said.text}”</blockquote><Origin shown={said} text={r.text} /><p>On {r.used} applications. {r.asked} applicants had to ask what it meant, and {r.answered} have an answer.</p></header>
+      <header><ReadIn of={r.text} /><blockquote lang={said.lang}>“{said.text}”</blockquote><Origin shown={said} text={r.text} /><p>On {r.used} {r.used === 1 ? 'application' : 'applications'}. {r.asked} {r.asked === 1 ? 'applicant' : 'applicants'} had to ask what it meant, and {r.answered} {r.answered === 1 ? 'has' : 'have'} an answer.</p></header>
       {r.answers.length > 0 && (
         <div>
           <h3>What officers said they meant</h3>

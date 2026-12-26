@@ -18,22 +18,23 @@ Download and double-click [`prototype/Sudhaar-prototype.html`](prototype/Sudhaar
 
 ## What to try
 
-The applicant's side opens empty. The office and review sections hold 120 made-up applications for testing. Use made-up details, not a real person's.
+Three made-up examples are there when it opens. Use made-up details, not a real person's.
 
 **One full round, on one screen:** press *Side by side*. The applicant's phone is on the left and the staff screen on the right.
 
 1. On the phone, type `date not vailed`, a real misspelt remark. The rest of a common remark shows faintly as you type, and Tab or a tap accepts it. The answer opens under it. Give any application number and continue.
-2. Sudhaar says the remark is about a date, and lists three things to check on the document. Tick one. It is added to the question. Send it.
-3. The question arrives on the staff screen. Type a vague reply first and see the warning. Then pick *A different or extra document*, name it and send. The answer appears on the phone.
+2. Sudhaar writes one short question and lists three things that may be true of the document. Tick one, and the question is rewritten around it. Send it.
+3. The question arrives on the staff screen. Type a rough reply such as `old proof` and see the warning. Then pick *A different or extra document* and name it. The AI words the message from that choice, and the officer can change it. Send it. The answer appears on the phone.
 4. Attach a photo and answer the five questions about it, then confirm and resubmit. The office can return it again, or accept it at each desk until the certificate is issued.
 
-**A repeated answer becomes a rule:** open *Review team*. Officers gave the same answer to "not clear view." eight times. Draft a rule from it, run the tests, name the order it rests on and approve it. The next applicant with that remark sees the instruction without asking.
+**A repeated answer becomes a rule:** when officers give the same answer to one remark at least six times, *Review team* can draft a rule from it. To see this, enter and answer six applications with the remark `not clear view.` Draft a rule from it, run the tests, name the order it rests on and approve it. The next applicant with that remark sees the instruction without asking.
 
 | Try this remark | What happens |
 |---|---|
 | Page is cut off. Send the full page. | The words are explained, and a current rule must support the correction |
 | C01: Unreadable scan | The fixed instruction for that code appears. AI is not used |
 | Talathi report pending | The question asks who has to arrange the report |
+| Bottom of 7/12 cut and not signed by talathi | Two problems, so one short question for each |
 | नाव जुळत नाही. | The question asks where the name does not match |
 
 **Reading in the other language:** every application has a small *English | मराठी* switch. It changes the remark, question and replies for the person reading, in the office, the review team, the Seva Kendra and on the applicant's side. The original wording stays underneath.
@@ -44,7 +45,7 @@ The applicant's side opens empty. The office and review sections hold 120 made-u
 |---|---|
 | Applicant | A remark box that completes common remarks, an answer that opens beside it, checks before asking, question, correction, photo check, dates, history, one-page slip, and help with documents, fee, time limit and appeals |
 | Seva Kendra | An operator helps on a shared computer: permission, reading aloud, SMS choice, slip, clearing the screen |
-| Tehsil office | Work queue with search and filters, earlier answers to the same remark, a view of what the applicant will see, and undo |
+| Tehsil office | Work queue with search and filters, help with wording a reply, a view of what the applicant will see, and undo |
 | Review team | Which remarks cause the most questions, rules drafted from repeated answers, reports of wrong advice, failed checks and tests. English only |
 | Side by side | The applicant's phone and a staff screen together |
 
@@ -52,30 +53,36 @@ The applicant's side opens empty. The office and review sections hold 120 made-u
 
 ### Example applications
 
-*Load example applications*, at the foot of every page, adds seven made-up cases. They are the only way to see wrong advice reach an applicant.
+Three made-up cases. *Remove the examples*, at the foot of every page, takes them out.
 
 | Application | What it shows |
 |---|---|
 | IC-103 | An unclear remark |
-| IC-101 | A known code |
-| IC-102 | A clear remark |
-| IC-104 | Advice withheld because the rule has expired |
+| IC-118 | A Marathi remark and question waiting at the tehsil office, for the language switch and the reply form |
 | IC-105 | Wrong advice. Press *This looks wrong*, then open **Review team**, *Reports*, and work through the steps |
-| IC-206, IC-207 | The same routes at a Seva Kendra. IC-207 receives wrong advice |
 
-In IC-105 and IC-207 one safety check is switched off on purpose. *Clear what I entered* returns to the empty start. So does reloading the page.
+In IC-105 one safety check is switched off on purpose. The same examples open at a Seva Kendra. For an expired rule, type `C07: Attachment needs correction`. *Clear what I entered* returns to the start. So does reloading the page.
 
 ## The AI
 
-The AI is a small text classifier, trained for this project and built into the page. It reads a remark and sorts it into one of 16 kinds, such as a date, a name or a missing signature. It does not write any text. Each kind has a question and a list of checks that were written in advance in English and Marathi.
+The AI is two small text models, trained for this project and built into the page.
+
+1. **What is the remark about?** The first sorts it into one of 16 kinds, such as a date, a name or a missing signature. A remark with several problems is split, and each part is read on its own.
+2. **What still has to be asked?** The second picks from 35 details an answer may have to settle, such as the year, the signer or the exact document.
+
+The question is then one short sentence for each problem, written in advance in English and Marathi. The paper, year or person the officer named is put into it. When the applicant ticks something they found, the question is rewritten around that.
+
+At the office, the officer picks what the applicant has to do and the AI words the message from that choice and the officer's own words. It never suggests which correction to pick.
 
 | | |
 |---|---|
-| Trained on | 440 phrases written for this project, turned into 8,438 variations with typical spelling slips |
+| Reader trained on | 440 phrases written for this project, turned into 8,438 variations with typical spelling slips |
+| Question model trained on | 6,830 variations of 552 phrases, and officers' answers in 90 made-up exchanges. An answer shows what should have been asked |
 | Never trained on | Anything an applicant, operator or officer enters |
 | Tested on published remarks | 51 of 52 sorted correctly. None was used in training, but the person who wrote the phrases had read the list |
-| Tested on phrases kept back | 857 of 1,192 variations (72%) sorted correctly |
-| When it is not sure | The remark is treated as unclear and the applicant gets the general question |
+| Reader, on phrases kept back | 857 of 1,192 variations (72%) sorted correctly |
+| Question model, on phrases kept back | 766 of 1,032 times (74%), the detail it was surest about was one the remark left open |
+| When it is not sure | The remark is treated as unclear and the applicant gets a general question |
 
 Separate fixed checks decide whether a correction may be shown. The AI cannot approve its own answer. `npm run train` repeats the training.
 
@@ -85,7 +92,7 @@ Translation also runs on the device, so nothing is sent to a translation service
 
 | Shown as | When |
 |---|---|
-| A translation written by hand | Everything Sudhaar writes, the test applications, and remarks officers often use |
+| A translation written by hand | Everything Sudhaar writes, the examples, and remarks officers often use |
 | "Translated from a word list" | Short remarks whose every word is known |
 | The original, with its subject | The kind of problem is clear but some words are not known |
 | The original, marked as not translated | Neither is clear |
@@ -96,7 +103,7 @@ The words are for reading only. Rules and safety checks always use the officer's
 
 | Works | Simulated |
 |---|---|
-| The remark reader, on this device | The 120 test applications and the seven examples |
+| The two text models, on this device | The three examples |
 | Rule checks on service, document, version, dates, approval and source | Delivery between people. All sections share one browser tab |
 | The check that blocks unsupported costs, documents, dates and approvals | The SMS, sign-in and staff roles |
 | Any typed remark, the question, the office's reply and the clarity warning | The first rules and their sources, receipts, and the certificate being issued |
@@ -110,9 +117,9 @@ The photo check only zooms in and asks the applicant what they see. It does not 
 | File | What it is |
 |---|---|
 | [`data/published-remarks.csv`](data/published-remarks.csv) | 52 remark wordings that officers really used, copied from public admission and scholarship lists, with links. Only the wording was kept |
-| [`data/test-applications.csv`](data/test-applications.csv) | The 120 made-up applications, as they stood on 27 December 2026. In the page, their dates move with today's date |
+| [`data/test-applications.csv`](data/test-applications.csv) | 120 made-up applications, built on the same remarks and officers' answers the question model learned from. The tests run on them. They are not shown in the prototype |
 
-No public list of returned income certificate applications was found. How often each remark appears in the test set was chosen by us, so counts in the review section are not findings.
+No public list of returned income certificate applications was found. How often each remark appears in this set was chosen by us, so the counts are not findings.
 
 The process, desks, documents, fee, time limit and appeal steps come from [published sources](docs/research.md). The [implementation guide](docs/implementation.md) lists what a department would need to connect, decide and test before real use.
 
@@ -123,7 +130,7 @@ prototype/   The built prototype, ready to open
 app/         Source code (React, TypeScript, Vite)
   src/engine/    Rules, checks, repeated answers, and the 60 rule tests
   src/translate/ English and Marathi word list, translations and remark completion
-  src/reader/    The remark reader: kinds, questions, checks and trained weights
+  src/reader/    The two models: kinds, details to ask, questions, wording help and trained weights
   src/data/      Published remarks and test applications
   src/screens/   Applicant, Seva Kendra, tehsil office, review and side-by-side screens
   src/store.tsx  Application state and workflow
@@ -143,7 +150,7 @@ cd app
 npm ci
 npm run dev        # open the address it prints
 npm run build      # writes one file, app/dist/index.html
-npm test           # 199 engine, reader, translation and workflow tests
+npm test           # 216 engine, reader, translation and workflow tests
 ```
 
 `npm run test:regressions` and `npm run test:ui` click through the built page and need Google Chrome.
@@ -156,7 +163,7 @@ npm test           # 199 engine, reader, translation and workflow tests
 - Longer or unusual remarks are not translated in full, and the page says so. The Marathi and the word list still need a review by a fluent speaker.
 - *Listen* needs a voice installed on the device. Many computers have no Marathi voice.
 - A fluent Marathi speaker still needs to review the Marathi text.
-- It has not been tested with a screen reader or on a physical phone.
+- An automated accessibility check found no problems, but it has not been tested with a screen reader or on a physical phone.
 - Reviewers cannot dismiss a mistaken report. They have to disable, recheck and reissue the rule.
 
 The [test report](docs/test-report.md) has the full results, and [requirements](docs/requirements.md) maps the Round 1 deck to the prototype.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { both, langOf, part, read } from '../src/translate'
 import { pairs } from '../src/translate/pairs'
 import { completion } from '../src/translate/suggest'
-import { withExamples, withTestData } from '../src/store'
+import { withExamples, withTestData } from './data'
 
 describe('reading an application in the other language', () => {
   it('has a translation written by hand for every text in the test applications', () => {

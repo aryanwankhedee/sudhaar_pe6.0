@@ -128,7 +128,7 @@ export function RuleCard({ rule }: { rule: Rule }) {
   const t = useT(), { s } = useStore()
   return (
     <section className="rule-card">
-      <h3>{t('Approved instruction', 'मंजूर सूचना')} <Listen text={rule.instruction[s.lang]} lang={s.lang} /></h3>
+      <h2>{t('Approved instruction', 'मंजूर सूचना')} <Listen text={rule.instruction[s.lang]} lang={s.lang} /></h2>
       <p className="instruction">{rule.instruction[s.lang]}</p>
       <p className="fine">
         {rule.id}, {t('version', 'आवृत्ती')} {rule.version}. {t('Source', 'स्रोत')}: {rule.source.ref}, {fmt(rule.source.date)}.{' '}
@@ -143,7 +143,7 @@ export function AiCard({ title, children }: { title: string; children: ReactNode
   const t = useT()
   return (
     <section className="ai-card">
-      <h3>{title}</h3>
+      <h2>{title}</h2>
       {children}
       <p className="fine">{t('AI read the remark and chose this text, which was written in advance. These are not the officer’s words.', 'AI ने शेरा वाचून आधीच लिहून ठेवलेला हा मजकूर निवडला आहे. हे अधिकाऱ्याचे शब्द नाहीत.')}</p>
     </section>
@@ -226,7 +226,7 @@ export function nextStep(c: Application, o: Outcome | undefined, t: (en: string,
     visit: { title: t('Visit the tehsil office once', 'एकदा तहसील कार्यालयात जा'), more: t(`Bring: ${direct.detail.en}`, `सोबत न्या: ${direct.detail.mr}`) },
     wait: { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: said(direct.detail) },
   }[direct.kind]
-  if (o?.kind === 'ask') return { title: t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा'), more: o.problem === 'vague' ? t('The remark does not say enough. The question is ready for you.', 'शेऱ्यात पुरेशी माहिती नाही. तुमच्यासाठी प्रश्न तयार आहे.') : t(`The remark is about ${PROBLEMS[o.problem].about.en}, but not what to do.`, `शेरा ${PROBLEMS[o.problem].about.mr} आहे, पण काय करायचे ते सांगितलेले नाही.`) }
+  if (o?.kind === 'ask') return { title: t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा'), more: o.problems.length > 1 ? t('The remark names more than one problem. Your question is ready.', 'शेऱ्यात एकापेक्षा जास्त अडचणी आहेत. तुमचा प्रश्न तयार आहे.') : o.problem === 'vague' ? t('The remark does not say enough. The question is ready for you.', 'शेऱ्यात पुरेशी माहिती नाही. तुमच्यासाठी प्रश्न तयार आहे.') : t(`The remark is about ${PROBLEMS[o.problem].about.en}, but not what to do.`, `शेरा ${PROBLEMS[o.problem].about.mr} आहे, पण काय करायचे ते सांगितलेले नाही.`) }
   if (o?.kind === 'rule' || (o?.kind === 'explain' && !o.bypassed)) return {
     replace_readable: { title: t('Send a copy that can be read', 'वाचता येईल अशी प्रत पाठवा'), more: t('The document stays the same. Only the copy changes.', 'कागदपत्र तेच राहील. फक्त प्रत बदलायची आहे.') },
     replace_full_page: { title: t('Send a copy that shows the whole page', 'पूर्ण पान दिसेल अशी प्रत पाठवा'), more: t('The document stays the same. Only the copy changes.', 'कागदपत्र तेच राहील. फक्त प्रत बदलायची आहे.') },

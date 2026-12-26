@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore, useT, withOffice, type Route } from './store'
-import { isTest } from './engine/cases'
+import { isExample } from './engine/cases'
 import type { CaseId } from './engine/types'
 import { LangSwitch, useVoice } from './ui'
 import { Ask, Correct, Home, MyApplication, Slip } from './screens/Applicant'
@@ -90,7 +90,7 @@ export default function App() {
   }, [s.route])
 
   const waiting = Object.values(s.cases).filter(withOffice).length, n = waiting ? ` (${waiting})` : ''
-  const applicant = APPLICANT.includes(s.route), own = Object.keys(s.cases).some(id => !isTest(id)) || s.incidents.length > 0
+  const applicant = APPLICANT.includes(s.route), own = Object.keys(s.cases).some(id => !isExample(id)) || s.incidents.length > 0
   // The short label is used on phones, so every section stays on one line.
   const sections: [Route, boolean, string, string][] = [
     ['home', applicant, t('Applicant', 'अर्जदार'), t('Applicant', 'अर्जदार')],
@@ -122,8 +122,7 @@ export default function App() {
           <p>{t('Sudhaar is an independent proposal. It is not a Government of Maharashtra service and is not connected to Aaple Sarkar. The department has not issued its correction rules.', 'सुधार हा एक स्वतंत्र प्रस्ताव आहे. ही महाराष्ट्र शासनाची सेवा नाही आणि आपले सरकार पोर्टलशी जोडलेली नाही. दुरुस्तीचे नियम विभागाने जारी केलेले नाहीत.')}</p>
           <p>{t('What you enter stays in this browser tab and is cleared when you close it. No application, file or SMS leaves this page.', 'तुम्ही भरलेली माहिती फक्त या ब्राउझर टॅबमध्ये राहते आणि टॅब बंद केल्यावर पुसली जाते. इथून कोणताही अर्ज, फाइल किंवा SMS बाहेर जात नाही.')}</p>
           <div className="foot-links">
-            {!s.examples && <button type="button" id="load-examples" onClick={() => { go({ t: 'examples' }); go({ t: 'go', route: 'home' }) }}>{t('Load example applications', 'नमुना अर्ज दाखवा')}</button>}
-            <button type="button" id="test-data" onClick={() => go({ t: 'testData', on: !s.testData })}>{s.testData ? t('Remove the 120 test applications', '120 चाचणी अर्ज काढा') : t('Bring back the 120 test applications', '120 चाचणी अर्ज परत आणा')}</button>
+            <button type="button" id="examples" onClick={() => go({ t: 'examples', on: !s.examples })}>{s.examples ? t('Remove the examples', 'नमुना अर्ज काढा') : t('Show examples', 'नमुना अर्ज दाखवा')}</button>
             {own && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear what I entered', 'मी भरलेली माहिती पुसा')}</button>}
           </div>
         </div>

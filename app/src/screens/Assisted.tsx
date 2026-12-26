@@ -191,7 +191,7 @@ function Start() {
     const c = Object.values(s.cases).find(x => x.ref.toLowerCase() === v.trim().toLowerCase())
     if (c) go({ t: 'openCase', id: c.id }); else setMissing(true)
   }
-  const examples = Object.values(s.cases).filter(c => c.via === 'kendra' && isExample(c.id))
+  const examples = Object.values(s.cases).filter(c => isExample(c.id))
   return (
     <div className="two-doors">
       <section>
@@ -214,7 +214,7 @@ function Start() {
 
 function Away() {
   const { s, do: go } = useStore(), t = useT()
-  const replied = Object.values(s.cases).some(c => c.via === 'kendra' && c.stage === 'replied' && c.sms)
+  const replied = Object.values(s.cases).some(c => c.stage === 'replied' && c.sms)
   return (
     <div className="with-phone">
       <div className="stack">

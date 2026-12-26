@@ -1,14 +1,12 @@
-import { PROBLEMS } from './reader/problems'
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import type { ActionId, Application, CaseId, Desk, Direct, FailureType, Incident, L, Lang, LocalFile, OfficerText, Outcome, Rule, TimelineEvent } from './engine/types'
-import { ALL_DESKS, CASES, FIELDS, addDays, asOfficerText, deskName, directOf, isSeeded, isTest, newCase, short, type NewCase } from './engine/cases'
+import { ALL_DESKS, EXAMPLES, FIELDS, addDays, asOfficerText, deskName, directOf, isSeeded, isExample, newCase, short, type NewCase } from './engine/cases'
 import { TODAY, RULES, latest, withFailure } from './engine/rules'
 import { decide } from './engine/pipeline'
 import { seededAssist } from './engine/assist'
 import { runReleaseTests } from './engine/releaseTests'
 import { remarkReports, type RemarkReport } from './engine/learn'
 import { REUSABLE } from './engine/replies'
-import { testApplications } from './data/testdata'
 
 export type Route = 'home' | 'application' | 'ask' | 'correct' | 'slip' | 'help' | 'how' | 'assisted' | 'office' | 'console' | 'together'
 export type AssistStep = 'start' | 'permission' | 'new' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
@@ -48,8 +46,6 @@ export interface State extends View {
   failedChecks: FailedCheck[]
   exposures: Exposure[]
   seq: number
-  /** True while the 120 made-up applications fill the office and review screens. */
-  testData: boolean
   panes: Record<Pane, View>
   /** The office can take back its last step until the next one. */
   undo?: { before: Application; key: number }
@@ -58,18 +54,14 @@ export interface State extends View {
 const NO_SESSION: Session = { step: 'start', caseId: null, handedOver: '', clock: null }
 export const initial = (lang: Lang = 'en', route: Route = 'home'): State => ({
   lang, route, scenario: null, readIn: null, examples: false, failure: 'expiry', cases: {}, rules: RULES,
-  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, seq: 0, testData: false,
+  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, seq: 0,
   panes: { phone: { lang, route: 'home', scenario: null, session: NO_SESSION, readIn: null }, staff: { lang: 'en', route: 'office', scenario: null, session: NO_SESSION, readIn: null } },
 })
-export const withTestData = (s: State = initial()): State => {
-  const cases = Object.fromEntries(testApplications().map(c => [c.id, c])), next = { ...s, testData: true, cases: { ...cases, ...s.cases } }
-  return Object.keys(cases).filter(id => outcomeFor(next, id).kind === 'withheld').reduce((n, id) => reduce(n, { t: 'observe', id }), next)
-}
-export const withExamples = (s: State = initial()): State => ({ ...s, examples: true, cases: { ...s.cases, ...CASES() } })
+export const withExamples = (s: State = initial()): State => ({ ...s, examples: true, cases: { ...EXAMPLES(), ...s.cases } })
 
 export type Action =
   | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'readIn'; lang: Lang } | { t: 'go'; route: Route }
-  | { t: 'scenario'; id: CaseId } | { t: 'examples' }
+  | { t: 'scenario'; id: CaseId } | { t: 'examples'; on: boolean }
   | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
   | { t: 'attach'; id: CaseId; file?: LocalFile } | { t: 'fix'; id: CaseId; fix: Application['fix'] } | { t: 'answer'; id: CaseId; text: OfficerText; direct?: Direct }
   | { t: 'accept'; id: CaseId } | { t: 'sendBack'; id: CaseId; remark: OfficerText; direct?: Direct } | { t: 'newSession' } | { t: 'failure'; type: FailureType }
@@ -83,7 +75,7 @@ export type Action =
   | { t: 'clock'; now: number; down?: boolean }
   | { t: 'incident'; ref: string; do: 'review' | 'escalate' | 'disable' | 'alert' | 'retest' | 'approve' }
   | { t: 'correct'; ref: string; choice: 'ask' | 'keep' | 'reissue' }
-  | { t: 'testData'; on: boolean } | { t: 'undo' }
+  | { t: 'undo' }
   | { t: 'propose'; key: string } | { t: 'tryRule'; id: string } | { t: 'approveRule'; id: string; source: string } | { t: 'dropRule'; id: string }
   /** Runs an action as one of the two side-by-side screens. */
   | { t: 'pane'; pane: Pane; a: Action }
@@ -188,8 +180,7 @@ function step(s: State, a: Action): State {
   })
 
   switch (a.t) {
-    case 'reset': return s.testData ? withTestData(initial(s.lang, 'home')) : initial(s.lang, 'home')
-    case 'testData': return a.on ? withTestData(s) : { ...s, testData: false, undo: undefined, cases: Object.fromEntries(Object.entries(s.cases).filter(([id]) => !isTest(id))), failedChecks: s.failedChecks.filter(f => Object.values(s.cases).some(c => c.ref === f.caseRef && !isTest(c.id))) }
+    case 'reset': return s.examples ? withExamples(initial(s.lang, 'home')) : initial(s.lang, 'home')
     case 'undo': return s.undo ? { ...s, undo: undefined, cases: { ...s.cases, [s.undo.before.id]: s.undo.before } } : s
     case 'propose': {
       const r = remarkReports(Object.values(s.cases), s.rules).find(x => x.key === a.key), same = r && REUSABLE.find(x => x.answer.en === r.answers[0]?.text)
@@ -211,7 +202,7 @@ function step(s: State, a: Action): State {
     case 'pane': return s
     case 'lang': return { ...s, lang: a.lang, readIn: null }
     case 'readIn': return { ...s, readIn: a.lang }
-    case 'examples': return withExamples(s)
+    case 'examples': return a.on ? withExamples(s) : { ...initial(s.lang, (['office', 'console', 'assisted'] as Route[]).includes(s.route) ? s.route : 'home'), seq: s.seq, cases: Object.fromEntries(Object.entries(s.cases).filter(([id]) => !isExample(id))) }
     case 'add': {
       const old = Object.values(s.cases).find(c => c.ref.toLowerCase() === a.form.ref.trim().toLowerCase())
       const open = (n: State, id: CaseId): State => a.via === 'online' ? { ...n, scenario: id, route: 'application' } : { ...n, session: { ...n.session, caseId: id, step: 'read' } }
@@ -265,10 +256,11 @@ function step(s: State, a: Action): State {
       return patch(a.id, { draft: { ...c.draft, [a.lang]: a.text } }, ...(first ? [ev('applicant', 'Question edited', 'प्रश्नात बदल केला')] : []))
     }
     case 'found': {
-      const c = s.cases[a.id], had = c.found ?? [], o = outcomeFor(s, a.id, 'remark'), said = o.kind === 'ask' ? PROBLEMS[o.problem].steps[a.step]?.found : undefined
+      const c = s.cases[a.id], had = c.found ?? [], o = outcomeFor(s, a.id, 'remark'), said = o.kind === 'ask' ? o.steps[a.step] : undefined
       if (c.stage !== 'returned' || !said) return s
+      const add = (l: Lang) => [said.found[l], said.ask?.[l]].filter(Boolean).join(' ')
       // A question the applicant has already reworded keeps their words. The sentence is added to it or taken out.
-      const change = (l: Lang) => c.draft[l] === undefined ? undefined : (a.on ? `${c.draft[l]!.trim()} ${said[l]}` : c.draft[l]!.replace(said[l], '').replace(/ {2,}/g, ' ')).trim()
+      const change = (l: Lang) => c.draft[l] === undefined ? undefined : (a.on ? `${c.draft[l]!.trim()}\n${add(l)}` : c.draft[l]!.replace(add(l), '').replace(/ {2,}/g, ' ').replace(/\n{2,}/g, '\n')).trim()
       return patch(a.id, { draft: { en: change('en'), mr: change('mr') }, found: a.on ? [...had.filter(x => x !== a.step), a.step].sort() : had.filter(x => x !== a.step) })
     }
     case 'send':
@@ -424,7 +416,7 @@ interface Shared { s: State; do: Dispatch<Action>; /** Back to the top of this s
 const Ctx = createContext<Shared | null>(null)
 
 export function Store({ children }: { children: ReactNode }) {
-  const [s, dispatch] = useReducer(reduce, undefined, () => withTestData(initial('en', fromHash())))
+  const [s, dispatch] = useReducer(reduce, undefined, () => withExamples(initial('en', fromHash())))
   useEffect(() => {
     const on = () => dispatch({ t: 'go', route: fromHash() })
     addEventListener('hashchange', on)
