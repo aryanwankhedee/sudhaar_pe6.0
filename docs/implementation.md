@@ -1,0 +1,53 @@
+# Implementation guide
+
+This guide is for a department or delivery team that wants to turn the prototype into a working service. The prototype is not ready for real applications. It shows the screens, the rules and the safety checks, and it has clear places to connect real systems.
+
+## What can be reused
+
+| Part | File | Reuse |
+|---|---|---|
+| Safety checks | `app/src/engine/validate.ts` | Moves to a server. It has no interface code and no outside dependencies |
+| Decision flow | `app/src/engine/pipeline.ts` | `decide()` is the single entry point for every screen and test |
+| Rule format | `app/src/engine/types.ts` | Service, field, version, dates, source, approval and status for each rule |
+| Rule tests | `app/src/engine/releaseTests.ts` | Starting set. Add real, redacted remarks reviewed by Revenue staff |
+| Screens | `app/src/screens/`, `app/src/flows.tsx` | English and Marathi applicant and assisted screens, and the staff console |
+
+## What has to be connected
+
+| System | Today | Needed |
+|---|---|---|
+| Aaple Sarkar applications | Sample cases in `cases.ts` | Read the returned application and remark. Send the correction through the portal's own resubmission step |
+| Officer's queue | A sample reply | Deliver questions to the reviewing officer and return the reply to the same application |
+| Rule registry | A fixed list in `rules.ts` | A database with version history, and edit rights for Revenue staff only |
+| AI model | Fixed answers in `assist.ts` | An approved model behind the `AssistLayer` interface. It receives only the redacted remark |
+| SMS | Shown on screen | The portal's existing message service, with the same neutral wording |
+| Sign-in and roles | None | The portal's sign-in for citizens and operators, and separate staff roles for reviewing, disabling and approving |
+| Records | Kept in memory until the page closes | A log of advice shown, checks failed, reports and approvals, with agreed deletion dates |
+
+## Safety rules to keep
+
+1. Run the checks on the server. A browser check alone can be bypassed.
+2. Take the instruction from an approved rule, never from the AI's own words.
+3. If a rule, its source or the AI answer cannot be verified, show no advice and keep the usual route open.
+4. Send a question or a correction only after the applicant confirms it.
+5. Let one person correct a rule and a different person approve it.
+6. Do not reactivate a disabled rule until the new version passes every test and Revenue approves it.
+
+In the prototype, two sample cases switch off one safety check to show recovery from wrong advice. Remove `skipGuard` and `seededAssist` before any real use.
+
+## Decisions for the department
+
+- Who owns the rule registry, and who approves changes.
+- How soon officers should answer questions, and what happens if they do not.
+- Whether asking a question affects the applicant's deadline.
+- Which personal data provisions apply at launch, how consent is recorded, and how long logs are kept.
+- Where the model runs, and who can see what is sent to it.
+
+## Before the first real application
+
+- Revenue staff review every rule and its source.
+- A fluent reader reviews all Marathi text.
+- Reviewers test the chosen AI model on redacted real remarks in both languages.
+- Independent teams check security, privacy and accessibility, including screen readers and basic phones.
+- Applicants and Seva Kendra operators try it.
+- A small pilot compares it with a simple checklist, as set out in the Round 1 deck.
