@@ -18,8 +18,8 @@ async function test(name, run) {
     /** Enters an application of one's own. */
     add: async (ref, remark, field = 'income_proof') => { await h.go('add'); await p.type('#add-remark', remark); await p.select('#add-field', field); await p.type('#add-ref', ref); await h.id('#add-go') },
     kendra: async v => { await h.go('home'); await h.go('assisted'); if (await h.has('#next-applicant')) await h.id('#next-applicant'); await h.id(`[data-open=${v}]`); await h.id('#consent-yes') },
-    /** The tehsil office sends the reply that is ready in the form, or one picked line. */
-    reply: async (v, choice) => { await h.go('office'); await h.id(`[data-queue=${v}]`); if (choice) await h.id('#r-' + choice); if (choice !== 'own') await h.id('#send-reply') },
+    /** The tehsil office writes a clear reply, or sends one picked line. */
+    reply: async (v, choice) => { await h.go('office'); await h.id(`[data-queue=${v}]`); await h.id('#r-' + (choice ?? 'own')); if (!choice) await p.type('#r-words', 'The bottom of the page is cut off. Upload a full copy of the same page.'); if (choice !== 'own') await h.id('#send-reply') },
     ask: async () => { await h.id('#send-question'); await h.id('#confirm-send') },
     go: async r => { await p.evaluate(r => { location.hash = r }, r); await wait(150) },
     lang: async n => { await p.evaluate(n => document.querySelectorAll('.top .seg button')[n].click(), n); await wait() },

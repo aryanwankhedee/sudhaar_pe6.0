@@ -134,9 +134,8 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
  */
 function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
   const { s } = useStore(), t = useT()
-  const start = c.stage === 'sent' && !c.earlier.length ? c.scriptedReply : undefined // example applications only
-  const [choice, setChoice] = useState<Pick | 'own' | undefined>(start ? 'own' : undefined)
-  const [detail, setDetail] = useState(''), [own, setOwn] = useState(start?.text ?? ''), box = useRef<HTMLElement>(null)
+  const [choice, setChoice] = useState<Pick | 'own' >()
+  const [detail, setDetail] = useState(''), [own, setOwn] = useState(''), box = useRef<HTMLElement>(null)
   // The wording is drafted from what the officer picked. Once they change it, it is theirs.
   const [edit, setEdit] = useState<string>(), [rough, setRough] = useState('')
   useEffect(() => { setDetail(''); setEdit(undefined) }, [choice])
@@ -153,7 +152,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
   const d = detail.trim(), named: L = known.find(k => k.en === d || k.mr === d) ?? both(d), needs = !!choice && !!ask[choice]
   const drafted = choice && choice !== 'own' && !(needs && !d) ? word(choice, named, rough || c.remark.text, c.field, s.lang === 'mr', c.attached) : undefined
   const out: Reply | undefined = !choice || (needs && !d) ? undefined
-    : choice === 'own' ? (own.trim() ? { text: start && own.trim() === start.text ? start : asOfficerText(own) } : undefined)
+    : choice === 'own' ? (own.trim() ? { text: asOfficerText(own) } : undefined)
     : edit !== undefined ? (edit.trim() ? { text: asOfficerText(edit), direct: drafted?.direct } : undefined) : drafted
   const seen = out && !out.direct ? decide({ officer: out.text, service: c.service, field: c.field, rules: s.rules, today: TODAY }) : undefined
   // The applicant's page title, worked out by the same code that will show it.
