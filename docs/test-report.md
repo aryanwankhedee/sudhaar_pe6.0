@@ -25,7 +25,7 @@ The AI is simulated, so these results describe the prototype's rules and screens
 | The AI explanation looks different from the officer's remark | Passed |
 | An unclear remark leads to a question, not a guess | Passed |
 | The question can be edited, and the edited text is what is sent | Passed |
-| Sending adds an event to the timeline | Passed |
+| Sending adds an event to the history | Passed |
 | The officer's reply appears in the right case | Passed |
 | An expired rule hides the advice | Passed |
 | A failed source check keeps the usual route open | Passed |
@@ -75,7 +75,7 @@ Two independent review rounds tested the prototype. The first refused sign-off a
 | Keyboard focus was lost after some buttons | Focus moves to the result |
 | In assisted access, withheld replies gave no reason | The reason is shown and logged for staff |
 
-After the second review, the faults above were retested with new automated tests. The reviewers did not run a third round. The Aaple Sarkar look, the new Home page and the changed wording came later, and all automated checks were repeated on that version.
+After the second review, the faults above were retested with new automated tests. The reviewers did not run a third round. The current design, the new Home page and the changed wording came later, and all automated checks were repeated on that version.
 
 ## Remaining limitations
 

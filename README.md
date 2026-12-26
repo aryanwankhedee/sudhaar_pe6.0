@@ -30,7 +30,7 @@ Open an application from the list on Home, or search for its number.
 
 **Main task (IC-103).** Understand the remark → Ask what to correct → Send question → Yes, send it → Show officer's reply → Open the flagged attachment → Same proof, full page → tick both checks → Confirm and resubmit my application.
 
-**Recovery from wrong advice (IC-105).** Understand the remark → This looks wrong. Ask for review. Then open Review console → Mark as under review → Disable this advice → Send the neutral alert → Save as a new version → Run the retest → Approve and reactivate → See what the applicant sees now.
+**Recovery from wrong advice (IC-105).** Understand the remark → This looks wrong. Ask for review. Then open the staff review console (link at the foot of every page) → Mark as under review → Disable this advice → Send the neutral alert → Save as a new version → Run the retest → Approve and reactivate → See what the applicant sees now.
 
 ### Switch between views
 
@@ -38,7 +38,7 @@ Open an application from the list on Home, or search for its number.
 |---|---|
 | Applicant, online | Home, My application, Ask the officer |
 | Assisted, at a Seva Kendra | Assisted access. IC-206 is the main route, and IC-207 receives a wrong suggestion |
-| Staff | Review console: reported advice, rule registry, failed checks and rule tests |
+| Staff | Staff review console, at the foot of every page or under **Preview**: reports, failed checks, rules and rule tests |
 
 Use **English / मराठी** to change the language of the applicant and assisted views. The staff view is in English only.
 
@@ -100,7 +100,7 @@ The [test report](docs/test-report.md) has the full results, and [requirements](
 
 ## About this project
 
-Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The colours, fonts and layout follow the look of the Aaple Sarkar portal. No government emblem, logo or photo is used.
+Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typeface is Mukta by Ek Type, which covers English and Marathi.
 
 Sources cited in the Round 1 deck:
 

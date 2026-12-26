@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore, useT, outcomeFor } from '../store'
 import type { CaseId } from '../engine/types'
-import { Btn, Preview, Icon, Notice, Officer, Tag, Timeline } from '../ui'
+import { Btn, Preview, Notice, Officer, Tag, Timeline } from '../ui'
 import { Correction, Guidance, Question, Receipt, type Nav } from '../flows'
 
 export function useNav(id: CaseId): Nav {
@@ -25,9 +25,8 @@ const Head = ({ title, id }: { title: string; id: CaseId }) => {
   const { s } = useStore(), t = useT(), c = s.cases[id]
   return (
     <div className="head">
-      <p>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')} · {t('Aaple Sarkar', 'आपले सरकार')} · {c.ref}</p>
       <h1>{title}</h1>
-      <Status id={id} />
+      <p>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')} {c.ref} <Status id={id} /></p>
     </div>
   )
 }
@@ -37,31 +36,29 @@ const ONLINE = ['unclear', 'code', 'clear', 'expired', 'seeded'] as const
 export function Home() {
   const { s, do: go } = useStore(), t = useT()
   return (
-    <div className="home">
-      <div className="wrap">
-        <section className="service">
-          <h1>{t('Returned applications', 'परत आलेले अर्ज')}</h1>
-          <p>{t('Open an application to see the officer’s remark and correct it, or ask the officer what is needed.', 'अधिकाऱ्याचा शेरा पाहून दुरुस्ती करण्यासाठी किंवा काय हवे ते विचारण्यासाठी अर्ज उघडा.')}</p>
-          <ul>
-            {ONLINE.map(id => {
-              const c = s.cases[id]
-              return (
-                <li key={id}>
-                  <button type="button" onClick={() => go({ t: 'scenario', id })}>
-                    <span className="which"><b>{c.ref}</b><small>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')} · {c.returnedOn}</small></span>
-                    <q lang="en">{(c.reply?.text ?? c.remark).text}</q>
-                    <Status id={id} /><Icon n="arrow" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-        <div className="side">
-          <Lookup />
-          <button type="button" className="tile" onClick={() => go({ t: 'go', route: 'assisted' })}><Icon n="people" /><span><b>{t('Assisted access', 'सेवा केंद्रातून मदत')}</b>{t('For Seva Kendra operators', 'सेवा केंद्रातील ऑपरेटरसाठी')}</span></button>
-          <p className="tile note"><Icon n="lock" /><span>{t('AI sees only the officer’s remark, never your documents, income or application number.', 'AI ला फक्त अधिकाऱ्याचा शेरा दिसतो. तुमची कागदपत्रे, उत्पन्न किंवा अर्ज क्रमांक दिसत नाही.')}</span></p>
-        </div>
+    <div className="home wrap page-body">
+      <div className="head">
+        <h1>{t('Returned applications', 'परत आलेले अर्ज')}</h1>
+        <p>{t('Open an application to see what the officer wrote and how to correct it.', 'अधिकाऱ्याने काय लिहिले आहे आणि दुरुस्ती कशी करायची ते पाहण्यासाठी अर्ज उघडा.')}</p>
+      </div>
+      <Lookup />
+      <ul className="list">
+        {ONLINE.map(id => {
+          const c = s.cases[id]
+          return (
+            <li key={id}>
+              <button type="button" onClick={() => go({ t: 'scenario', id })}>
+                <span className="which"><b>{c.ref}</b><small>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}, {c.returnedOn}</small></span>
+                <q lang="en">{(c.reply?.text ?? c.remark).text}</q>
+                <Status id={id} />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="foot-note">
+        <p>{t('Helping an applicant at a Seva Kendra?', 'सेवा केंद्रात अर्जदाराला मदत करत आहात?')} <button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'assisted' })}>{t('Use assisted access', 'सेवा केंद्रातून मदत उघडा')}</button></p>
+        <p>{t('AI reads only the officer’s remark. It never sees your documents, income or application number.', 'AI फक्त अधिकाऱ्याचा शेरा वाचते. तुमची कागदपत्रे, उत्पन्न किंवा अर्ज क्रमांक त्याला कधीही दिसत नाही.')}</p>
       </div>
     </div>
   )
@@ -77,10 +74,12 @@ function Lookup() {
   }
   return (
     <form className="lookup" onSubmit={e => { e.preventDefault(); open() }}>
-      <h2><label htmlFor="lookup">{t('Find an application', 'अर्ज शोधा')}</label></h2>
-      <input id="lookup" value={ref} autoComplete="off" placeholder="IC-103" aria-describedby="lookup-help" aria-invalid={missing} onChange={e => { setRef(e.target.value); setMissing(false) }} />
-      <p id="lookup-help" role={missing ? 'alert' : undefined}>{missing ? t('No application with this number. Check it and try again.', 'या क्रमांकाचा अर्ज सापडला नाही. क्रमांक तपासून पुन्हा प्रयत्न करा.') : t('Enter your application number.', 'तुमचा अर्ज क्रमांक लिहा.')}</p>
-      <button type="submit" id="lookup-go" disabled={!ref.trim()}>{t('Open application', 'अर्ज उघडा')}</button>
+      <label htmlFor="lookup">{t('Application number', 'अर्ज क्रमांक')}</label>
+      <div>
+        <input id="lookup" value={ref} autoComplete="off" aria-describedby="lookup-help" aria-invalid={missing} onChange={e => { setRef(e.target.value); setMissing(false) }} />
+        <button type="submit" id="lookup-go" className="btn plain">{t('Find', 'शोधा')}</button>
+      </div>
+      <p id="lookup-help" className="fine" role={missing ? 'alert' : undefined}>{missing ? t('No application with this number. Check it and try again.', 'या क्रमांकाचा अर्ज सापडला नाही. क्रमांक तपासून पुन्हा प्रयत्न करा.') : t('For example, IC-103', 'उदाहरणार्थ, IC-103')}</p>
     </form>
   )
 }
@@ -88,14 +87,14 @@ function Lookup() {
 export function MyApplication() {
   const { s, do: go } = useStore(), t = useT()
   const id = s.scenario, c = s.cases[id], nav = useNav(id), o = outcomeFor(s, id)
-  const quotes = !c.reply && c.viewed && o.kind === 'explain' && !o.bypassed ? o.quotes : []
+  const quotes = c.viewed && o.kind === 'explain' && !o.bypassed ? o.quotes : []
   const hideRemark = o.kind === 'explain' && o.bypassed && c.viewed && !c.reviewRef // shown side by side instead
   return (
     <div className="wrap page-body">
       <Head id={id} title={t('My application', 'माझा अर्ज')} />
       <div className="columns">
         <div className="stack">
-          {!hideRemark && <Officer text={c.remark} quotes={quotes} />}
+          {!hideRemark && <Officer text={c.remark} quotes={c.reply ? [] : quotes} />}
           {!c.viewed ? (
             <>
               <dl className="facts">
@@ -105,16 +104,16 @@ export function MyApplication() {
                 <div><dt>{t('Flagged part', 'शेरा असलेला भाग')}</dt><dd>{c.proofType[s.lang]}</dd></div>
               </dl>
               <p>{t('You can correct this same application. Your remark stays exactly as the officer wrote it.', 'तुम्ही हाच अर्ज दुरुस्त करू शकता. शेरा अधिकाऱ्याने लिहिला तसाच राहतो.')}</p>
-              <div className="actions"><Btn id="understand" icon="arrow" onClick={() => go({ t: 'view', id })}>{t('Understand the remark', 'शेरा समजून घ्या')}</Btn></div>
+              <div className="actions"><Btn id="understand" onClick={() => go({ t: 'view', id })}>{t('Understand the remark', 'शेरा समजून घ्या')}</Btn></div>
             </>
           ) : c.stage === 'resubmitted' ? <Receipt id={id} />
             : c.stage === 'replied' ? (
               <>
-                <Officer text={c.reply!.text} kind="reply" at={c.reply!.at} />
+                <Officer text={c.reply!.text} kind="reply" at={c.reply!.at} quotes={quotes} />
                 <Guidance id={id} nav={nav} />
               </>
             ) : c.stage === 'sent' ? (
-              <Notice tone="navy" icon="ask" title={t('Question sent, awaiting officer response', 'प्रश्न पाठवला, अधिकाऱ्याच्या उत्तराची प्रतीक्षा')}>
+              <Notice tone="navy" title={t('Question sent, awaiting officer response', 'प्रश्न पाठवला, अधिकाऱ्याच्या उत्तराची प्रतीक्षा')}>
                 <p>{t('Your question stays with this application.', 'तुमचा प्रश्न या अर्जासोबत राहतो.')}</p>
                 <Btn kind="link" onClick={nav.ask}>{t('See the question', 'प्रश्न पाहा')}</Btn>
               </Notice>

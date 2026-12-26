@@ -4,31 +4,9 @@ import type { CaseId, Check, L, Lang, OfficerText, Outcome, Rule } from './engin
 import { redact } from './engine/assist'
 import { CHECK_NAMES, useStore, useT } from './store'
 
-const PATHS = {
-  home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
-  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
-  ask: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5',
-  people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-4 3-6 6-6s6 2 6 6M16 11a3 3 0 1 0 0-6M17 14c3 0 5 2 5 6',
-  shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
-  chart: 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3',
-  stop: 'M8 3h8l5 5v8l-5 5H8l-5-5V8zM8 12h8',
-  check: 'M5 12l5 5 9-10',
-  cross: 'M6 6l12 12M18 6 6 18',
-  flag: 'M6 21V4h11l-2 4 2 4H6',
-  phone: 'M8 2h8v20H8zM11 19h2',
-  lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
-  arrow: 'M5 12h14M13 6l6 6-6 6',
-  book: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 8h6M9 12h6',
-  spark: 'M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2',
-}
-export type IconName = keyof typeof PATHS
-export const Icon = ({ n }: { n: IconName }) => (
-  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[n]} /></svg>
-)
-
-export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'amber' | 'link'; icon?: IconName; disabled?: boolean; id?: string }) => (
+export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'amber' | 'link'; disabled?: boolean; id?: string }) => (
   <button type="button" id={p.id} className={`btn ${p.kind ?? 'primary'}`} onClick={p.onClick} disabled={p.disabled}>
-    {p.icon && <Icon n={p.icon} />}<span>{p.children}</span>
+    <span>{p.children}</span>
   </button>
 )
 
@@ -43,8 +21,8 @@ export const Preview = ({ children, more }: { children: ReactNode; more?: boolea
   return slot && createPortal(children, slot)
 }
 
-export const Notice = ({ tone, icon, title, children }: { tone: 'rose' | 'green' | 'amber' | 'navy'; icon: IconName; title: ReactNode; children?: ReactNode }) => (
-  <div className={`notice ${tone}`} role="status"><Icon n={icon} /><div><strong>{title}</strong>{children}</div></div>
+export const Notice = ({ tone, title, children }: { tone: 'rose' | 'green' | 'amber' | 'navy'; title: ReactNode; children?: ReactNode }) => (
+  <div className={`notice ${tone}`} role="status"><strong>{title}</strong>{children}</div>
 )
 
 /* ---- Three voices: officer, approved rule, AI. Each has its own label, shape and surface. ---- */
@@ -83,14 +61,13 @@ export function RuleCard({ rule }: { rule: Rule }) {
   const t = useT(), { s } = useStore()
   return (
     <section className="rule-card">
-      <header><Icon n="book" /><span>{t('Approved instruction', 'मंजूर सूचना')}</span></header>
+      <h3>{t('Approved instruction', 'मंजूर सूचना')}</h3>
       <p className="instruction">{rule.instruction[s.lang]}</p>
-      <dl className="facts">
-        <div><dt>{t('Rule', 'नियम')}</dt><dd>{rule.id}, {t('version', 'आवृत्ती')} {rule.version}</dd></div>
-        <div><dt>{t('Source', 'स्रोत')}</dt><dd>{rule.source.ref}, {fmt(rule.source.date)}</dd></div>
-        <div><dt>{t('In force', 'लागू कालावधी')}</dt><dd>{fmt(rule.effective)} {rule.expiry ? `${t('to', 'ते')} ${fmt(rule.expiry)}` : t('onwards, no end date', 'पासून, शेवटची तारीख नाही')}</dd></div>
-        <div><dt>{t('Approval', 'मंजुरी')}</dt><dd>{t('Revenue reviewer', 'महसूल परीक्षक')}</dd></div>
-      </dl>
+      <p className="fine">
+        {rule.id}, {t('version', 'आवृत्ती')} {rule.version}. {t('Source', 'स्रोत')}: {rule.source.ref}, {fmt(rule.source.date)}.{' '}
+        {t('In force', 'लागू')} {rule.expiry ? <>{fmt(rule.effective)} {t('to', 'ते')} {fmt(rule.expiry)}</> : <>{fmt(rule.effective)} {t('onwards', 'पासून')}</>}.{' '}
+        {t('Approved by a Revenue reviewer.', 'महसूल परीक्षकांनी मंजूर केलेली.')}
+      </p>
     </section>
   )
 }
@@ -99,8 +76,9 @@ export function AiCard({ title, children }: { title: string; children: ReactNode
   const t = useT()
   return (
     <section className="ai-card">
-      <header><Icon n="spark" /><span>{title}</span><Tag tone="grey">{t('AI-generated. Not from the officer', 'AI ने तयार केले. हे अधिकाऱ्याचे म्हणणे नाही')}</Tag></header>
+      <h3>{title}</h3>
       {children}
+      <p className="fine">{t('Written by AI, not by the officer.', 'हे AI ने लिहिले आहे, अधिकाऱ्याने नाही.')}</p>
     </section>
   )
 }
@@ -114,15 +92,15 @@ export const fmt = (iso: string) => {
 
 export function Decision({ o, reply }: { o: Outcome; reply?: boolean }) {
   const t = useT()
+  if (o.kind === 'withheld') return null // the withheld section explains itself
   const text = {
-    rule: t('Known approved rule found. Fixed guidance used. AI was not needed.', 'मंजूर नियम सापडला. ठरलेली सूचना वापरली. AI ची गरज नव्हती.'),
+    rule: t('This remark uses a standard code, so you see the approved instruction for it. AI was not used.', 'या शेऱ्यात ठरलेला कोड आहे, म्हणून त्यासाठीची मंजूर सूचना दाखवली आहे. AI वापरलेले नाही.'),
     explain: reply
-      ? t('The reply is clear. AI explained it and a current rule supports the correction.', 'उत्तर स्पष्ट आहे. AI ने त्याचा अर्थ सांगितला. ही दुरुस्ती सध्याच्या नियमात बसते.')
-      : t('The remark is clear. AI explained it and a current rule supports the correction.', 'शेरा स्पष्ट आहे. AI ने त्याचा अर्थ सांगितला. ही दुरुस्ती सध्याच्या नियमात बसते.'),
-    ask: t('The remark is unclear. We drafted a question instead of guessing.', 'शेरा अस्पष्ट आहे. अंदाज न लावता आम्ही प्रश्नाचा मसुदा तयार केला.'),
-    withheld: t('A rule check failed. The suggestion is withheld.', 'नियम पडताळणीत टिकला नाही. म्हणून सूचना दाखवलेली नाही.'),
+      ? t('The reply says what to correct, and a current rule supports it.', 'काय दुरुस्त करायचे हे उत्तरात सांगितले आहे आणि ते सध्याच्या नियमात बसते.')
+      : t('The remark says what to correct, and a current rule supports it.', 'काय दुरुस्त करायचे हे शेऱ्यात सांगितले आहे आणि ते सध्याच्या नियमात बसते.'),
+    ask: t('This remark does not say what to correct. You can ask the officer who reviewed your application.', 'काय दुरुस्त करायचे हे या शेऱ्यात सांगितलेले नाही. तुमचा अर्ज तपासणाऱ्या अधिकाऱ्याला तुम्ही विचारू शकता.'),
   }[o.kind]
-  return <p className={`decision is-${o.kind}`}><Icon n={o.kind === 'withheld' ? 'stop' : o.kind === 'ask' ? 'ask' : 'shield'} />{text}</p>
+  return <p className="decision">{text}</p>
 }
 
 export function Checks({ checks, open }: { checks: Check[]; open?: boolean }) {
@@ -134,7 +112,7 @@ export function Checks({ checks, open }: { checks: Check[]; open?: boolean }) {
       <ul className="checks">
         {checks.map(c => (
           <li key={c.id} className={c.bypassed ? 'off' : c.pass ? 'pass' : 'fail'}>
-            <Icon n={c.pass && !c.bypassed ? 'check' : 'cross'} />{CHECK_NAMES[c.id][s.lang]}
+            {CHECK_NAMES[c.id][s.lang]}
             <b>{c.bypassed ? t('Did not run', 'तपासणी झाली नाही') : c.pass ? t('Passed', 'यशस्वी') : t('Failed', 'अयशस्वी')}</b>
           </li>
         ))}
@@ -161,8 +139,8 @@ export function Timeline({ id }: { id: CaseId }) {
   const { s } = useStore(), t = useT()
   return (
     <section className="timeline" aria-label={t('What has happened', 'आतापर्यंत काय झाले')}>
-      <h2>{t('What has happened', 'आतापर्यंत काय झाले')}</h2>
-      <ol>{s.cases[id].timeline.map((e, i) => <li key={i} className={e.by}><span>{e.text[s.lang]}</span><small>{e.at}</small></li>)}</ol>
+      <h2>{t('History', 'आतापर्यंत काय झाले')}</h2>
+      <ol>{s.cases[id].timeline.map((e, i) => <li key={i}><small>{e.at}</small>{e.text[s.lang]}</li>)}</ol>
     </section>
   )
 }
@@ -201,7 +179,7 @@ export function ReportButton({ id, viaOperator = false, big }: { id: CaseId; via
   const { do: go } = useStore()
   return (
     <button type="button" className={big ? 'btn danger wide' : 'btn link'} onClick={() => go({ t: 'report', id, viaOperator })}>
-      <Icon n="flag" /><span>This looks wrong. Ask for review. <span lang="mr">/ चूक कळवा</span></span>
+      <span>This looks wrong. Ask for review. <span className="nowrap" lang="mr">/ चूक कळवा</span></span>
     </button>
   )
 }
@@ -218,7 +196,7 @@ export function ReportReceipt({ id }: { id: CaseId }) {
   if (!inc) return null
   return (
     <section className="report" aria-live="polite">
-      <header><Icon n="check" /><h2>{t('Your report is recorded', 'तुम्ही कळवलेली चूक नोंदवली आहे')}</h2></header>
+      <h2>{t('Your report is recorded', 'तुम्ही कळवलेली चूक नोंदवली आहे')}</h2>
       <p className="ref"><small>{t('Review reference', 'संदर्भ क्रमांक')}</small><strong>{inc.ref}</strong></p>
       <div className="disputed">
         <small>{t('Do not act on this suggestion', 'या सूचनेनुसार काही करू नका')}</small>
@@ -233,8 +211,8 @@ export function ReportReceipt({ id }: { id: CaseId }) {
       {inc.reason === undefined ? (
         <fieldset className="reason">
           <legend>{t('Tell the reviewer why (optional)', 'कारण सांगा (हवे असल्यास)')}</legend>
-          <div className="chips">
-            {REASONS.map(r => <button type="button" key={r.en} aria-pressed={reason === r[s.lang]} onClick={() => setReason(r[s.lang])}>{r[s.lang]}</button>)}
+          <div>
+            {REASONS.map(r => <label className="tick" key={r.en}><input type="radio" name={`why-${id}`} checked={reason === r[s.lang]} onChange={() => setReason(r[s.lang])} />{r[s.lang]}</label>)}
           </div>
           <label htmlFor={`why-${id}`}>{t('Or write it in your own words', 'किंवा तुमच्या शब्दांत लिहा')}</label>
           <input id={`why-${id}`} value={reason} onChange={e => setReason(e.target.value)} />
