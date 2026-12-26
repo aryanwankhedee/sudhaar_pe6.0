@@ -1,6 +1,6 @@
 # Product and safety test report
 
-Prototype version 4.2.0, tested on 27 December 2026.
+Prototype version 4.3.0, tested on 27 December 2026.
 
 ## Summary
 
@@ -10,7 +10,7 @@ Prototype version 4.2.0, tested on 27 December 2026.
 | Interface regression tests (`npm run test:regressions`) | 25 of 25 passed |
 | Click-through of every journey at 1366 × 768, 390 × 844 and 360 × 740 (`npm run test:ui`) | Passed, with no page errors, network requests or sideways scrolling |
 | Text contrast of at least 4.5 to 1 (3 to 1 for large text) at each step of those journeys | Passed |
-| Automated accessibility check (axe-core, WCAG 2.2 A and AA and best practice) of 12 pages and states, desktop and phone, in English | No problems found |
+| Automated accessibility check (axe-core, WCAG 2.2 A and AA and best practice) of 14 pages and states, desktop and phone, in English and Marathi | No problems found |
 | Main screens at the largest text size, on 390 and 360 pixel phones, in both languages | Passed, nothing cut off |
 | **Recovery from incorrect advice** | **Confirmed**, online and at a Seva Kendra |
 | **No automatic submission** | **Confirmed**. Sending a question and resubmitting an application each need the applicant's own confirmation |

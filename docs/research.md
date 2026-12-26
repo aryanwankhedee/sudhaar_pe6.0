@@ -55,7 +55,7 @@ These give a sense of volume. They do not say how many were returned for correct
 | India's own design system asks for resizable text, strong contrast and several languages | [UX4G accessibility](https://www.ux4g.gov.in/foundations/accessibility) | *Text size* menu, stronger contrast, English and Marathi throughout |
 | In a Bengaluru test of mobile banking, none of 20 people with low literacy finished the task on a text screen, 13 of 18 did by voice and all 20 did with pictures | [Medhi and others, ACM Transactions on Computer-Human Interaction, 2011 (PDF)](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/ToCHI2711_Medhi.pdf) | Drawn examples of a good and a bad photo, *Listen* beside each remark, and the Seva Kendra route |
 
-Sudhaar does not copy the look of Aaple Sarkar or of these systems.
+The portal pages around Sudhaar follow the published process, not the look of Aaple Sarkar. No emblem, logo, photo or sign-in form is used, and a line at the top of every page says that it is not the official portal.
 
 ## Not known
 

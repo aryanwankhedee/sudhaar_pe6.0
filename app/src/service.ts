@@ -39,4 +39,5 @@ export const INCOME_NOTE: L = {
   en: 'The department’s checklist does not name any income proof. It only asks for a self-declaration and “any other document apart from the above listed”. So when a remark about income proof is vague, only the officer can say what is needed.',
   mr: 'विभागाच्या यादीत उत्पन्नाच्या पुराव्याचे नाव दिलेले नाही. त्यात फक्त स्वघोषणापत्र आणि “वर दिलेल्यांव्यतिरिक्त इतर कोणतेही कागदपत्र” असे म्हटले आहे. म्हणून उत्पन्नाच्या पुराव्याबद्दलचा शेरा अस्पष्ट असेल तर नेमके काय हवे ते फक्त अधिकारीच सांगू शकतात.',
 }
+export const PORTAL = 'https://aaplesarkar.mahaonline.gov.in'
 export const HELPLINE = '1800 120 8040'

@@ -43,7 +43,7 @@ const file = join(tmpdir(), 'sample-page.png'); writeFileSync(file, await (await
 
 for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].filter(x => !process.argv[3] || x[2] === process.argv[3])) {
   await p.setViewport({ width: w, height: h, isMobile: tag !== 'd', hasTouch: tag !== 'd' })
-  const shot = async (n, full = true) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) errs.push(`${tag} ${n} overflow ${over}`); for (const f of await p.evaluate(faint)) errs.push(`${tag} ${n} contrast ${f}`); await p.screenshot({ path: `${out}/${tag}-${n}.jpg`, type: 'jpeg', quality: 80, fullPage: full }) }
+  const shot = async (n, full = true) => { const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) errs.push(`${tag} ${n} overflow ${over}`); for (const f of await p.evaluate(faint)) errs.push(`${tag} ${n} contrast ${f}`); if (full) await p.evaluate(() => scrollTo(0, 0)); await p.screenshot({ path: `${out}/${tag}-${n}.jpg`, type: 'jpeg', quality: 80, fullPage: full }) }
   const looks = async () => { for (let i = 0; i < 5; i++) await click('#look-yes') }
   const attach = async () => { const i = await p.waitForSelector('#file'); await i.uploadFile(file); await p.waitForSelector('.photo-check img'); await wait() }
   const confirm = async () => { await click('[id^=same-]'); await click('[id^=match-]'); await click('#resubmit') }
@@ -51,7 +51,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
 
   // 1. Opens with three examples. The answer builds up beside the remark: an unclear remark, checks before asking, an exact answer, certificate issued.
   if ((await p.$$('[data-case]')).length !== 3) errs.push('not three examples')
-  await shot('01-home'); await type('#add-remark', 'Income proof ins'); await shot('01-home-complete', false); await p.$eval('#add-remark', e => e.select()); await p.keyboard.press('Backspace'); await wait(600); await click('#add-go'); await shot('02-home-error')
+  await shot('01-home'); await click('#to-add'); await shot('01-add'); await type('#add-remark', 'Income proof ins'); await shot('01-home-complete', false); await p.$eval('#add-remark', e => e.select()); await p.keyboard.press('Backspace'); await wait(600); await click('#add-go'); await shot('02-home-error')
   await type('#add-remark', 'Bottom edge cut off. Send the full page.'); await wait(700); await has('Upload a copy that shows the full page'); await shot('03-home-clear'); await p.$eval('#add-remark', e => e.select()); await type('#add-remark', 'C07: Attachment needs correction'); await wait(700); await has('No advice is shown'); await shot('04-home-withheld')
   await p.$eval('#add-remark', e => e.select()); await type('#add-remark', 'date not vailed'); await type('#add-ref', 'TEST-0001'); await click('details.more summary'); await p.select('#add-desk', '1')
   await date('#add-applied', -18); await date('#add-returned', -2); await date('#add-need', 6); await type('#add-for', 'College admission'); await wait(700); await click('#live-found-0'); await shot('05-home-unclear'); await click('#add-go')
@@ -66,10 +66,10 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await queue('TEST-0001'); await click('#return-again'); await click('#r-full'); await shot('22-office-return'); await click('#send-reply')
   await open('TEST-0001'); await has('full page'); await shot('23-returned-again'); await click('#to-correct'); await attach(); await looks(); await confirm()
   await queue('TEST-0001'); await click('#accept'); await queue('TEST-0001'); await click('#accept'); await go('home'); await shot('24-list'); await text('TEST-0001'); await has('certificate is issued'); await shot('25-issued')
-  await click('[data-nav=help]'); await has('First appeal'); await shot('26-help'); await click('[data-nav=how]'); await shot('27-how')
+  await click('[data-nav=help]'); await has('First appeal'); await shot('26-help'); await go('home'); await click('[data-nav=how]'); await shot('27-how')
 
   // 2. A wrong entry in the form, in Marathi.
-  await lang(1); await shot('28-how-mr'); await go('home'); await shot('29-home-mr'); await type('#add-remark', 'नाव जुळत नाही.'); await p.select('#add-field', 'form_entry'); await type('#add-ref', 'TEST-0002'); await wait(700); await shot('30-home-typed-mr'); await click('#add-go'); await click('#found-0'); await shot('32-entry-mr')
+  await lang(1); await shot('28-how-mr'); await go('home'); await shot('29-home-mr'); await click('#to-add'); await type('#add-remark', 'नाव जुळत नाही.'); await p.select('#add-field', 'form_entry'); await type('#add-ref', 'TEST-0002'); await wait(700); await shot('30-home-typed-mr'); await click('#add-go'); await click('#found-0'); await shot('32-entry-mr')
   await click('#to-ask'); await click('#send-question'); await click('#confirm-send'); await queue('TEST-0002'); await click('#r-entry'); await type('#r-detail', 'अर्जदाराचे नाव'); await shot('33-office-mr'); await click('#send-reply')
   await open('TEST-0002'); await click('#to-correct'); await type('#fix-value', 'नमुना नाव'); await click('[id^=match-]'); await shot('34-fix-mr'); await click('#resubmit'); await shot('35-fixed-mr')
 
@@ -81,7 +81,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await lang(0)
 
   // 4. Example applications, including the wrong suggestion and its recovery.
-  const add = async (ref, remark) => { await go('home'); await type('#add-remark', remark); await type('#add-ref', ref); await wait(600); await click('#add-go') }
+  const add = async (ref, remark) => { await go('home'); await click('#to-add'); await type('#add-remark', remark); await type('#add-ref', ref); await wait(600); await click('#add-go') }
   await go('home'); await shot('44-examples')
   await add('TEST-0011', 'C01: Unreadable scan'); await shot('45-code'); await add('TEST-0012', 'Bottom edge cut off. Send the full page.'); await shot('46-clear')
   await add('TEST-0013', 'C07: Attachment needs correction'); await has('cannot verify'); await shot('48-withheld'); await add('TEST-0014', 'Bottom of 7/12 cut and not signed by talathi'); await has('Talathi’s signature'); await shot('46b-two-problems')
@@ -94,14 +94,14 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   for (let i = 0; i < 6; i++) { await add(`TEST-010${i}`, 'not clear view.'); await click('#to-ask'); await click('#send-question'); await click('#confirm-send'); await queue(`TEST-010${i}`); await click('#r-readable'); await click('#send-reply') }
   await go('console'); await click('#tab-remarks'); await shot('55-remarks'); if (!(await p.$('#draft-rule'))) await click('[data-remark="not clear view"]'); await click('#draft-rule'); await click('#try-rule'); await has('60 of 60'); await shot('56-rule-tested'); if (!(await p.$eval('#approve-rule', e => e.disabled))) errs.push('a rule could be approved without a source')
   await type('#rule-source', 'Test circular 1'); await click('#approve-rule'); await has('is live'); await shot('57-rule-live')
-  await go('home'); await type('#add-remark', 'not clear view'); await type('#add-ref', 'TEST-0004'); await wait(500); await has('Upload a readable copy'); await click('#add-go'); await has('Upload a readable copy'); if (await p.$('#to-ask')) errs.push('learned rule still asks'); await shot('58-rule-used')
+  await go('home'); await click('#to-add'); await type('#add-remark', 'not clear view'); await type('#add-ref', 'TEST-0004'); await wait(500); await has('Upload a readable copy'); await click('#add-go'); await has('Upload a readable copy'); if (await p.$('#to-ask')) errs.push('learned rule still asks'); await shot('58-rule-used')
   await go('console'); await click('#tab-rules'); await shot('59-rules'); await click('#tab-checks'); await shot('60-checks'); await click('#tab-tests'); await shot('61-tests', false); await click('#real-set'); await shot('62-real', false); await click('#reader-set'); await shot('63-reader')
 
   // 6. Both sides at once, larger text and strong contrast.
   if (tag === 'd') {
     await go('together'); await p.$eval('.phone-body [data-section], .phone-body .brand', e => e.click()); await wait(); await shot('64-together', false)
     const phone = s => click('.phone-body ' + s), staff = s => click('.monitor-body ' + s)
-    await type('.phone-body #add-remark', 'Sign not present'); await type('.phone-body #add-ref', 'TEST-0005'); await phone('#add-go'); await phone('#to-ask'); await phone('#send-question'); await phone('#confirm-send')
+    await phone('#to-add'); await type('.phone-body #add-remark', 'Sign not present'); await type('.phone-body #add-ref', 'TEST-0005'); await phone('#add-go'); await phone('#to-ask'); await phone('#send-question'); await phone('#confirm-send')
     await shot('65-together-sent', false); if (!(await p.$('.monitor-body #fresh'))) errs.push('the question did not arrive on the staff side'); await staff('#r-document'); await type('.monitor-body #r-detail', 'Form 16'); await staff('#send-reply'); await wait(300); if (!(await p.$eval('.phone-body', e => e.innerText)).includes('Form 16')) errs.push('the reply did not reach the phone'); await shot('66-together-reply', false)
   }
   await go('home'); await click('#display'); await click('#size-130'); await click('#contrast'); await click('#display'); await shot('67-large-strong'); await go('office'); await shot('68-large-office', false); await go('home'); await text('TEST-0004'); await shot('69-large-application')

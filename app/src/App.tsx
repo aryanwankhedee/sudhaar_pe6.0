@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore, useT, withOffice, type Route } from './store'
+import { PORTAL } from './service'
 import { isExample } from './engine/cases'
 import type { CaseId } from './engine/types'
-import { LangSwitch, useVoice } from './ui'
-import { Ask, Correct, Home, MyApplication, Slip } from './screens/Applicant'
+import { LangSwitch, PortalName, useVoice } from './ui'
+import { Add, Ask, Correct, Home, MyApplication, Slip } from './screens/Applicant'
 import { Assisted } from './screens/Assisted'
 import { Console } from './screens/Console'
 import { Help } from './screens/Help'
@@ -17,25 +18,25 @@ function SlipPage({ id }: { id: CaseId }) {
   return <div className="wrap page-body"><Slip id={id} back={() => go({ t: 'go', route: 'application' })} /></div>
 }
 const onCase = (r: Route): r is keyof typeof CASE => r in CASE
-const APPLICANT: Route[] = ['home', 'help', 'how', 'application', 'ask', 'correct', 'slip']
+const APPLICANT: Route[] = ['home', 'add', 'help', 'how', 'application', 'ask', 'correct', 'slip']
 
 /** Everything an applicant can open. Used as the main site and as the phone in the side-by-side view. */
 export function Applicant() {
   const { s, do: go } = useStore(), t = useT()
   const id = s.scenario && s.cases[s.scenario] ? s.scenario : null
   const Case = onCase(s.route) && id ? CASE[s.route] : undefined
-  const nav: [Route, string, string][] = [['home', t('Applications', 'अर्ज'), t('Applications', 'अर्ज')], ['how', t('How it decides', 'निर्णय कसा होतो'), t('How', 'कसे')], ['help', t('Help and your rights', 'मदत आणि तुमचे हक्क'), t('Help', 'मदत')]]
+  const nav: [Route, string][] = [['home', t('My applications', 'माझे अर्ज')], ['help', t('Help and your rights', 'मदत आणि तुमचे हक्क')]]
   return (
     <>
       <header className="top">
         <div className="wrap">
-          <button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><span lang="mr">सुधार</span> Sudhaar</button>
-          <nav aria-label={t('Main', 'मुख्य')}>{nav.map(([r, long, short]) => <button type="button" key={r} data-nav={r} aria-current={s.route === r || (r === 'home' && s.route !== 'how' && s.route !== 'help') ? 'page' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{long}</span><span className="short">{short}</span></button>)}</nav>
+          <button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><PortalName /></button>
+          <nav aria-label={t('Main', 'मुख्य')}>{nav.map(([r, label]) => <button type="button" key={r} data-nav={r} aria-current={s.route === r || (r === 'home' && s.route !== 'how' && s.route !== 'help') ? 'page' : undefined} onClick={() => go({ t: 'go', route: r })}>{label}</button>)}</nav>
           <LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} />
         </div>
       </header>
       <div key={s.route + s.scenario} className="arrive">
-        {Case && id ? <Case id={id} /> : s.route === 'help' ? <Help /> : s.route === 'how' ? <How /> : <Home />}
+        {Case && id ? <Case id={id} /> : s.route === 'help' ? <Help /> : s.route === 'how' ? <How /> : s.route === 'add' ? <Add /> : <Home />}
       </div>
     </>
   )
@@ -102,6 +103,7 @@ export default function App() {
   return (
     <div className={`app ${look.strong ? 'strong-contrast' : ''}`} style={{ zoom: look.size }}>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.focus() }}>{t('Skip to content', 'मजकुराकडे जा')}</a>
+      <aside className="notice-line" aria-label={t('About this page', 'या पानाबद्दल')}><span>{t('A proposal for Aaple Sarkar. Not the official portal.', 'आपले सरकारसाठीचा प्रस्ताव. हे अधिकृत पोर्टल नाही.')}</span></aside>
       <nav className="sections" aria-label={t('Sections', 'विभाग')}>
         <div className={`wrap ${applicant || s.route === 'assisted' ? '' : 'wide'}`}>
           {sections.map(([r, on, l, short]) => <button type="button" key={r} data-section={r} className={short ? undefined : 'duo'} aria-label={l} aria-current={on ? 'true' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{l}</span><span className="short">{short}</span></button>)}
@@ -111,7 +113,7 @@ export default function App() {
       <main id="main" ref={main} tabIndex={-1} key={applicant ? 'applicant' : s.route}>
         {applicant ? <Applicant /> : s.route === 'together' ? <Together /> : (
           <>
-            <header className="top slim"><div className={`wrap ${s.route === 'assisted' ? '' : 'wide'}`}><button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><span lang="mr">सुधार</span> Sudhaar</button><LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} /></div></header>
+            <header className="top slim"><div className={`wrap ${s.route === 'assisted' ? '' : 'wide'}`}><button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><PortalName /></button><LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} /></div></header>
             {s.route === 'console' && s.lang === 'mr' && <p className="wrap staff-note">हा कर्मचारी विभाग सध्या फक्त इंग्रजीत आहे.</p>}
             {s.route === 'assisted' ? <Assisted /> : s.route === 'office' ? <Office /> : <Console />}
           </>
@@ -119,9 +121,10 @@ export default function App() {
       </main>
       {s.route !== 'together' && <footer>
         <div className={`wrap ${applicant || s.route === 'assisted' ? '' : 'wide'}`}>
-          <p>{t('Sudhaar is an independent proposal. It is not a Government of Maharashtra service and is not connected to Aaple Sarkar. The department has not issued its correction rules.', 'सुधार हा एक स्वतंत्र प्रस्ताव आहे. ही महाराष्ट्र शासनाची सेवा नाही आणि आपले सरकार पोर्टलशी जोडलेली नाही. दुरुस्तीचे नियम विभागाने जारी केलेले नाहीत.')}</p>
+          <p>{t('A team’s proposal for how Sudhaar would work inside Aaple Sarkar. It is not a Government of Maharashtra service and is not connected to the live portal. The department has not issued its correction rules.', 'सुधार आपले सरकारमध्ये कसे काम करेल याचा हा एका गटाचा प्रस्ताव आहे. ही महाराष्ट्र शासनाची सेवा नाही आणि प्रत्यक्ष पोर्टलशी जोडलेली नाही. दुरुस्तीचे नियम विभागाने जारी केलेले नाहीत.')}</p>
           <p>{t('What you enter stays in this browser tab and is cleared when you close it. No application, file or SMS leaves this page.', 'तुम्ही भरलेली माहिती फक्त या ब्राउझर टॅबमध्ये राहते आणि टॅब बंद केल्यावर पुसली जाते. इथून कोणताही अर्ज, फाइल किंवा SMS बाहेर जात नाही.')}</p>
           <div className="foot-links">
+            <a href={PORTAL} target="_blank" rel="noreferrer">{t('Go to the official portal', 'अधिकृत पोर्टलवर जा')}</a>
             <button type="button" id="examples" onClick={() => go({ t: 'examples', on: !s.examples })}>{s.examples ? t('Remove the examples', 'नमुना अर्ज काढा') : t('Show examples', 'नमुना अर्ज दाखवा')}</button>
             {own && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear what I entered', 'मी भरलेली माहिती पुसा')}</button>}
           </div>

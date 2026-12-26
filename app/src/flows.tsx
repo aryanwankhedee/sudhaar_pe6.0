@@ -4,7 +4,7 @@ import { deskName, directOf, isDocument, isExample } from './engine/cases'
 import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
-import { AiCard, Btn, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
+import { AiCard, Btn, SudhaarName, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
 import { HOW_TO, PROBLEMS } from './reader/problems'
 import { withFindings } from './reader/compose'
 import { Confetti, Fly, PagePicture } from './art'
@@ -281,7 +281,7 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
   )
 }
 
-export const Sent = ({ id }: { id: CaseId }) => {
+export const Sent = ({ id, named }: { id: CaseId; named?: boolean }) => {
   const { s } = useStore(), t = useT(), { sent: q, earlier } = s.cases[id], show = useRead()
   if (!q && !earlier.length) return null
   const asked = q && show(q.text)
@@ -299,7 +299,7 @@ export const Sent = ({ id }: { id: CaseId }) => {
         </details>
       )}
       {q && <section className="sent">
-        <header><span>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}</span><small>{q.at}</small></header>
+        <header><span>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}</span><small>{q.at}</small>{named && <SudhaarName />}</header>
         <p lang={asked!.lang}>“{asked!.text}”</p>
         <Origin shown={asked!} text={q.text} />
       </section>}

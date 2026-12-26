@@ -1,6 +1,6 @@
 # Sudhaar सुधार
 
-Sudhaar helps people correct income certificate applications that come back on Maharashtra's Aaple Sarkar portal with a remark they cannot act on.
+Sudhaar is a proposed addition to Maharashtra's Aaple Sarkar portal. It helps people correct income certificate applications that come back with a remark they cannot act on, inside the returned application itself.
 
 - If the fix is clear and an approved rule supports it, Sudhaar shows it.
 - If the remark is unclear, it helps the applicant ask the officer.
@@ -8,7 +8,7 @@ Sudhaar helps people correct income certificate applications that come back on M
 
 The applicant always makes the final choice, and only the Revenue Department decides eligibility and approval.
 
-> **Working prototype.** It is an independent proposal, not an official government service, and it is not connected to Aaple Sarkar. The correction rules have not been issued by the department. Everything typed stays in the browser tab.
+> **Working prototype.** It shows how Sudhaar would work inside Aaple Sarkar. It is a team's proposal, not the official portal, and it is not connected to it. The portal around Sudhaar is our own plain design: it uses no emblem, logo or sign-in form. The correction rules have not been issued by the department. Everything typed stays in the browser tab.
 
 ![Home screen](docs/screenshots/01-home.jpg)
 
@@ -22,12 +22,14 @@ Three made-up examples are there when it opens. Use made-up details, not a real 
 
 **One full round, on one screen:** press *Side by side*. The applicant's phone is on the left and the staff screen on the right.
 
-1. On the phone, type `date not vailed`, a real misspelt remark. The rest of a common remark shows faintly as you type, and Tab or a tap accepts it. The answer opens under it. Give any application number and continue.
+1. On the phone, open **IC-103**. The officer's remark is already on the application, and Sudhaar opens under it.
 2. Sudhaar writes one short question and lists three things that may be true of the document. Tick one, and the question is rewritten around it. Send it.
 3. The question arrives on the staff screen. Type a rough reply such as `old proof` and see the warning. Then pick *A different or extra document* and name it. The AI words the message from that choice, and the officer can change it. Send it. The answer appears on the phone.
 4. Attach a photo and answer the five questions about it, then confirm and resubmit. The office can return it again, or accept it at each desk until the certificate is issued.
 
-**A repeated answer becomes a rule:** when officers give the same answer to one remark at least six times, *Review team* can draft a rule from it. To see this, enter and answer six applications with the remark `not clear view.` Draft a rule from it, run the tests, name the order it rests on and approve it. The next applicant with that remark sees the instruction without asking.
+**A repeated answer becomes a rule:** when officers give the same answer to one remark at least six times, *Review team* can draft a rule from it. To see this, add and answer six applications with the remark `not clear view.` Draft a rule from it, run the tests, name the order it rests on and approve it. The next applicant with that remark sees the instruction without asking.
+
+**Any other remark:** press *Add an application* under the list. The rest of a common remark shows faintly as you type, and Tab or a tap accepts it. The answer opens beside it.
 
 | Try this remark | What happens |
 |---|---|

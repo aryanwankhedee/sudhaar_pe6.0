@@ -106,7 +106,7 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
         {c.needFor && <div><dt>{t('For', 'यासाठी')}</dt><dd>{short(c.needFor)}</dd></div>}
       </dl>
       <Officer text={c.remark} toggle={false} />
-      <Sent id={c.id} />
+      <Sent id={c.id} named />
       {c.reply && <Officer text={c.reply.text} kind="reply" at={c.reply.at} />}
       {c.stage === 'sent' && (
         <ReplyForm key={c.id} c={c} title={t('Your reply', 'तुमचे उत्तर')} button={t('Send the reply', 'उत्तर पाठवा')}
@@ -185,7 +185,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
         {choice && choice !== 'own' && (drafted || edit !== undefined) && (
           <div className="fix wording">
             <label htmlFor="r-draft">{t('Message to the applicant', 'अर्जदारासाठी संदेश')}</label>
-            <p className="origin"><b>{edit === undefined || edit === drafted?.text.text ? t('Worded by AI from your choice.', 'तुमच्या निवडीवरून AI ने शब्द मांडले.') : t('Your wording.', 'तुमचे शब्द.')}</b> {t('Change anything.', 'हवे ते बदला.')}</p>
+            <p className="origin"><b>{edit === undefined || edit === drafted?.text.text ? t('Worded by Sudhaar’s AI from your choice.', 'तुमच्या निवडीवरून सुधारच्या AI ने शब्द मांडले.') : t('Your wording.', 'तुमचे शब्द.')}</b> {t('Change anything.', 'हवे ते बदला.')}</p>
             <textarea id="r-draft" rows={3} maxLength={600} value={edit ?? drafted?.text.text ?? ''} onChange={e => setEdit(e.target.value)} />
           </div>
         )}

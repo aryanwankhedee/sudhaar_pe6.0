@@ -16,7 +16,7 @@ async function test(name, run) {
     /** Opens one of the three examples, or an application entered before. */
     open: async v => { await h.go('home'); await h.id(`[data-case=${v}]`) },
     /** Enters an application of one's own. */
-    add: async (ref, remark, field = 'income_proof') => { await h.go('home'); await p.type('#add-remark', remark); await p.select('#add-field', field); await p.type('#add-ref', ref); await h.id('#add-go') },
+    add: async (ref, remark, field = 'income_proof') => { await h.go('add'); await p.type('#add-remark', remark); await p.select('#add-field', field); await p.type('#add-ref', ref); await h.id('#add-go') },
     kendra: async v => { await h.go('home'); await h.go('assisted'); if (await h.has('#next-applicant')) await h.id('#next-applicant'); await h.id(`[data-open=${v}]`); await h.id('#consent-yes') },
     /** The tehsil office sends the reply that is ready in the form, or one picked line. */
     reply: async (v, choice) => { await h.go('office'); await h.id(`[data-queue=${v}]`); if (choice) await h.id('#r-' + choice); if (choice !== 'own') await h.id('#send-reply') },
@@ -94,11 +94,11 @@ await Promise.all([
   }),
   test('Works inside a sandboxed frame', async h => {
     const frame = await h.p.evaluateHandle(async src => { const f = document.createElement('iframe'); f.sandbox = 'allow-scripts'; f.srcdoc = src; f.width = 1200; f.height = 700; document.body.append(f); await new Promise(r => { f.onload = r }); return f }, (await import('node:fs')).readFileSync(new URL(page), 'utf8'))
-    const f = await frame.contentFrame(); await f.waitForSelector('.home'); const press = async q => { await f.waitForSelector(q); await f.$eval(q, e => e.click()); await wait() }; await f.type('#add-remark', 'Not proper'); await f.type('#add-ref', 'F-1'); await press('#add-go'); ok((await f.$eval('main', e => e.innerText)).includes('Application F-1'), 'own application in frame'); await f.$eval('[data-section=home]', e => e.click()); await wait(); await f.$eval('[data-case=seeded]', e => e.click()); await wait()
+    const f = await frame.contentFrame(); await f.waitForSelector('.home'); const press = async q => { await f.waitForSelector(q); await f.$eval(q, e => e.click()); await wait() }; await press('#to-add'); await f.type('#add-remark', 'Not proper'); await f.type('#add-ref', 'F-1'); await press('#add-go'); ok((await f.$eval('main', e => e.innerText)).includes('Application F-1'), 'own application in frame'); await f.$eval('[data-section=home]', e => e.click()); await wait(); await f.$eval('[data-case=seeded]', e => e.click()); await wait()
     ok((await f.$eval('main', e => e.innerText)).includes('Did the officer ask for this'), 'frame')
   }),
   test('First page: the answer follows the typing, and the part of the application is picked from the words', async h => {
-    const live = () => h.p.$eval('#live', e => e.dataset.kind + ' ' + e.innerText); ok(!(await h.has('#live')), 'answer before typing')
+    const live = () => h.p.$eval('#live', e => e.dataset.kind + ' ' + e.innerText); await h.go('add'); ok(!(await h.has('#live')), 'answer before typing')
     await h.p.type('#add-remark', 'Bottom edge cut off. Send the full page.'); await wait(650); ok(/^(rule|explain)/.test(await live()), await live())
     await h.p.$eval('#add-remark', e => e.select()); await h.p.type('#add-remark', 'Address proof not accepted'); await wait(650); ok((await live()).startsWith('ask') && (await h.p.$eval('#add-field', e => e.value)) === 'address_proof', await live())
     await h.p.select('#add-field', 'age_proof'); await h.p.$eval('#add-remark', e => e.select()); await h.p.type('#add-remark', 'income date not vailed'); await wait(650)
@@ -107,7 +107,7 @@ await Promise.all([
   }),
   test('Autocomplete: Tab accepts, Escape closes, and Tab then moves on', async h => {
     const v = () => h.p.$eval('#add-remark', e => e.value), ghost = () => h.p.$eval('.ghost-text', e => e.querySelector('b')?.firstChild.textContent ?? '')
-    await h.p.focus('#add-remark'); await h.p.keyboard.type('bottom ed'); await wait(); ok((await ghost()).startsWith('ge cut off'), await ghost()); await h.p.keyboard.press('Tab'); await wait(); ok((await v()) === 'bottom edge cut off. Send the full page.', await v())
+    await h.go('add'); await h.p.focus('#add-remark'); await h.p.keyboard.type('bottom ed'); await wait(); ok((await ghost()).startsWith('ge cut off'), await ghost()); await h.p.keyboard.press('Tab'); await wait(); ok((await v()) === 'bottom edge cut off. Send the full page.', await v())
     ok((await h.focus()).tag === 'TEXTAREA', 'focus left'); await h.p.keyboard.press('Tab'); await wait(); ok((await h.focus()).tag === 'SELECT', 'Tab is trapped')
     await h.p.$eval('#add-remark', e => { e.focus(); e.select() }); await h.p.keyboard.type('नाव'); await wait(); ok((await ghost()).length > 2, 'no Marathi'); await h.p.keyboard.press('Escape'); await wait(); ok(!(await ghost()), 'not closed'); await h.p.keyboard.press('Tab'); await wait(); ok((await v()) === 'नाव', 'accepted after Escape')
     await h.p.$eval('#add-remark', e => { e.focus(); e.select() }); await h.p.keyboard.type('Talathi rep'); await wait(); await h.p.click('.ghost-text b'); await wait(); ok(/^Talathi report /.test(await v()), 'click: ' + await v())
@@ -126,7 +126,7 @@ await Promise.all([
     const v = await h.p.$eval('.editor textarea', e => e.value); ok(v.includes('MINE') && v.includes('validity'), v)
   }),
   test('First page: a tick rewrites the question and is carried into the application', async h => {
-    const q = () => h.p.$eval('#live-question', e => e.innerText); await h.p.type('#add-remark', 'Sign not present'); await wait(650); ok(!(await q()).includes('no signature'), await q())
+    const q = () => h.p.$eval('#live-question', e => e.innerText); await h.go('add'); await h.p.type('#add-remark', 'Sign not present'); await wait(650); ok(!(await q()).includes('no signature'), await q())
     await h.id('#live-found-0'); ok((await q()) === 'My self-declaration has no signature. Should I sign it and send it again?', await q()); await h.p.type('#add-ref', 'T-40'); await h.id('#add-go'); ok(await h.p.$eval('#found-0', e => e.checked), 'tick lost')
   }),
   test('Office: rough words are finished from the officer’s own choice, and can be changed', async h => {
@@ -142,7 +142,7 @@ await Promise.all([
   }),
   test('Side by side: a question typed on the phone arrives on the staff screen, and the page does not grow', async h => {
     await h.go('together'); await h.p.evaluate(() => 0); const P = s => h.id('.phone-body ' + s)
-    await h.p.type('.phone-body #add-remark', 'Not proper'); await h.p.type('.phone-body #add-ref', 'T-22'); for (const q of ['#add-go', '#to-ask', '#send-question', '#confirm-send']) await P(q)
+    await h.id('.phone-body #to-add'); await h.p.type('.phone-body #add-remark', 'Not proper'); await h.p.type('.phone-body #add-ref', 'T-22'); for (const q of ['#add-go', '#to-ask', '#send-question', '#confirm-send']) await P(q)
     ok((await h.p.$eval('.monitor-body', e => e.innerText)).includes('T-22'), 'did not arrive'); ok(await h.p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'page scrolls')
   }),
 ])

@@ -4,7 +4,7 @@ import { deskName, directOf, isExample } from '../engine/cases'
 import { TODAY } from '../engine/rules'
 import { Sky } from '../art'
 import { Check } from './Check'
-import { Btn, KeyDates, Notice, Officer, Origin, Tag, Timeline, Tracker, fmt, nextStep, useRead } from '../ui'
+import { Btn, SudhaarName, SudhaarPanel, KeyDates, Notice, Officer, Origin, Tag, Timeline, Tracker, fmt, nextStep, useRead } from '../ui'
 import { draftFor, Correction, Guidance, Issued, Question, Receipt, type Nav } from '../flows'
 
 export function useNav(id: CaseId): Nav {
@@ -25,15 +25,15 @@ export function Status({ c }: { c: Application }) {
   return <Tag tone="rose">{t('Returned for correction', 'दुरुस्तीसाठी परत आला आहे')}</Tag>
 }
 
-/** The band at the top of every application page: which application, what to do now, and where it is. */
-const Head = ({ title, more, id }: { title: string; more?: string; id: CaseId }) => {
+/** The top of every application page, as the portal shows it: which application, its status and where it is. */
+const Head = ({ title, more, id }: { title?: string; more?: string; id: CaseId }) => {
   const { s, do: go } = useStore(), t = useT(), c = s.cases[id], main = s.route === 'application'
   return (
     <div className="band">
       <div className="wrap">
-        <button type="button" className="back" onClick={() => go({ t: 'go', route: main ? 'home' : 'application' })}>{main ? t('All applications', 'सर्व अर्ज') : t(`Back to application ${c.ref}`, `अर्ज ${c.ref} कडे परत`)}</button>
+        <button type="button" className="back" onClick={() => go({ t: 'go', route: main ? 'home' : 'application' })}>{main ? t('My applications', 'माझे अर्ज') : t(`Back to application ${c.ref}`, `अर्ज ${c.ref} कडे परत`)}</button>
+        <h1>{title ?? t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</h1>
         <p className="which-app">{t(`Application ${c.ref}`, `अर्ज ${c.ref}`)} <Status c={c} /></p>
-        <h1>{title}</h1>
         {more && <p className="lead">{more}</p>}
         {main && <Tracker c={c} />}
       </div>
@@ -41,49 +41,62 @@ const Head = ({ title, more, id }: { title: string; more?: string; id: CaseId })
   )
 }
 
+/** The portal's own list. Sudhaar shows itself only on an application that was sent back. */
 export function Home() {
   const { s, do: go } = useStore(), t = useT(), show = useRead()
-  const mine = Object.values(s.cases).filter(c => c.via === 'online' || isExample(c.id)).reverse(), only = mine.every(c => isExample(c.id))
+  const mine = Object.values(s.cases).filter(c => c.via === 'online' || isExample(c.id)).reverse()
+  const back = mine.filter(c => c.stage === 'returned' || c.stage === 'replied').length
   return (
     <div className="home">
       <div className="hero">
         <Sky />
         <div className="wrap">
-          <h1>{t('Income certificate application sent back?', 'उत्पन्न प्रमाणपत्राचा अर्ज परत आला?')}</h1>
-          <p>{t('Copy the officer’s remark to see what to correct, or what to ask.', 'अधिकाऱ्याचा शेरा लिहा. काय दुरुस्त करायचे किंवा काय विचारायचे ते दिसेल.')}</p>
+          <h1>{t('My applications', 'माझे अर्ज')}</h1>
+          <p>{back > 1 ? t(`${back} applications need you.`, `${back} अर्जांवर तुम्हाला काही करायचे आहे.`) : back ? t('One application needs you.', 'एका अर्जावर तुम्हाला काही करायचे आहे.') : t('Nothing needs you right now.', 'सध्या तुम्हाला काहीही करायचे नाही.')}</p>
         </div>
       </div>
-      <div className="wrap lift"><Check /></div>
+      <div className="wrap lift">
+        <div className="sheet-card">
+          {mine.length > 0 ? <ul className="list" id="mine">
+            {mine.map(c => (
+              <li key={c.id}>
+                <button type="button" data-case={c.id} onClick={() => go({ t: 'scenario', id: c.id })}>
+                  <span className="which"><b>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</b><small>{c.ref}</small></span>
+                  <span className="what"><Status c={c} /><q>{(o => show(o.text, o.reading).text)(c.reply?.text ?? c.remark)}</q></span>
+                  <span className="todo">{c.stage !== 'resubmitted' && c.stage !== 'issued' && <SudhaarName />}<b>{nextStep(c, outcomeFor(s, c.id), t).title}</b></span>
+                </button>
+              </li>
+            ))}
+          </ul> : <p className="none">{t('No applications here yet.', 'इथे अजून एकही अर्ज नाही.')}</p>}
+          <div className="under-list">
+            {s.cases.seeded?.stage === 'returned' && <p className="fine">{t('These are examples. IC-105 has wrong advice on purpose, to show how to report it.', 'हे नमुना अर्ज आहेत. चूक कशी कळवायची हे दाखवण्यासाठी IC-105 मध्ये मुद्दाम चुकीची सूचना आहे.')}</p>}
+            <Btn kind="plain" id="to-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add an application', 'अर्ज जोडा')}</Btn>
+          </div>
+        </div>
+      </div>
       <div className="wrap page-body">
-        {mine.length > 0 && (
-          <section className="block" id="mine">
-            <h2>{only ? t('Examples', 'नमुना अर्ज') : t('Your applications', 'तुमचे अर्ज')}</h2>
-            {s.cases.seeded?.stage === 'returned' && <p className="fine">{t('IC-105 carries wrong advice on purpose, to show how to report it.', 'चूक कशी कळवायची हे दाखवण्यासाठी IC-105 मध्ये मुद्दाम चुकीची सूचना आहे.')}</p>}
-            <ul className="list">
-              {mine.map(c => (
-                <li key={c.id}>
-                  <button type="button" data-case={c.id} onClick={() => go({ t: 'scenario', id: c.id })}>
-                    <span className="which"><b>{c.ref}</b><small>{c.proofType[s.lang]}</small></span>
-                    <span className="todo"><b>{nextStep(c, outcomeFor(s, c.id), t).title}</b><q>{(o => show(o.text, o.reading).text)(c.reply?.text ?? c.remark)}</q></span>
-                    <Status c={c} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <section className="block">
-          <h2>{t('Who checks your application', 'तुमचा अर्ज कोण तपासते')}</h2>
-          <p>{t('Three desks at the tehsil office check the form, attachments and payment. Any of them can send it back with a remark. You correct it and it goes back for review.', 'तहसील कार्यालयातील तीन अधिकारी अर्ज, कागदपत्रे आणि शुल्क तपासतात. त्यांपैकी कोणीही शेरा देऊन अर्ज परत पाठवू शकते. तुम्ही दुरुस्ती केल्यावर तो पुन्हा तपासला जातो.')}</p>
-          <Tracker />
-        </section>
         <section className="block columns3">
-          <div><h3>{t('Can’t do this alone?', 'एकट्याने जमत नाही?')}</h3><p>{t('A Seva Kendra operator can read the remark aloud and, with your permission, send your question.', 'सेवा केंद्रातील ऑपरेटर शेरा वाचून दाखवू शकतात आणि तुमच्या परवानगीने प्रश्न पाठवू शकतात.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'assisted' })}>{t('Seva Kendra', 'सेवा केंद्र')}</button></div>
-          <div><h3>{t('Taking too long?', 'खूप वेळ लागतोय?')}</h3><p>{t('The notified time is 15 days from a complete application. If it passes without a decision, you can appeal.', 'पूर्ण अर्ज मिळाल्यापासून 15 दिवसांची मुदत आहे. तोपर्यंत निर्णय न झाल्यास तुम्ही अपील करू शकता.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'help' })}>{t('Help and your rights', 'मदत आणि तुमचे हक्क')}</button></div>
-          <div><h3>{t('What does AI see?', 'AI ला काय दिसते?')}</h3><p>{t('Only the officer’s remark, with numbers and titled names removed. Never your documents, income or application number.', 'फक्त अधिकाऱ्याचा शेरा, तोही क्रमांक आणि नावे काढून. तुमची कागदपत्रे, उत्पन्न किंवा अर्ज क्रमांक कधीही नाही.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('How it decides', 'निर्णय कसा होतो')}</button></div>
+          <div><h2>{t('What is Sudhaar?', 'सुधार म्हणजे काय?')}</h2><p>{t('Help for an application that was sent back. Its AI reads only the officer’s remark, never your documents or income.', 'परत आलेल्या अर्जासाठी मदत. त्यातील AI फक्त अधिकाऱ्याचा शेरा वाचते, तुमची कागदपत्रे किंवा उत्पन्न कधीही नाही.')}</p><button type="button" className="text-link" data-nav="how" onClick={() => go({ t: 'go', route: 'how' })}>{t('How it decides', 'निर्णय कसा होतो')}</button></div>
+          <div><h2>{t('Can’t do this alone?', 'एकट्याने जमत नाही?')}</h2><p>{t('A Seva Kendra operator can read the remark aloud and, with your permission, send your question.', 'सेवा केंद्रातील ऑपरेटर शेरा वाचून दाखवू शकतात आणि तुमच्या परवानगीने प्रश्न पाठवू शकतात.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'assisted' })}>{t('Seva Kendra', 'सेवा केंद्र')}</button></div>
+          <div><h2>{t('Taking too long?', 'खूप वेळ लागतोय?')}</h2><p>{t('The notified time is 15 days from a complete application. If it passes without a decision, you can appeal.', 'पूर्ण अर्ज मिळाल्यापासून 15 दिवसांची मुदत आहे. तोपर्यंत निर्णय न झाल्यास तुम्ही अपील करू शकता.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'help' })}>{t('Help and your rights', 'मदत आणि तुमचे हक्क')}</button></div>
         </section>
       </div>
     </div>
+  )
+}
+
+/** For an application made at a Seva Kendra or on another account, which the portal does not list here. */
+export function Add() {
+  const { do: go } = useStore(), t = useT()
+  return (
+    <>
+      <div className="band"><div className="wrap">
+        <button type="button" className="back" onClick={() => go({ t: 'go', route: 'home' })}>{t('My applications', 'माझे अर्ज')}</button>
+        <h1>{t('Add an application', 'अर्ज जोडा')}</h1>
+        <p className="lead">{t('For an income certificate that was sent back but is not in your list.', 'परत आलेला पण तुमच्या यादीत नसलेला उत्पन्न प्रमाणपत्राचा अर्ज.')}</p>
+      </div></div>
+      <div className="wrap page-body"><Check /></div>
+    </>
   )
 }
 
@@ -112,24 +125,26 @@ export function MyApplication({ id }: { id: CaseId }) {
   const { s } = useStore(), t = useT(), show = useRead()
   const c = s.cases[id], nav = useNav(id), o = outcomeFor(s, id), step = nextStep(c, o, t)
   const quotes = o.kind === 'explain' && !o.bypassed && !c.reply?.direct ? o.quotes : []
+  const done = c.stage === 'resubmitted' || c.stage === 'issued'
   const compared = o.kind === 'explain' && o.bypassed && !c.reviewRef // shown side by side instead
   return (
     <>
-      <Head id={id} title={step.title} more={step.more} />
+      <Head id={id} />
       <div className="wrap page-body columns">
         <div className="stack">
-          {c.stage === 'resubmitted' && <Receipt id={id} />}
-          {c.stage === 'issued' && <Issued />}
           {!compared && <Officer text={c.remark} quotes={c.reply ? [] : quotes} />}
-          {c.stage === 'replied' && <><Officer text={c.reply!.text} kind="reply" at={c.reply!.at} quotes={quotes} /><Guidance id={id} nav={nav} /></>}
-          {c.stage === 'sent' && (
-            <Notice tone="navy" title={t(`Your question is with the ${deskName(c).en}`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}`)}>
-              <p>“{show(c.sent!.text).text}”</p>
-              <p className="fine">{t('The reply will appear here, on this application.', 'उत्तर इथेच, या अर्जावर दिसेल.')}</p>
-              <Btn kind="link" onClick={nav.ask}>{t('See the question', 'प्रश्न पाहा')}</Btn>
-            </Notice>
+          {c.stage === 'replied' && <Officer text={c.reply!.text} kind="reply" at={c.reply!.at} quotes={quotes} />}
+          {done ? <div className="stack"><div><h2 className="step-title">{step.title}</h2>{step.more && <p className="lead">{step.more}</p>}</div>{c.stage === 'issued' ? <Issued /> : <Receipt id={id} />}</div> : (
+            <SudhaarPanel title={step.title} more={c.stage === 'returned' && o.kind === 'ask' ? undefined : step.more}>
+              {c.stage === 'sent' ? (
+                <Notice tone="navy" title={t(`Your question is with the ${deskName(c).en}`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}`)}>
+                  <p>“{show(c.sent!.text).text}”</p>
+                  <p className="fine">{t('The reply will appear here, on this application.', 'उत्तर इथेच, या अर्जावर दिसेल.')}</p>
+                  <Btn kind="link" onClick={nav.ask}>{t('See the question', 'प्रश्न पाहा')}</Btn>
+                </Notice>
+              ) : <Guidance id={id} nav={nav} />}
+            </SudhaarPanel>
           )}
-          {c.stage === 'returned' && <Guidance id={id} nav={nav} />}
         </div>
         <Side c={c} />
       </div>
@@ -143,7 +158,7 @@ export function Ask({ id }: { id: CaseId }) {
     <>
       <Head id={id} title={t('Ask the officer', 'अधिकाऱ्याला विचारा')} />
       <div className="wrap page-body columns">
-        <div className="stack"><Officer text={c.remark} /><Question key={id} id={id} nav={useNav(id)} /></div>
+        <div className="stack"><Officer text={c.remark} /><SudhaarPanel><Question key={id} id={id} nav={useNav(id)} /></SudhaarPanel></div>
         <Side c={c} />
       </div>
     </>
@@ -185,7 +200,7 @@ export function Slip({ id, back }: { id: CaseId; back?: () => void }) {
         {!instruction && c.stage === 'returned' && <section className="do"><h2>{t('To ask at the office', 'कार्यालयात विचारा')}</h2><p>{o.kind === 'ask' ? (c.draft[s.lang] ?? draftFor(s, id)?.[s.lang]) : t('What exactly should be corrected?', 'नेमके काय दुरुस्त करायचे आहे?')}</p></section>}
         {(c.receipt || c.reviewRef) && <p>{[c.receipt, c.reviewRef].filter(Boolean).join(', ')}</p>}
         <section className="write"><h2>{t('For the office to write', 'कार्यालयाने लिहिण्यासाठी')}</h2><i /><i /><i /></section>
-        <p className="fine">{t('Made with Sudhaar, an independent proposal. This is not a government receipt or an approval.', 'सुधार या स्वतंत्र प्रस्तावाद्वारे तयार केलेली. ही शासकीय पावती किंवा मंजुरी नाही.')}</p>
+        <p className="fine">{t('Made with Sudhaar, a proposal for Aaple Sarkar. This is not a government receipt or an approval.', 'आपले सरकारसाठी प्रस्तावित ‘सुधार’ द्वारे तयार केलेली. ही शासकीय पावती किंवा मंजुरी नाही.')}</p>
       </article>
     </div>
   )

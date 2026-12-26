@@ -8,7 +8,7 @@ import { runReleaseTests } from './engine/releaseTests'
 import { remarkReports, type RemarkReport } from './engine/learn'
 import { REUSABLE } from './engine/replies'
 
-export type Route = 'home' | 'application' | 'ask' | 'correct' | 'slip' | 'help' | 'how' | 'assisted' | 'office' | 'console' | 'together'
+export type Route = 'home' | 'add' | 'application' | 'ask' | 'correct' | 'slip' | 'help' | 'how' | 'assisted' | 'office' | 'console' | 'together'
 export type AssistStep = 'start' | 'permission' | 'new' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
 
 /** The shared-computer session. Clearing it never touches the case record. */
@@ -406,7 +406,7 @@ export function checkVersion(s: State, i: Incident, version: Rule): boolean {
   return !((o.kind === 'explain' && o.bypassed) || (wasSeeded && o.kind !== 'ask') || o.kind === 'withheld')
 }
 
-const ROUTES: Route[] = ['home', 'application', 'ask', 'correct', 'slip', 'help', 'how', 'assisted', 'office', 'console', 'together']
+const ROUTES: Route[] = ['home', 'add', 'application', 'ask', 'correct', 'slip', 'help', 'how', 'assisted', 'office', 'console', 'together']
 const fromHash = (): Route => {
   const h = location.hash.slice(1) as Route
   return ROUTES.includes(h) ? h : 'home'
