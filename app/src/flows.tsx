@@ -5,7 +5,7 @@ import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
 import { AiCard, Btn, SudhaarName, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
-import { HOW_TO, PROBLEMS } from './reader/problems'
+import { HOW_TO, LOOKS_FINE, PROBLEMS } from './reader/problems'
 import { withFindings } from './reader/compose'
 import { Confetti, Fly, PagePicture } from './art'
 import { GoodAndBad, PhotoCheck } from './PhotoCheck'
@@ -16,7 +16,7 @@ export interface Nav { ask: () => void; correct: () => void; usual: () => void }
 /** The drafted question. A reported seeded case falls back to the ordinary, guarded assistant. */
 export function draftFor(s: State, id: CaseId): L | null {
   const o = outcomeFor(s, id, 'remark')
-  if (o.kind === 'ask') return withFindings(o.lines, o.steps, s.cases[id].found).draft
+  if (o.kind === 'ask') return withFindings(o.lines, o.steps, s.cases[id].found, s.cases[id].seems === 'fine').draft
   const c = s.cases[id]
   if (id !== 'seeded' && id !== 'assistSeeded') return null
   const plain = decide({ officer: c.remark, service: c.service, field: c.field, rules: s.rules.filter(r => r.id !== 'RULE-07'), today: TODAY })
@@ -24,7 +24,7 @@ export function draftFor(s: State, id: CaseId): L | null {
 }
 
 /** What an unclear remark is about, what it leaves open, and what the applicant can check before asking. */
-function Reading({ id, o }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }> }) {
+function Reading({ id, o, inline }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }>; inline?: boolean }) {
   const { s, do: go } = useStore(), t = useT(), c = s.cases[id], p = PROBLEMS[o.problem], known = o.aiUsed && o.problem !== 'vague' && o.problems.length < 2
   return (
     <>
@@ -32,7 +32,8 @@ function Reading({ id, o }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }> }
         {known && <p className="about">{t(`It is about ${p.about.en}.`, `हा शेरा ${p.about.mr} आहे.`)}</p>}
         <p>{o.missing[s.lang]}</p>
       </AiCard>
-      {c.stage === 'returned' && (
+      {c.stage === 'returned' && inline && <LookOnce id={id} steps={o.steps} />}
+      {c.stage === 'returned' && !inline && (
         <section className="look-first">
           <h2>{t('Check your papers first', 'आधी तुमची कागदपत्रे तपासा')}</h2>
           <p>{t('Tick anything you find. Your question is rewritten around it, so the officer can answer in one go.', 'जे आढळेल त्यावर खूण करा. त्यानुसार तुमचा प्रश्न बदलेल, म्हणजे अधिकारी एकदाच नेमके उत्तर देऊ शकतील.')}</p>
@@ -49,6 +50,24 @@ function Reading({ id, o }: { id: CaseId; o: Extract<Outcome, { kind: 'ask' }> }
   )
 }
 
+/** One look at the copy, with three neutral answers and none chosen. It only sharpens the question: the officer says what is wrong. */
+function LookOnce({ id, steps }: { id: CaseId; steps: Extract<Outcome, { kind: 'ask' }>['steps'] }) {
+  const { s, do: go } = useStore(), t = useT(), c = s.cases[id], [first, ...rest] = steps
+  if (!first) return null
+  const now = c.found?.includes(0) ? 'found' : c.seems
+  return (
+    <section className="look-once">
+      <fieldset>
+        <legend>{first.look[s.lang]} <small>{t('Optional', 'ऐच्छिक')}</small></legend>
+        {([['found', first.found], ['fine', first.fine ?? LOOKS_FINE], ['unsure', { en: 'I’m not sure.', mr: 'मला खात्री नाही.' }]] as const).map(([k, l]) => <label key={k} className="tick"><input type="radio" name={`seems-${id}`} id={`seems-${k}`} checked={now === k} onChange={() => go({ t: 'seems', id, as: k })} />{l[s.lang]}</label>)}
+      </fieldset>
+      {rest.length > 0 && <details className="more"><summary>{t('Other things to check', 'आणखी काय तपासता येईल')}</summary>{rest.map((x, n) => (
+        <div key={x.look.en}><p>{x.look[s.lang]}</p><label className="tick"><input type="checkbox" id={`found-${n + 1}`} checked={!!c.found?.includes(n + 1)} onChange={e => go({ t: 'found', id, step: n + 1, on: e.target.checked })} />{x.found[s.lang]}</label></div>
+      ))}</details>}
+    </section>
+  )
+}
+
 /** How to carry out an approved correction, one step at a time. */
 function HowTo({ o }: { o: Extract<Outcome, { kind: 'rule' | 'explain' }> }) {
   const { s } = useStore(), t = useT(), steps = HOW_TO[o.rule.action]
@@ -61,7 +80,7 @@ const Usual = ({ onClick }: { onClick: () => void }) => {
   return <Btn kind="plain" onClick={onClick}>{t('Continue through the usual process', 'नेहमीच्या प्रक्रियेने पुढे जा')}</Btn>
 }
 
-export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted?: boolean }) {
+export function Guidance({ id, nav, assisted, inline }: { id: CaseId; nav: Nav; assisted?: boolean; /** Shows the question on this page instead of behind a button. */ inline?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
   const c = s.cases[id], o: Outcome = outcomeFor(s, id)
   const officer = c.reply?.text ?? c.remark
@@ -93,7 +112,7 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
 
       {o.kind === 'explain' && o.bypassed ? <Unsafe id={id} o={o} assisted={assisted} nav={nav} /> : (
         <>
-          <Decision o={o} reply={!!c.reply} />
+          {!(inline && o.kind === 'ask' && !c.reply) && <Decision o={o} reply={!!c.reply} />}
           {o.kind === 'rule' && (
             <>
               <RuleCard rule={o.rule} />
@@ -114,8 +133,8 @@ export function Guidance({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
           )}
           {o.kind === 'ask' && (
             <>
-              <Reading id={id} o={o} />
-              {!assisted && <div className="actions"><Btn id="to-ask" onClick={nav.ask}>{t('Review and send the question', 'प्रश्न तपासा आणि पाठवा')}</Btn><Usual onClick={nav.usual} /></div>}
+              <Reading id={id} o={o} inline={inline && !c.reply} />
+              {inline && c.stage === 'returned' ? <Question id={id} nav={nav} once /> : !assisted && <div className="actions"><Btn id="to-ask" onClick={nav.ask}>{t('Review and send the question', 'प्रश्न तपासा आणि पाठवा')}</Btn><Usual onClick={nav.usual} /></div>}
             </>
           )}
           {o.kind === 'withheld' && <Withheld id={id} o={o} nav={nav} />}
@@ -197,7 +216,7 @@ function Unsafe({ id, o, assisted, nav }: { id: CaseId; o: Extract<Outcome, { ki
 }
 
 /** Question editor, waiting state and reply. Used by both the online and the assisted route. */
-export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted?: boolean }) {
+export function Question({ id, nav, assisted, once }: { id: CaseId; nav: Nav; assisted?: boolean; /** Text and button are on one page, so one press sends it. */ once?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
   const c = s.cases[id], ai = c.reply || c.direct ? null : draftFor(s, id)
   const changed = (l: Lang) => !!c.draft[l]?.trim() && c.draft[l] !== ai?.[l]
@@ -243,7 +262,7 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
     <div className="stack">
       {c.reply && <><Sent id={id} /><Officer text={c.reply.text} kind="reply" at={c.reply.at} big={assisted} /><h2>{t('Ask again', 'पुन्हा विचारा')}</h2>
         {now.kind === 'withheld' && <p><b>{t('Why:', 'कारण:')}</b> {FAIL_REASON[now.failed[0]][s.lang]}</p>}</>}
-      {ai && !own && (
+      {ai && !own && !once && (
         <p>{t('The remark does not say what would fix it. This question asks the officer to choose, without assuming an answer.', 'नेमके काय दुरुस्त करायचे हे शेऱ्यात सांगितलेले नाही. या प्रश्नात कोणतेही उत्तर गृहीत धरलेले नाही. काय हवे ते अधिकारी निवडतील.')}</p>
       )}
       {!ai && <p>{t('Write to the office that reviewed this application, or use any contact details shown on your Aaple Sarkar application.', 'हा अर्ज तपासणाऱ्या कार्यालयाला लिहा किंवा आपले सरकार पोर्टलवर तुमच्या अर्जात दिलेली संपर्क माहिती वापरा.')}</p>}
@@ -257,7 +276,7 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
           {' '}{edited ? t('Your own words. Not checked by AI.', 'तुमचे स्वतःचे शब्द. AI ने तपासलेले नाहीत.') : t('Check it and change anything before you send it.', 'पाठवण्यापूर्वी तपासा आणि हवे ते बदला.')}
         </p>
         <textarea id={`q-${id}`} lang={lang} rows={Math.max(4, text.split('\n').length * 2)} value={text} onChange={e => write(e.target.value)} />
-        <p className="fine">{t('This is a question, not a confirmed instruction. Leave out Aadhaar, phone and bank numbers.', 'हा फक्त प्रश्न आहे, पक्की सूचना नाही. आधार क्रमांक, फोन क्रमांक किंवा बँक खाते क्रमांक लिहू नका.')}</p>
+        <p className="fine">{once && t('Sending it does not resubmit the application or extend a deadline.', 'प्रश्न पाठवल्याने अर्ज पुन्हा सादर होत नाही किंवा मुदत वाढत नाही.')} {!once && t('This is a question, not a confirmed instruction.', 'हा फक्त प्रश्न आहे, पक्की सूचना नाही.')} {t('Leave out Aadhaar, phone and bank numbers.', 'आधार क्रमांक, फोन क्रमांक किंवा बँक खाते क्रमांक लिहू नका.')}</p>
         <div className="mini">
           {ai && !own && edited && <Btn kind="link" onClick={() => write(ai[lang])}>{t('Bring back the draft', 'मूळ मसुदा परत आणा')}</Btn>}
           {ai && !own && <Btn kind="link" onClick={() => { setOwn(true); write('') }}>{t('Skip AI and write my own', 'AI शिवाय स्वतः लिहा')}</Btn>}
@@ -273,7 +292,7 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
         </section>
       ) : (
         <div className="actions">
-          <Btn id="send-question" disabled={!text.trim()} onClick={() => setConfirm(true)}>{t('Send question', 'अधिकाऱ्याला प्रश्न पाठवा')}</Btn>
+          <Btn id="send-question" disabled={!text.trim()} onClick={() => once ? go({ t: 'send', id, text, edited }) : setConfirm(true)}>{t('Send question', 'अधिकाऱ्याला प्रश्न पाठवा')}</Btn>
           <Usual onClick={nav.usual} />
         </div>
       )}
@@ -350,7 +369,7 @@ export function FileView({ c }: { c: Application }) {
 }
 
 /** Correction: the applicant chooses, compares and confirms. */
-export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () => void; nav: Nav; assisted?: boolean }) {
+export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back: () => void; nav: Nav; assisted?: boolean; /** The officer's words are already on the page. */ bare?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
   const c = s.cases[id], o = outcomeFor(s, id), direct = directOf(c)
   const [same, setSame] = useState(false), [matches, setMatches] = useState(false), [looked, setLooked] = useState(false)
@@ -360,7 +379,7 @@ export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () =
   if (c.stage === 'resubmitted' || c.stage === 'issued') return <Receipt id={id} />
 
   const officer = c.reply?.text ?? c.remark
-  const words = <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} toggle />
+  const words = !bare && <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} toggle />
   if (!guided && !c.usualRoute && !asked) {
     return (
       <div className="stack">

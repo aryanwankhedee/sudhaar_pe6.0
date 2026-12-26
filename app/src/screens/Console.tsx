@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { others, useStore } from '../store'
-import type { Incident, Rule } from '../engine/types'
+import { REUSABLE } from '../engine/replies'
+import type { Incident, L, Rule } from '../engine/types'
 import { FIELDS } from '../engine/cases'
 import { TODAY } from '../engine/rules'
 import { runReleaseTests, type Category } from '../engine/releaseTests'
@@ -96,6 +97,8 @@ function IncidentCard({ i }: { i: Incident }) {
         <div><dt>Applicant’s reason</dt><dd>{i.reason ?? 'None given'}{i.spent ? '. Already spent money or acted on it' : ''}</dd></div>
         <div><dt>Target</dt><dd>Fix confirmed within one working day</dd></div>
       </dl>
+      {at >= 2 && ['returned', 'sent'].includes(s.cases[i.caseId]?.stage) && <Settle i={i} />}
+      {i.settled && <Notice tone="green" title="The applicant has the right next step"><p>It is on application {i.caseRef}.</p></Notice>}
       <ol className="workflow">
         {steps.map((st, n) => (
           <li key={st.name} className={n < at ? 'done' : n === at ? 'now' : ''}>
@@ -108,6 +111,25 @@ function IncidentCard({ i }: { i: Incident }) {
         {(i.caseId === 'seeded' || i.caseId === 'assistSeeded') && <Btn kind="link" id="i-see" onClick={() => go(i.caseId === 'seeded' ? { t: 'scenario', id: 'seeded' } : { t: 'go', route: 'assisted' })}>See what the applicant sees now</Btn>}</Notice>}
       <details className="more"><summary>Record of this report</summary><ul className="log">{i.log.map((l, n) => <li key={n}><small>{l.at}</small><b>{l.who}</b> {l.text}</li>)}</ul></details>
     </article>
+  )
+}
+
+const REMEDIES = REUSABLE.filter(x => x.action !== 'sign_again')
+const NO_COST: L = { en: 'You do not need to buy anything for this application.', mr: 'या अर्जासाठी काहीही विकत घेण्याची गरज नाही.' }
+const SAME_FULL: L = { en: 'the same document, showing the full page', mr: 'तेच कागदपत्र, पूर्ण पान दिसेल असे' }, SAME_CLEAR: L = { en: 'the same document, easy to read', mr: 'तेच कागदपत्र, सहज वाचता येईल असे' }
+/** The person who reported it should not have to wait for the rule to be repaired. */
+function Settle({ i }: { i: Incident }) {
+  const { do: go } = useStore(), [pick, setPick] = useState<string>()
+  const chosen = REMEDIES.find(x => x.action === pick), cost = i.ruleId === 'RULE-07'
+  const both: L | undefined = chosen && { en: `${cost ? NO_COST.en + ' ' : ''}${chosen.answer.en}`, mr: `${cost ? NO_COST.mr + ' ' : ''}${chosen.answer.mr}` }
+  return (
+    <fieldset className="options settle">
+      <legend>Reply to the applicant</legend>
+      <p>Revenue reviewer: check the file for {i.caseRef}, then choose what has to change.</p>
+      {REMEDIES.map(x => <label key={x.action} className="tick"><input type="radio" name={`settle-${i.ref}`} id={`settle-${x.action}`} checked={pick === x.action} onChange={() => setPick(x.action)} />{x.title}</label>)}
+      {both && <p className="sms">“{both.en}”</p>}
+      <Btn id="i-settle" disabled={!both} onClick={() => both && go({ t: 'settle', ref: i.ref, text: { text: both.en, reading: both }, direct: { kind: 'document', detail: chosen!.action === 'replace_full_page' ? SAME_FULL : SAME_CLEAR } })}>Send to the applicant</Btn>
+    </fieldset>
   )
 }
 
@@ -156,7 +178,7 @@ function Rules() {
 
 function Failed() {
   const { s, do: go } = useStore()
-  if (!s.failedChecks.length) return <section className="empty"><h2>No failed checks yet</h2><p>When Sudhaar withholds a suggestion, the reason is logged here and the portal team is alerted.</p>{s.examples && <Btn onClick={() => go({ t: 'scenario', id: 'expired' })}>Open example IC-104</Btn>}</section>
+  if (!s.failedChecks.length) return <section className="empty"><h2>No failed checks yet</h2><p>When Sudhaar withholds a suggestion, the reason is logged here and the portal team is alerted.</p>{s.cases.expired && <Btn onClick={() => go({ t: 'scenario', id: 'expired' })}>Open example IC-104</Btn>}</section>
   return (
     <div className="stack">
       <Notice tone="amber" title={`Portal team alerted: ${s.failedChecks.length} suggestion${s.failedChecks.length > 1 ? 's' : ''} withheld`}><p>Each applicant kept the original remark and the usual correction route.</p></Notice>

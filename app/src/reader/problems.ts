@@ -9,7 +9,8 @@ export type ProblemId = typeof PROBLEM_IDS[number]
  * Something the applicant can check for themselves. If they find it, `found` opens their question, `ask` is the
  * sharper question that follows from it, and the details in `settles` no longer need asking.
  */
-export interface Step { look: L; found: L; ask?: L; settles?: AskId[] }
+export interface Step { look: L; found: L; ask?: L; settles?: AskId[]; /** What to say when nothing seems wrong. */ fine?: L }
+export const LOOKS_FINE: L = { en: 'I checked this and it looks right to me.', mr: 'मी हे तपासले. मला ते बरोबर दिसते.' }
 export interface Problem {
   /** Finishes the sentence "This remark is about …". */
   about: L
@@ -23,8 +24,8 @@ export interface Problem {
 const l = (en: string, mr: string): L => ({ en, mr })
 const step = (en: string, mr: string, foundEn: string, foundMr: string, askEn = '', askMr = '', settles: AskId[] = []): Step => ({ look: l(en, mr), found: l(foundEn, foundMr), ...(askEn && { ask: l(askEn, askMr), settles }) })
 
-const CLEARER = step('Open the copy you sent and zoom in on the small print. Can you read all of it?', 'पाठवलेली प्रत उघडा आणि बारीक अक्षरे मोठी करून पाहा. सर्व वाचता येते का?', 'I see that parts of my copy are hard to read.', 'माझ्या प्रतीचा काही भाग वाचता येत नाही असे दिसते.', 'Will a clearer copy of the same document be enough?', 'त्याच कागदपत्राची स्पष्ट प्रत पुरेशी आहे का?', ['copy_or_other', 'part', 'why', 'opened'])
-const CORNERS = step('Look for all four corners of the paper in the copy you sent.', 'पाठवलेल्या प्रतीत कागदाचे चारही कोपरे दिसतात का ते पाहा.', 'I see that part of the page is outside my copy.', 'पानाचा काही भाग माझ्या प्रतीत आलेला नाही असे दिसते.', 'Will a copy that shows the full page be enough?', 'पूर्ण पान दिसणारी प्रत पुरेशी आहे का?', ['copy_or_other', 'part', 'full', 'why'])
+const CLEARER: Step = { fine: l('My copy looks clear to me.', 'माझी प्रत मला स्पष्ट दिसते.'), ...step('Open the copy you sent and zoom in on the small print. Can you read all of it?', 'पाठवलेली प्रत उघडा आणि बारीक अक्षरे मोठी करून पाहा. सर्व वाचता येते का?', 'I see that parts of my copy are hard to read.', 'माझ्या प्रतीचा काही भाग वाचता येत नाही असे दिसते.', 'Will a clearer copy of the same document be enough?', 'त्याच कागदपत्राची स्पष्ट प्रत पुरेशी आहे का?', ['copy_or_other', 'part', 'why', 'opened']) }
+const CORNERS: Step = { fine: l('My copy shows the whole page.', 'माझ्या प्रतीत पूर्ण पान दिसते.'), ...step('Look for all four corners of the paper in the copy you sent.', 'पाठवलेल्या प्रतीत कागदाचे चारही कोपरे दिसतात का ते पाहा.', 'I see that part of the page is outside my copy.', 'पानाचा काही भाग माझ्या प्रतीत आलेला नाही असे दिसते.', 'Will a copy that shows the full page be enough?', 'पूर्ण पान दिसणारी प्रत पुरेशी आहे का?', ['copy_or_other', 'part', 'full', 'why']) }
 const RIGHT = step('Check that you attached the paper you meant to, in the right place.', 'हवे तेच कागदपत्र योग्य जागी जोडले आहे का ते तपासा.', 'I may have attached the wrong paper here.', 'मी इथे चुकीचे कागदपत्र जोडले असावे.', 'Can I replace it with the right one?', 'त्याऐवजी योग्य कागदपत्र जोडू का?', ['copy_or_other', 'why', 'opened', 'point'])
 const PAGES = step('If the document has more than one page, check that you sent every page.', 'कागदपत्राची अनेक पाने असतील तर सर्व पाने पाठवली आहेत का ते पाहा.', 'I sent only some of the pages.', 'मी काहीच पाने पाठवली आहेत.', 'Should I send all of them in one file?', 'सर्व पाने एकाच फाइलमध्ये पाठवू का?', ['pages', 'full', 'copy_or_other'])
 

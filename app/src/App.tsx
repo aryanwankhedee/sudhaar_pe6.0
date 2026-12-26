@@ -44,7 +44,7 @@ export function Applicant() {
 
 export interface Look { size: 1 | 1.15 | 1.3; strong: boolean }
 /** Text size, contrast and whether this device can read aloud. */
-function Display({ look, set }: { look: Look; set: (l: Look) => void }) {
+export function Display({ look, set }: { look: Look; set: (l: Look) => void }) {
   const { s } = useStore(), t = useT(), voice = useVoice(s.lang), box = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
     const away = (e: Event) => { if (box.current?.open && (!(e.target instanceof Node && box.current.contains(e.target)) || (e instanceof KeyboardEvent && e.key === 'Escape'))) box.current.open = false }
@@ -64,12 +64,8 @@ function Display({ look, set }: { look: Look; set: (l: Look) => void }) {
   )
 }
 
-export default function App() {
-  const { s, do: go } = useStore(), t = useT()
-  const [look, setLook] = useState<Look>({ size: 1, strong: false })
-  const main = useRef<HTMLElement>(null), first = useRef(true)
-  useEffect(() => { if (first.current) { first.current = false; return } main.current?.focus({ preventScroll: true }) }, [s.route])
-
+export function useKeepFocus() {
+  const { s } = useStore()
   // Keeps keyboard and screen-reader users at the new content when the button they pressed disappears.
   // It looks outwards from that button, so the result nearest to it wins.
   useEffect(() => {
@@ -89,9 +85,38 @@ export default function App() {
     document.addEventListener('click', on)
     return () => document.removeEventListener('click', on)
   }, [s.route])
+}
+
+/** Always in view: nobody should take this for the official portal. */
+export const NoticeLine = () => { const t = useT(); return <aside className="notice-line" aria-label={t('About this page', 'या पानाबद्दल')}><span>{t('A proposal for Aaple Sarkar. Not the official portal.', 'आपले सरकारसाठीचा प्रस्ताव. हे अधिकृत पोर्टल नाही.')}</span></aside> }
+
+export function Footer({ wide }: { wide?: boolean }) {
+  const { s, do: go } = useStore(), t = useT(), own = Object.keys(s.cases).some(id => !isExample(id)) || s.incidents.length > 0
+  return (
+      <footer>
+        <div className={`wrap ${wide ? 'wide' : ''}`}>
+          <p>{t('A team’s proposal for how Sudhaar would work inside Aaple Sarkar. It is not a Government of Maharashtra service and is not connected to the live portal. The department has not issued its correction rules.', 'सुधार आपले सरकारमध्ये कसे काम करेल याचा हा एका गटाचा प्रस्ताव आहे. ही महाराष्ट्र शासनाची सेवा नाही आणि प्रत्यक्ष पोर्टलशी जोडलेली नाही. दुरुस्तीचे नियम विभागाने जारी केलेले नाहीत.')}</p>
+          <p>{t('What you enter stays in this browser tab and is cleared when you close it. No application, file or SMS leaves this page.', 'तुम्ही भरलेली माहिती फक्त या ब्राउझर टॅबमध्ये राहते आणि टॅब बंद केल्यावर पुसली जाते. इथून कोणताही अर्ज, फाइल किंवा SMS बाहेर जात नाही.')}</p>
+          <div className="foot-links">
+            <a href={PORTAL} target="_blank" rel="noreferrer">{t('Go to the official portal', 'अधिकृत पोर्टलवर जा')}</a>
+            <button type="button" id="examples" onClick={() => go({ t: 'examples', on: !s.examples })}>{s.examples ? t('Remove the examples', 'नमुना अर्ज काढा') : t('Show examples', 'नमुना अर्ज दाखवा')}</button>
+            {own && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear what I entered', 'मी भरलेली माहिती पुसा')}</button>}
+          </div>
+        </div>
+      </footer>
+  )
+}
+
+export default function App() {
+  const { s, do: go } = useStore(), t = useT()
+  const [look, setLook] = useState<Look>({ size: 1, strong: false })
+  const main = useRef<HTMLElement>(null), first = useRef(true)
+  useEffect(() => { if (first.current) { first.current = false; return } main.current?.focus({ preventScroll: true }) }, [s.route])
+
+  useKeepFocus()
 
   const waiting = Object.values(s.cases).filter(withOffice).length, n = waiting ? ` (${waiting})` : ''
-  const applicant = APPLICANT.includes(s.route), own = Object.keys(s.cases).some(id => !isExample(id)) || s.incidents.length > 0
+  const applicant = APPLICANT.includes(s.route)
   // The short label is used on phones, so every section stays on one line.
   const sections: [Route, boolean, string, string][] = [
     ['home', applicant, t('Applicant', 'अर्जदार'), t('Applicant', 'अर्जदार')],
@@ -103,7 +128,7 @@ export default function App() {
   return (
     <div className={`app ${look.strong ? 'strong-contrast' : ''}`} style={{ zoom: look.size }}>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.focus() }}>{t('Skip to content', 'मजकुराकडे जा')}</a>
-      <aside className="notice-line" aria-label={t('About this page', 'या पानाबद्दल')}><span>{t('A proposal for Aaple Sarkar. Not the official portal.', 'आपले सरकारसाठीचा प्रस्ताव. हे अधिकृत पोर्टल नाही.')}</span></aside>
+      <NoticeLine />
       <nav className="sections" aria-label={t('Sections', 'विभाग')}>
         <div className={`wrap ${applicant || s.route === 'assisted' ? '' : 'wide'}`}>
           {sections.map(([r, on, l, short]) => <button type="button" key={r} data-section={r} className={short ? undefined : 'duo'} aria-label={l} aria-current={on ? 'true' : undefined} onClick={() => go({ t: 'go', route: r })}><span className="long">{l}</span><span className="short">{short}</span></button>)}
@@ -111,7 +136,7 @@ export default function App() {
         </div>
       </nav>
       <main id="main" ref={main} tabIndex={-1} key={applicant ? 'applicant' : s.route}>
-        {applicant ? <Applicant /> : s.route === 'together' ? <Together /> : (
+        {applicant ? <Applicant /> : s.route === 'together' ? <Together phone={<Applicant />} /> : (
           <>
             <header className="top slim"><div className={`wrap ${s.route === 'assisted' ? '' : 'wide'}`}><button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><PortalName /></button><LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} /></div></header>
             {s.route === 'console' && s.lang === 'mr' && <p className="wrap staff-note">हा कर्मचारी विभाग सध्या फक्त इंग्रजीत आहे.</p>}
@@ -119,17 +144,7 @@ export default function App() {
           </>
         )}
       </main>
-      {s.route !== 'together' && <footer>
-        <div className={`wrap ${applicant || s.route === 'assisted' ? '' : 'wide'}`}>
-          <p>{t('A team’s proposal for how Sudhaar would work inside Aaple Sarkar. It is not a Government of Maharashtra service and is not connected to the live portal. The department has not issued its correction rules.', 'सुधार आपले सरकारमध्ये कसे काम करेल याचा हा एका गटाचा प्रस्ताव आहे. ही महाराष्ट्र शासनाची सेवा नाही आणि प्रत्यक्ष पोर्टलशी जोडलेली नाही. दुरुस्तीचे नियम विभागाने जारी केलेले नाहीत.')}</p>
-          <p>{t('What you enter stays in this browser tab and is cleared when you close it. No application, file or SMS leaves this page.', 'तुम्ही भरलेली माहिती फक्त या ब्राउझर टॅबमध्ये राहते आणि टॅब बंद केल्यावर पुसली जाते. इथून कोणताही अर्ज, फाइल किंवा SMS बाहेर जात नाही.')}</p>
-          <div className="foot-links">
-            <a href={PORTAL} target="_blank" rel="noreferrer">{t('Go to the official portal', 'अधिकृत पोर्टलवर जा')}</a>
-            <button type="button" id="examples" onClick={() => go({ t: 'examples', on: !s.examples })}>{s.examples ? t('Remove the examples', 'नमुना अर्ज काढा') : t('Show examples', 'नमुना अर्ज दाखवा')}</button>
-            {own && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear what I entered', 'मी भरलेली माहिती पुसा')}</button>}
-          </div>
-        </div>
-      </footer>}
+      {s.route !== 'together' && <Footer wide={!applicant && s.route !== 'assisted'} />}
     </div>
   )
 }

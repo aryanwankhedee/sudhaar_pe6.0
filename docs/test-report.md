@@ -2,7 +2,24 @@
 
 Prototype version 4.3.0, tested on 27 December 2026.
 
-## Summary
+## Version 5.0, the portal
+
+Run on 27 December 2026 (India time).
+
+| Check | Result |
+|---|---|
+| Unit tests | 222 of 222 pass, 6 of them new for the portal |
+| Walk through the portal at 1366, 390 and 360 pixels wide | Passes: no script error, network request, sideways scroll or text below the contrast limit |
+| IC-104, IC-105 and IC-106 from the file to the receipt | All three finish. No number or remark is typed |
+| A new application: apply, returned, asked, answered, corrected, issued | Finishes, with Sudhaar on the part the officer picked |
+| Pressing *Send question* twice | Sends once |
+| Reply to a reported case before the wrong advice is switched off | Refused |
+| axe-core on the portal pages, English and Marathi, desktop and phone | One finding: on a phone, an open menu covers the link behind it. No others |
+| Earlier version's own walk and 25 regression checks on the shared code | Pass |
+
+Not tested: real applicants, a screen reader used by a person, a fluent Marathi review, slow or lost connections. There is no alert yet for a question an officer leaves unanswered.
+
+## Summary of version 4.3
 
 | Check | Result |
 |---|---|

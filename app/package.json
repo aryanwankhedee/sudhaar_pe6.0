@@ -1,7 +1,7 @@
 {
   "name": "sudhaar-prototype",
   "private": true,
-  "version": "4.3.0",
+  "version": "5.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,7 +11,9 @@
     "test:ui": "node tests/ui-walk.mjs",
     "test:regressions": "node tests/ui-regressions.mjs",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:portal": "tsc -b && vite build --mode portal",
+    "test:portal": "node tests/portal-walk.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

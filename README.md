@@ -10,15 +10,37 @@ The applicant always makes the final choice, and only the Revenue Department dec
 
 > **Working prototype.** It shows how Sudhaar would work inside Aaple Sarkar. It is a team's proposal, not the official portal, and it is not connected to it. The portal around Sudhaar is our own plain design: it uses no emblem, logo or sign-in form. The correction rules have not been issued by the department. Everything typed stays in the browser tab.
 
-![Home screen](docs/screenshots/01-home.jpg)
+![A returned application with Sudhaar open on the flagged document](docs/screenshots/portal/05-returned-file.jpg)
 
-## Open the prototype
+## Two versions
 
-Download and double-click [`prototype/Sudhaar-prototype.html`](prototype/Sudhaar-prototype.html). It is one file, works offline in a current browser, and needs no installation or account.
+| File | What it shows |
+|---|---|
+| [`prototype/Sudhaar-in-Aaple-Sarkar.html`](prototype/Sudhaar-in-Aaple-Sarkar.html) | **The current one (5.0).** The Aaple Sarkar portal in our own design: search, services, apply, track, my applications. Sudhaar opens inside a returned application, on the document the officer flagged |
+| [`prototype/Sudhaar-prototype.html`](prototype/Sudhaar-prototype.html) | The earlier version (4.3), kept as it was. It opens on the list of applications |
 
-## What to try
+Download either file and double-click it. Each is one file, works offline in a current browser, and needs no installation or account.
 
-Three made-up examples are there when it opens. Use made-up details, not a real person's.
+## What to try in the portal
+
+Three made-up applications are waiting when it opens. No number or remark has to be typed. Use made-up details, not a real person's. *Viewing as*, at the top left, switches between the citizen, Seva Kendra, tehsil office and review team, and shows the citizen and the office side by side.
+
+**IC-104, the remark leaves the next step out**
+1. Press *View correction*. The file opens with the officer's words on the income proof and Sudhaar under them.
+2. Say how your copy looks, if you want to. The question changes to match. Press *Send question*.
+3. As the tehsil office, pick *The same document, showing the full page* and send it.
+4. Back in the file, press *Correct this document*, choose the example page, check it, confirm and resubmit. The receipt says it is not an approval.
+
+**IC-105, wrong advice on purpose**
+1. Compare the suggestion with the officer's words and press *This looks wrong*.
+2. In *Revenue review*, *Reports*: start the review, disable the advice, then reply to the applicant.
+3. Open IC-105 again. The wrong suggestion is withdrawn and the correct next step is there. Correct it and resubmit.
+
+**IC-106, a standard code:** the approved instruction appears at once. No AI is used.
+
+**The whole route:** *Services*, *Income certificate*, *Apply*, *Fill with made-up details*. The tehsil office can accept the application or return it with a remark on any part of it.
+
+## What to try in the earlier version
 
 **One full round, on one screen:** press *Side by side*. The applicant's phone is on the left and the staff screen on the right.
 
@@ -53,7 +75,7 @@ Three made-up examples are there when it opens. Use made-up details, not a real 
 
 *Text size*, at the top right, also has a stronger contrast setting. *Listen* reads a remark aloud on devices that have a voice for that language.
 
-### Example applications
+### Example applications in the earlier version
 
 Three made-up cases. *Remove the examples*, at the foot of every page, takes them out.
 

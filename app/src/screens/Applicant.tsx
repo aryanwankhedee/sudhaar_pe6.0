@@ -110,7 +110,7 @@ function Alerts({ c }: { c: Application }) {
     </section>
   )
 }
-const Side = ({ c }: { c: Application }) => {
+export const Side = ({ c }: { c: Application }) => {
   const { do: go } = useStore(), t = useT()
   return (
     <aside className="side">

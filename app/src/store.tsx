@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
-import type { ActionId, Application, CaseId, Desk, Direct, FailureType, Incident, L, Lang, LocalFile, OfficerText, Outcome, Rule, TimelineEvent } from './engine/types'
+import type { ActionId, Application, Field, Form, CaseId, Desk, Direct, FailureType, Incident, L, Lang, LocalFile, OfficerText, Outcome, Rule, TimelineEvent } from './engine/types'
 import { ALL_DESKS, EXAMPLES, FIELDS, addDays, asOfficerText, deskName, directOf, isSeeded, isExample, newCase, short, type NewCase } from './engine/cases'
 import { TODAY, RULES, latest, withFailure } from './engine/rules'
 import { decide } from './engine/pipeline'
@@ -7,8 +7,9 @@ import { seededAssist } from './engine/assist'
 import { runReleaseTests } from './engine/releaseTests'
 import { remarkReports, type RemarkReport } from './engine/learn'
 import { REUSABLE } from './engine/replies'
+import { LOOKS_FINE } from './reader/problems'
 
-export type Route = 'home' | 'add' | 'application' | 'ask' | 'correct' | 'slip' | 'help' | 'how' | 'assisted' | 'office' | 'console' | 'together'
+export type Route = 'home' | 'services' | 'service' | 'apply' | 'mine' | 'add' | 'application' | 'ask' | 'correct' | 'slip' | 'help' | 'how' | 'assisted' | 'office' | 'console' | 'together'
 export type AssistStep = 'start' | 'permission' | 'new' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
 
 /** The shared-computer session. Clearing it never touches the case record. */
@@ -63,8 +64,11 @@ export type Action =
   | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'readIn'; lang: Lang } | { t: 'go'; route: Route }
   | { t: 'scenario'; id: CaseId } | { t: 'examples'; on: boolean }
   | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
+  | { t: 'seems'; id: CaseId; as: 'found' | 'fine' | 'unsure' }
+  | { t: 'settle'; ref: string; text: OfficerText; direct: Direct }
+  | { t: 'apply'; form: Form; needBy?: string; needFor?: string }
   | { t: 'attach'; id: CaseId; file?: LocalFile } | { t: 'fix'; id: CaseId; fix: Application['fix'] } | { t: 'answer'; id: CaseId; text: OfficerText; direct?: Direct }
-  | { t: 'accept'; id: CaseId } | { t: 'sendBack'; id: CaseId; remark: OfficerText; direct?: Direct } | { t: 'newSession' } | { t: 'failure'; type: FailureType }
+  | { t: 'accept'; id: CaseId } | { t: 'sendBack'; id: CaseId; remark: OfficerText; direct?: Direct; field?: Field } | { t: 'newSession' } | { t: 'failure'; type: FailureType }
   | { t: 'view'; id: CaseId } | { t: 'observe'; id: CaseId }
   | { t: 'draft'; id: CaseId; lang: Lang; text: string } | { t: 'send'; id: CaseId; text: string; edited: boolean }
   | { t: 'found'; id: CaseId; step: number; on: boolean }
@@ -217,6 +221,12 @@ function step(s: State, a: Action): State {
       const seq = s.seq + 1, id = `own-${seq}`
       return open({ ...s, seq, cases: { ...s.cases, [id]: newCase(id, a.form, a.via, back) } }, id)
     }
+    case 'apply': {
+      const seq = s.seq + 1, id = `own-${seq}`, now = short(TODAY)
+      const c: Application = { ...newCase(id, { ref: `IC-${200 + seq}`, remark: '', field: 'income_proof', desk: 0, applied: TODAY, needBy: a.needBy, needFor: a.needFor, attached: a.form.docs.income_proof }, 'online', now),
+        form: a.form, receipt: `RCPT-${4100 + seq * 7}`, stage: 'resubmitted', returns: 0, arrived: seq, timeline: [ev('applicant', 'Application submitted', 'अर्ज सादर केला')] }
+      return { ...s, seq, scenario: id, route: 'application', cases: { ...s.cases, [id]: c } }
+    }
     case 'details': return patch(a.id, a.patch)
     case 'attach': return patch(a.id, { file: a.file }, ...(a.file ? [ev('applicant', 'Chose a new file. Not sent yet', 'नवीन फाइल निवडली. अजून पाठवलेली नाही')] : []))
     case 'fix': return patch(a.id, { fix: a.fix })
@@ -263,6 +273,21 @@ function step(s: State, a: Action): State {
       const change = (l: Lang) => c.draft[l] === undefined ? undefined : (a.on ? `${c.draft[l]!.trim()}\n${add(l)}` : c.draft[l]!.replace(add(l), '').replace(/ {2,}/g, ' ').replace(/\n{2,}/g, '\n')).trim()
       return patch(a.id, { draft: { en: change('en'), mr: change('mr') }, found: a.on ? [...had.filter(x => x !== a.step), a.step].sort() : had.filter(x => x !== a.step) })
     }
+    case 'seems': {
+      const c = s.cases[a.id], o = outcomeFor(s, a.id, 'remark'), first = o.kind === 'ask' ? o.steps[0] : undefined
+      if (c.stage !== 'returned' || !first) return s
+      const n = !!c.found?.includes(0) === (a.as === 'found') ? s : step(s, { t: 'found', id: a.id, step: 0, on: a.as === 'found' }), d = n.cases[a.id]
+      const say = first.fine ?? LOOKS_FINE, was = c.seems === 'fine', is = a.as === 'fine'
+      const change = (l: Lang) => d.draft[l] === undefined || was === is ? d.draft[l] : is ? `${say[l]}\n${d.draft[l]}` : d.draft[l]!.replace(say[l], '').trim()
+      return { ...n, cases: { ...n.cases, [a.id]: { ...d, draft: { en: change('en'), mr: change('mr') }, seems: a.as === 'found' ? undefined : a.as } } }
+    }
+    case 'settle': {
+      const i = s.incidents.find(x => x.ref === a.ref)!, c = s.cases[i.caseId]
+      if (!a.text.text.trim() || !['returned', 'sent'].includes(c.stage) || ['reported', 'review'].includes(i.status)) return s
+      const n = setIncident(i.ref, { settled: true }, 'Revenue reviewer', 'Checked the file and sent the applicant the right next step')
+      return { ...n, cases: { ...n.cases, [c.id]: { ...c, ...CLEAR, stage: 'replied', viewed: true, reply: { text: a.text, at, direct: a.direct }, sent: c.sent,
+        timeline: [...c.timeline, ev('officer', `Review ${i.ref}: corrected advice sent`, `तपासणी ${i.ref}: दुरुस्त सूचना पाठवली`), ...(c.sms ? [ev('sudhaar', 'SMS sent: there is an update', 'SMS पाठवला: अर्जात बदल आहे')] : [])] } } }
+    }
     case 'send':
       if (!a.text.trim() || (s.cases[a.id].stage !== 'returned' && !canAskAgain(s, a.id))) return s
       return { ...patch(a.id, { ...archive(s.cases[a.id]), draft: {}, arrived: s.seq + 1, stage: 'sent', sent: { text: a.text.trim(), at, edited: a.edited } }, ev('applicant', 'Question sent to the reviewing officer', 'अर्ज तपासणाऱ्या अधिकाऱ्याला प्रश्न पाठवला')), seq: s.seq + 1 }
@@ -285,8 +310,8 @@ function step(s: State, a: Action): State {
     case 'sendBack': {
       const c = s.cases[a.id]
       if (!withOffice(c) || c.stage === 'sent' || !a.remark.text.trim()) return s
-      return patch(a.id, { ...archive(c), ...CLEAR, sent: undefined, stage: 'returned', returns: c.returns + 1, returned: TODAY, remark: a.remark, direct: a.direct, viewed: false, receipt: undefined },
-        ev('officer', `Returned again by the ${deskName(c).en}`, `${deskName(c).mr}: पुन्हा परत पाठवला`), ...(c.sms ? [ev('sudhaar', 'SMS sent: there is an update', 'SMS पाठवला: अर्जात बदल आहे')] : []))
+      return patch(a.id, { ...archive(c), ...CLEAR, sent: undefined, found: undefined, seems: undefined, stage: 'returned', returns: c.returns + 1, returned: TODAY, remark: a.remark, direct: a.direct, viewed: false, ...(a.field && { field: a.field, proofType: FIELDS[a.field], attached: c.form?.docs[a.field] }), receipt: undefined },
+        c.returns ? ev('officer', `Returned again by the ${deskName(c).en}`, `${deskName(c).mr}: पुन्हा परत पाठवला`) : ev('officer', `Returned for correction by the ${deskName(c).en}`, `${deskName(c).mr}: दुरुस्तीसाठी परत पाठवला`), ...(c.sms ? [ev('sudhaar', 'SMS sent: there is an update', 'SMS पाठवला: अर्जात बदल आहे')] : []))
     }
     case 'usual': return patch(a.id, { usualRoute: a.on, replacement: undefined, file: undefined, fix: undefined }, ...(a.on ? [ev('applicant', 'Chose the usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया निवडली')] : []))
     case 'pick': return patch(a.id, { replacement: a.page }, ...(a.page ? [ev('applicant', 'Previewed a replacement page', 'नवीन पान जोडण्यापूर्वी पाहिले')] : []))
@@ -406,7 +431,7 @@ export function checkVersion(s: State, i: Incident, version: Rule): boolean {
   return !((o.kind === 'explain' && o.bypassed) || (wasSeeded && o.kind !== 'ask') || o.kind === 'withheld')
 }
 
-const ROUTES: Route[] = ['home', 'add', 'application', 'ask', 'correct', 'slip', 'help', 'how', 'assisted', 'office', 'console', 'together']
+const ROUTES: Route[] = ['home', 'services', 'service', 'apply', 'mine', 'add', 'application', 'ask', 'correct', 'slip', 'help', 'how', 'assisted', 'office', 'console', 'together']
 const fromHash = (): Route => {
   const h = location.hash.slice(1) as Route
   return ROUTES.includes(h) ? h : 'home'

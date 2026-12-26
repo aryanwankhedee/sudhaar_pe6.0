@@ -19,6 +19,12 @@ What the published sources say, and how Sudhaar uses it. All sources were read o
 | Appeal time limits: 30 days, then 30 days after the order or 45 days without one, then 60 days to the Commission | 2, ss. 9 and 18 | Help page, with dates worked out for the open application |
 | Helpline 1800 120 8040 | 3 | Help page |
 
+## Notified services
+
+The *Services* page lists eight Revenue Department services with the time limit, the officer who decides and the two appeal officers. They are copied from the [notified services list on the official portal](https://aaplesarkar.mahaonline.gov.in/en/CommonForm/ViewAllServices), read on 27 December 2026. Other Revenue services are on that list too.
+
+The portal's public pages were read on the same day to follow its structure: service search, services by department, application tracking, Sewa Kendra and helpline. The signed-in pages were not seen, so the application file, the officer's screen and the review screen are our own design.
+
 ## What this changed
 
 - **The gap is in the remark, not only in the applicant's reading.** The department's own checklist names no income proof, so "Income proof insufficient" cannot be resolved by reading more. Someone has to ask.

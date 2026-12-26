@@ -97,6 +97,9 @@ export interface Direct { kind: 'document' | 'entry' | 'visit' | 'wait'; detail:
 /** Kept on this device only. The url is a local object URL and is never sent anywhere. */
 export interface LocalFile { name: string; size: number; image: boolean; url: string }
 
+/** The income certificate form. Entries stay as typed, in either language. */
+export interface Form { name: string; place: string; income: string; year: string; source: string; docs: Partial<Record<Field, string>> }
+
 export interface OfficerText { text: string; reading: L; code?: string }
 
 export interface TimelineEvent { at: string; text: L; by: 'officer' | 'applicant' | 'sudhaar' | 'staff' }
@@ -122,6 +125,10 @@ export interface Application {
   returned?: string
   needBy?: string
   needFor?: string
+  /** What the applicant filled in, for applications made on the portal. */
+  form?: Form
+  /** What the applicant saw when they looked at their copy. Only the officer can say what is wrong. */
+  seems?: 'fine' | 'unsure'
   /** What is attached now, in the applicant's words. */
   attached?: string
   file?: LocalFile
@@ -154,6 +161,8 @@ export type IncidentStatus =
   | 'reported' | 'review' | 'disabled' | 'alerted' | 'corrected' | 'retested' | 'closed'
 
 export interface Incident {
+  /** The reviewer has told the applicant what to do instead. */
+  settled?: boolean
   ref: string
   caseId: CaseId
   caseRef: string

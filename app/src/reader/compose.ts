@@ -2,7 +2,7 @@ import type { Field, L } from '../engine/types'
 import { ASK_IDS, ASKS, FITS, PAPERS, SENT, type AskId, type Details, type Paper } from './asks.ts'
 import { BIAS, SCALE, WEIGHTS } from './ask-weights.ts'
 import { features, SIZE } from './features.ts'
-import { PROBLEMS, type ProblemId, type Step } from './problems.ts'
+import { LOOKS_FINE, PROBLEMS, type ProblemId, type Step } from './problems.ts'
 import { readRemark } from './read.ts'
 
 /**
@@ -96,10 +96,11 @@ export function compose(remark: string, field: Field): Question {
  * The question as it stands after the applicant has looked at their own papers. What they found is stated first, and
  * the question that follows from it replaces the general one. Problems it does not touch keep their own question.
  */
-export function withFindings(lines: Line[], steps: Step[], found: number[] = []): { lines: Line[]; draft: L } {
+export function withFindings(lines: Line[], steps: Step[], found: number[] = [], fine = false): { lines: Line[]; draft: L } {
   const seen = found.map(i => steps[i]).filter(x => !!x), settled = new Set(seen.flatMap(x => x.settles ?? []))
   const said: Line[] = seen.map(x => ({ q: x.ask ? { en: `${x.found.en} ${x.ask.en}`, mr: `${x.found.mr} ${x.ask.mr}` } : x.found }))
-  const left = said.length && lines.length < 2 ? [] : lines.filter(x => !x.ask || !settled.has(x.ask)), out = remember([...said, ...left])
+  if (fine && steps[0]) said.push({ q: steps[0].fine ?? LOOKS_FINE })
+  const left = seen.length && lines.length < 2 ? [] : lines.filter(x => !x.ask || !settled.has(x.ask)), out = remember([...said, ...left])
   return { lines: out, draft: { en: out.map(x => x.q.en).join('\n'), mr: out.map(x => x.q.mr).join('\n') } }
 }
 

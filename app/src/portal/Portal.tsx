@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react'
+import { useStore, useT, withOffice, type Route } from '../store'
+import { Display, Footer, NoticeLine, useKeepFocus, type Look } from '../App'
+import { LangSwitch, PortalName } from '../ui'
+import { Add, Slip } from '../screens/Applicant'
+import { Assisted } from '../screens/Assisted'
+import { Console } from '../screens/Console'
+import { Help } from '../screens/Help'
+import { How } from '../screens/How'
+import { Office } from '../screens/Office'
+import { Together } from '../screens/Together'
+import { Apply } from './Apply'
+import { File } from './File'
+import { Home, Mine, Service, Services } from './Pages'
+
+const STAFF: Route[] = ['assisted', 'office', 'console', 'together']
+const FILE: Route[] = ['application', 'ask', 'correct']
+
+/** Everything a citizen can open. Used as the main site and as the phone in the side-by-side view. */
+function Citizen() {
+  const { s, do: go } = useStore(), t = useT(), [service, setService] = useState('income')
+  const id = s.scenario && s.cases[s.scenario] ? s.scenario : null, inFile = FILE.includes(s.route)
+  const open = (name: string) => { setService(name); go({ t: 'go', route: 'service' }) }
+  const nav: [Route, string, Route[]][] = [
+    ['home', t('Home', 'मुखपृष्ठ'), []], ['services', t('Services', 'सेवा'), ['service', 'apply']],
+    ['mine', t('My applications', 'माझे अर्ज'), [...FILE, 'slip', 'add']], ['help', t('Help', 'मदत'), ['how']],
+  ]
+  return (
+    <>
+      <header className="top masthead">
+        <div className="wrap">
+          <button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><PortalName /></button>
+          <nav aria-label={t('Main', 'मुख्य')}>{nav.map(([r, label, also]) => <button type="button" key={r} data-nav={r} aria-current={s.route === r || also.includes(s.route) ? 'page' : undefined} onClick={() => go({ t: 'go', route: r })}>{label}</button>)}</nav>
+          <LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} />
+        </div>
+      </header>
+      <div key={(inFile ? 'file' : s.route) + s.scenario} className="arrive">
+        {inFile && id ? <File id={id} /> : s.route === 'slip' && id ? <div className="wrap page-body"><Slip id={id} back={() => go({ t: 'go', route: 'application' })} /></div>
+          : s.route === 'services' ? <Services open={open} /> : s.route === 'service' ? <Service id={service} /> : s.route === 'apply' ? <Apply />
+          : s.route === 'mine' || inFile || s.route === 'slip' ? <Mine /> : s.route === 'add' ? <Add /> : s.route === 'help' ? <Help /> : s.route === 'how' ? <How /> : <Home open={open} />}
+      </div>
+    </>
+  )
+}
+
+/** Who is using the portal. Staff see the same applications from their own side. */
+function Role() {
+  const { s, do: go } = useStore(), t = useT(), box = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const away = (e: Event) => { if (box.current?.open && (!(e.target instanceof Node && box.current.contains(e.target)) || (e instanceof KeyboardEvent && e.key === 'Escape'))) box.current.open = false }
+    document.addEventListener('click', away); document.addEventListener('keydown', away)
+    return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', away) }
+  }, [])
+  const waiting = Object.values(s.cases).filter(withOffice).length
+  const roles: [Route, string][] = [
+    ['home', t('Citizen', 'नागरिक')], ['assisted', t('Seva Kendra', 'सेवा केंद्र')], ['office', t('Tehsil office', 'तहसील कार्यालय') + (waiting ? ` (${waiting})` : '')],
+    ['console', t('Revenue review', 'महसूल तपासणी')], ['together', t('Citizen and office, side by side', 'नागरिक आणि कार्यालय, शेजारी शेजारी')],
+  ]
+  const now = roles.find(([r]) => r === s.route) ?? roles[0]
+  return (
+    <details className="display role" ref={box}>
+      <summary id="role"><span className="long">{t('Viewing as', 'पाहत आहात')}: </span><b>{now[1]}</b></summary>
+      <div>{roles.map(([r, label]) => <button type="button" key={r} data-section={r} className={r === 'together' ? 'duo' : undefined} aria-current={r === now[0] ? 'true' : undefined} onClick={() => { if (box.current) box.current.open = false; go({ t: 'go', route: r }) }}>{label}</button>)}</div>
+    </details>
+  )
+}
+
+/** The Aaple Sarkar portal with Sudhaar built into an application that was sent back. */
+export function Portal() {
+  const { s, do: go } = useStore(), t = useT()
+  const [look, setLook] = useState<Look>({ size: 1, strong: false })
+  const main = useRef<HTMLElement>(null), first = useRef(true), staff = STAFF.includes(s.route)
+  useEffect(() => { if (first.current) { first.current = false; return } main.current?.focus({ preventScroll: true }) }, [s.route])
+  useKeepFocus()
+  const wide = s.route === 'office' || s.route === 'console' || s.route === 'together'
+  return (
+    <div className={`app portal ${look.strong ? 'strong-contrast' : ''}`} style={{ zoom: look.size }}>
+      <a className="skip" href="#main" onClick={e => { e.preventDefault(); main.current?.focus() }}>{t('Skip to content', 'मजकुराकडे जा')}</a>
+      <NoticeLine />
+      <div className="sections" role="region" aria-label={t('View and display', 'दृश्य आणि प्रदर्शन')}><div className={`wrap ${wide ? 'wide' : ''}`}><Role /><Display look={look} set={setLook} /></div></div>
+      <main id="main" ref={main} tabIndex={-1} key={staff ? s.route : 'citizen'}>
+        {!staff ? <Citizen /> : s.route === 'together' ? <Together phone={<Citizen />} /> : (
+          <>
+            <header className="top slim masthead"><div className={`wrap ${wide ? 'wide' : ''}`}><button type="button" className="brand" onClick={() => go({ t: 'go', route: 'home' })}><PortalName /></button><LangSwitch value={s.lang} onChange={lang => go({ t: 'lang', lang })} label={t('Language', 'भाषा')} /></div></header>
+            {s.route === 'console' && s.lang === 'mr' && <p className="wrap staff-note">हा कर्मचारी विभाग सध्या फक्त इंग्रजीत आहे.</p>}
+            {s.route === 'assisted' ? <Assisted /> : s.route === 'office' ? <Office /> : <Console />}
+          </>
+        )}
+      </main>
+      {s.route !== 'together' && <Footer wide={wide} />}
+    </div>
+  )
+}

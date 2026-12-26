@@ -2,6 +2,12 @@
 
 This guide is for a department or delivery team that wants to turn the prototype into a working service. The prototype is not ready for real applications. It shows the screens, the rules and the safety checks, and it has clear places to connect real systems.
 
+## How it would fit the portal
+
+Three ways were weighed. Sudhaar built into the portal's own correction page is the aim, and what version 5.0 shows. A panel supplied separately and placed in that page could serve a pilot, if the portal team allows secure access to the open application. A separate website is ruled out for citizens, because they would have to find it and type in what the portal already knows.
+
+In the code, `src/portal/` is the portal around Sudhaar and `src/flows.tsx` is Sudhaar itself. `npm run build` makes the earlier version, `npm run build:portal` makes the portal.
+
 ## What can be reused
 
 | Part | File | Reuse |

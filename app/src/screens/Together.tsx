@@ -1,12 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { PaneStore, SMS_TEXT, useStore, useT } from '../store'
 import { LangSwitch } from '../ui'
-import { Applicant } from '../App'
 import { Office } from './Office'
 import { Console } from './Console'
 
 /** The applicant's phone and the staff screen next to each other. Both use the same applications, so each sees what the other does. */
-export function Together() {
+export function Together({ phone }: { phone: ReactNode }) {
   const { s, do: go } = useStore(), t = useT()
   const [side, setSide] = useState<'office' | 'console'>('office')
   return (
@@ -14,7 +13,7 @@ export function Together() {
       <section className="handset" aria-label={t('Applicant’s phone', 'अर्जदाराचा फोन')}>
         <h1 className="hide">{t('Side by side', 'शेजारी शेजारी')}</h1>
         <p className="label">{t('Applicant', 'अर्जदार')}</p>
-        <div className="phone-body"><PaneStore pane="phone"><Message /><Applicant /></PaneStore></div>
+        <div className="phone-body"><PaneStore pane="phone"><Message />{phone}</PaneStore></div>
       </section>
       <section className="monitor" aria-label={t('Staff screen', 'कर्मचाऱ्यांची स्क्रीन')}>
         <div className="label">

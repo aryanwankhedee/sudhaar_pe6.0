@@ -219,6 +219,7 @@ export function nextStep(c: Application, o: Outcome | undefined, t: (en: string,
   const direct = directOf(c), said = (l: L) => t(l.en, l.mr)
   if (c.stage === 'issued') return { title: t('Your certificate is ready', 'तुमचे प्रमाणपत्र तयार आहे') }
   if (c.stage === 'sent') return { title: t('Wait for the office to reply', 'कार्यालयाच्या उत्तराची वाट पाहा'), more: t(`Your question is with the ${deskName(c).en}. You do not need to visit to check.`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}. चौकशीसाठी जाण्याची गरज नाही.`) }
+  if (c.stage === 'resubmitted' && !c.returns) return { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: t(`Your application is with the ${deskName(c).en}.`, `तुमचा अर्ज तपासणीसाठी गेला आहे: ${deskName(c).mr}.`) }
   if (c.stage === 'resubmitted') return { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: t(`Your corrected application is with the ${deskName(c).en}.`, `दुरुस्त केलेला अर्ज तपासणीसाठी गेला आहे: ${deskName(c).mr}.`) }
   if (direct) return {
     document: { title: t(`Attach: ${direct.detail.en}`, `जोडा: ${direct.detail.mr}`) },
@@ -302,7 +303,7 @@ export function KeyDates({ c }: { c: Application }) {
         <>
           {age !== undefined && <DayLine age={age} left={left} />}
           {left !== undefined && <p className={left <= 7 ? 'urgent' : ''}><b>{left < 0 ? t('The date you needed it by has passed', 'हवी असलेली तारीख उलटली आहे') : left === 0 ? t('Needed today', 'आजच हवे आहे') : t(`Needed in ${left} ${left === 1 ? 'day' : 'days'}`, `${left} दिवसांत हवे आहे`)}</b>{c.needFor ? <><br />{t('For', 'यासाठी')}: {c.needFor}</> : null}</p>}
-          {age !== undefined && <p>{t(`${age} ${age === 1 ? 'day' : 'days'} since you applied.`, `अर्ज करून ${age} दिवस झाले.`)} <span className="fine">{t(`The notified service time is ${NOTIFIED_DAYS} days, counted from a complete application.`, `पूर्ण अर्ज मिळाल्यापासून ${NOTIFIED_DAYS} दिवसांत सेवा देणे अपेक्षित आहे.`)}</span></p>}
+          {age !== undefined && <p>{age === 0 ? t('You applied today.', 'तुम्ही आज अर्ज केला.') : t(`${age} ${age === 1 ? 'day' : 'days'} since you applied.`, `अर्ज करून ${age} दिवस झाले.`)} <span className="fine">{t(`The notified service time is ${NOTIFIED_DAYS} days, counted from a complete application.`, `पूर्ण अर्ज मिळाल्यापासून ${NOTIFIED_DAYS} दिवसांत सेवा देणे अपेक्षित आहे.`)}</span></p>}
           {over && <Btn kind="link" onClick={() => go({ t: 'go', route: 'help' })}>{t('What you can do about a delay', 'उशीर झाल्यास काय करता येईल')}</Btn>}
           {<Btn kind="link" id="edit-dates" onClick={() => setEdit(true)}>{c.applied || c.needBy ? t('Change dates', 'तारखा बदला') : t('Add the dates', 'तारखा जोडा')}</Btn>}
         </>
@@ -364,6 +365,7 @@ export function ReportReceipt({ id }: { id: CaseId }) {
         <span>{inc.ruleId === 'RULE-07' ? t('The officer’s remark does not ask for this.', 'अधिकाऱ्याच्या शेऱ्यात हे मागितलेले नाही.') : t('Compare it with the officer’s words before you do anything.', 'काहीही करण्यापूर्वी अधिकाऱ्याच्या शब्दांशी तुलना करा.')}</span>
       </div>
       <ul className="plain">
+        {inc.ruleId === 'RULE-07' && <li><b>{t('Do not pay for anything because of it.', 'त्यासाठी कोणताही खर्च करू नका.')}</b></li>}
         <li>{t('You can still correct your application in the usual way.', 'तुम्ही नेहमीच्या पद्धतीने अर्ज दुरुस्त करू शकता.')}</li>
         <li>{t('Asking for review does not extend a deadline.', 'चूक कळवल्याने मुदत वाढत नाही.')}</li>
         <li>{t('A Revenue reviewer aims to confirm the fix within one working day.', 'महसूल परीक्षक एका कामकाजाच्या दिवसात चूक दुरुस्त झाल्याची खात्री करण्याचा प्रयत्न करतील.')}</li>

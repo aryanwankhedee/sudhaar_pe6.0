@@ -29,7 +29,8 @@ export interface RemarkReport {
   verdict: 'ready' | 'more' | 'differs' | 'specific' | 'clear' | 'proposed'
 }
 
-export function remarkReports(cases: Application[], rules: Rule[]): RemarkReport[] {
+export function remarkReports(all: Application[], rules: Rule[]): RemarkReport[] {
+  const cases = all.filter(c => c.remark.text)
   const groups = new Map<string, { text: string; fields: Field[]; cases: Set<CaseId>; asked: Set<CaseId>; answers: Map<string, { n: number; reply: Reply }>; open: CaseId[] }>()
   const at = (text: string, field: Field) => {
     const key = phrase(text)

@@ -1,7 +1,7 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore, useT, withOffice } from '../store'
-import type { Application, CaseId, L } from '../engine/types'
-import { ALL_DESKS, NOTIFIED_DAYS, asOfficerText, daysBetween, deskName, directOf } from '../engine/cases'
+import type { Application, CaseId, Field, L } from '../engine/types'
+import { ALL_DESKS, FIELDS, NOTIFIED_DAYS, asOfficerText, daysBetween, deskName, directOf } from '../engine/cases'
 import { Chai } from '../art'
 import { clarity } from '../engine/clarity'
 import { decide } from '../engine/pipeline'
@@ -13,12 +13,14 @@ import { CHECKLIST } from '../service'
 import { both, langOf, read } from '../translate'
 import { Btn, Officer, ReadIn, nextStep, usePart, useRead } from '../ui'
 import { FileView, Sent } from '../flows'
+import { FormEntries } from '../FormEntries'
+import { RemarkBox } from '../Remark'
 
 const left = (c: Application) => c.needBy ? daysBetween(TODAY, c.needBy) : undefined
 const age = (c: Application) => c.applied ? daysBetween(c.applied, TODAY) : undefined
 type Show = 'all' | 'question' | 'corrected' | 'soon' | 'late'
 const SHOW: Record<Show, (c: Application) => boolean> = {
-  all: () => true, question: c => c.stage === 'sent', corrected: c => c.stage === 'resubmitted',
+  all: () => true, question: c => c.stage === 'sent', corrected: c => c.stage === 'resubmitted' && c.returns > 0,
   soon: c => { const d = left(c); return d !== undefined && d <= 7 }, late: c => (age(c) ?? 0) > NOTIFIED_DAYS,
 }
 const byNeed = (a: Application, b: Application) => (a.needBy ?? '9').localeCompare(b.needBy ?? '9') || (a.applied ?? '9').localeCompare(b.applied ?? '9')
@@ -42,7 +44,7 @@ export function Office() {
   const pick = (id: CaseId) => { setPicked(id); setReading(true); setDone(''); top() }
   const finish = (m: string) => { const i = order.findIndex(c => c.id === open?.id); setPicked(order[i + 1]?.id); setReading(false); setDone(m); top() }
   const step = (n: number) => { const i = order.findIndex(c => c.id === open?.id), to = order[i + n]; if (to) { setPicked(to.id); setTimeout(() => document.querySelector(`[data-queue="${to.id}"]`)?.scrollIntoView({ block: 'nearest' })) } }
-  const kind = (c: Application) => c.stage === 'sent' ? t('Question', 'प्रश्न') : c.stage === 'resubmitted' ? t('Corrected', 'दुरुस्त') : directOf(c)?.kind === 'visit' ? t('Visit', 'भेट') : t('In progress', 'सुरू आहे')
+  const kind = (c: Application) => !c.returns ? t('New', 'नवीन') : c.stage === 'sent' ? t('Question', 'प्रश्न') : c.stage === 'resubmitted' ? t('Corrected', 'दुरुस्त') : directOf(c)?.kind === 'visit' ? t('Visit', 'भेट') : t('In progress', 'सुरू आहे')
   const tiles: [Show, string][] = [['all', t('Waiting', 'प्रलंबित')], ['question', t('Questions', 'प्रश्न')], ['corrected', t('Corrected', 'दुरुस्त केलेले')], ['soon', t('Needed in 7 days', '7 दिवसांत हवे')], ['late', t('Past 15 days', '15 दिवस उलटले')]]
   const row = (c: Application) => {
     const d = left(c), a = age(c)
@@ -50,7 +52,7 @@ export function Office() {
       <li key={c.id}>
         <button type="button" data-queue={c.id} aria-current={c.id === open?.id ? 'true' : undefined} onClick={() => pick(c.id)}>
           <b>{c.ref}</b><span>{kind(c)}</span>
-          <q>{(c.stage === 'sent' ? inWords(c.sent!.text) : inWords(c.remark.text, c.remark.reading)).text}</q>
+          {!c.returns ? <q>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</q> : <q>{(c.stage === 'sent' ? inWords(c.sent!.text) : inWords(c.remark.text, c.remark.reading)).text}</q>}
           <small>{d !== undefined && <em className={d <= 7 ? 'urgent' : ''}>{d < 0 ? t('Date passed', 'तारीख उलटली') : d === 0 ? t('Needed today', 'आजच हवे') : t(`Needed in ${d} ${d === 1 ? 'day' : 'days'}`, `${d} दिवसांत हवे`)}</em>}{a !== undefined && <span className={a > NOTIFIED_DAYS ? 'late' : ''}>{t(`Day ${a}`, `दिवस ${a}`)}</span>}</small>
         </button>
       </li>
@@ -88,9 +90,15 @@ export function Office() {
   )
 }
 
+/** Which part of a new application the remark is about. Sudhaar opens on that part of the applicant's file. */
+const PartPick = ({ value, set }: { value: Field; set: (f: Field) => void }) => {
+  const { s } = useStore(), t = useT()
+  return <label className="part-pick">{t('Part of the application', 'अर्जातील भाग')}<select id="r-part" value={value} onChange={e => set(e.target.value as Field)}>{(['income_proof', 'identity_proof', 'address_proof', 'self_declaration', 'form_entry'] as Field[]).map(f => <option key={f} value={f}>{FIELDS[f][s.lang]}</option>)}</select></label>
+}
+
 function Item({ c, done }: { c: Application; done: (m: string) => void }) {
   const { s, do: go } = useStore(), t = useT(), short = usePart()
-  const [returning, setReturning] = useState(false)
+  const [returning, setReturning] = useState(false), [part, setPart] = useState<Field>(c.field)
   const days = age(c), need = left(c)
   const accept = () => {
     go({ t: 'accept', id: c.id })
@@ -98,14 +106,15 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
   }
   return (
     <article className="item stack">
-      <header><h2>{c.ref}</h2><ReadIn of={c.remark.text} /><p>{c.proofType[s.lang]}{c.attached && <>: {short(c.attached)}</>}</p></header>
+      <header><h2>{c.ref}</h2>{c.remark.text && <ReadIn of={c.remark.text} />}<p>{!c.returns ? t('Income certificate, new application', 'उत्पन्न प्रमाणपत्र, नवीन अर्ज') : c.proofType[s.lang]}{!!c.returns && c.attached && <>: {short(c.attached)}</>}</p></header>
       <dl className="facts four">
         <div><dt>{t('Desk', 'कोणाकडे')}</dt><dd>{c.deskKnown ? deskName(c)[s.lang] : t('Not stated', 'सांगितलेले नाही')}</dd></div>
-        {days !== undefined && <div><dt>{t('Applied', 'अर्ज करून')}</dt><dd className={days > NOTIFIED_DAYS ? 'urgent' : ''}>{t(`${days} ${days === 1 ? 'day' : 'days'} ago`, `${days} दिवस`)}</dd></div>}
+        {days !== undefined && <div><dt>{t('Applied', 'अर्ज करून')}</dt><dd className={days > NOTIFIED_DAYS ? 'urgent' : ''}>{days === 0 ? t('Today', 'आजच') : t(`${days} ${days === 1 ? 'day' : 'days'} ago`, `${days} दिवस`)}</dd></div>}
         {need !== undefined && <div><dt>{t('Needed', 'कधी हवे')}</dt><dd className={need <= 7 ? 'urgent' : ''}>{need < 0 ? t('Date passed', 'तारीख उलटली') : t(`in ${need} ${need === 1 ? 'day' : 'days'}`, `${need} दिवसांत`)}</dd></div>}
         {c.needFor && <div><dt>{t('For', 'यासाठी')}</dt><dd>{short(c.needFor)}</dd></div>}
       </dl>
-      <Officer text={c.remark} toggle={false} />
+      {!c.returns && c.form && <FormEntries form={c.form} docs />}
+      {c.remark.text && <Officer text={c.remark} toggle={false} />}
       <Sent id={c.id} named />
       {c.reply && <Officer text={c.reply.text} kind="reply" at={c.reply.at} />}
       {c.stage === 'sent' && (
@@ -114,13 +123,13 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
       )}
       {c.stage !== 'sent' && (
         <>
-          {c.stage === 'resubmitted' && <section><h2>{t('What the applicant sent', 'अर्जदाराने काय पाठवले')}</h2><FileView c={c} /></section>}
+          {c.stage === 'resubmitted' && !!c.returns && <section><h2>{t('What the applicant sent', 'अर्जदाराने काय पाठवले')}</h2><FileView c={c} /></section>}
           {returning
-            ? <ReplyForm c={c} title={t('New remark for the applicant', 'अर्जदारासाठी नवीन शेरा')} button={t('Return the application', 'अर्ज परत पाठवा')} cancel={() => setReturning(false)}
-                send={r => { go({ t: 'sendBack', id: c.id, remark: r.text, direct: r.direct }); done(t(`${c.ref}: returned to the applicant`, `${c.ref}: अर्जदाराकडे परत पाठवला`)) }} />
+            ? <ReplyForm key={part} c={{ ...c, field: part }} remark part={!c.returns ? <PartPick value={part} set={setPart} /> : undefined} title={c.returns ? t('New remark for the applicant', 'अर्जदारासाठी नवीन शेरा') : t('What has to be corrected?', 'काय दुरुस्त करायचे आहे?')} button={t('Return the application', 'अर्ज परत पाठवा')} cancel={() => setReturning(false)}
+                send={r => { go({ t: 'sendBack', id: c.id, remark: r.text, direct: r.direct, field: part }); done(t(`${c.ref}: returned to the applicant`, `${c.ref}: अर्जदाराकडे परत पाठवला`)) }} />
             : <div className="actions">
                 <Btn id="accept" onClick={accept}>{c.desk === 2 ? t('Approve and issue the certificate', 'मंजूर करा आणि प्रमाणपत्र द्या') : t(`Accept and pass to the ${ALL_DESKS[c.desk + 1].en}`, `स्वीकारा आणि ${ALL_DESKS[c.desk + 1].mr} यांच्याकडे पाठवा`)}</Btn>
-                <Btn kind="plain" id="return-again" onClick={() => setReturning(true)}>{t('Return it again', 'पुन्हा परत पाठवा')}</Btn>
+                <Btn kind="plain" id="return-again" onClick={() => setReturning(true)}>{c.returns ? t('Return it again', 'पुन्हा परत पाठवा') : t('Return for correction', 'दुरुस्तीसाठी परत पाठवा')}</Btn>
               </div>}
         </>
       )}
@@ -132,7 +141,7 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
  * A picked line gives the applicant one exact next step. Free text is still allowed. It is read here the same
  * way the applicant's screen will read it, so a vague remark is noticed before it goes out.
  */
-function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
+function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Application; /** A remark rather than an answer: common wordings are completed while typing. */ remark?: boolean; part?: ReactNode; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
   const { s } = useStore(), t = useT()
   const [choice, setChoice] = useState<Pick | 'own' >()
   const [detail, setDetail] = useState(''), [own, setOwn] = useState(''), box = useRef<HTMLElement>(null)
@@ -164,6 +173,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
       <div className="write-side">
         <fieldset>
           <legend>{title}</legend>
+          {part}
           <p>{t('What does the applicant need to send or do?', 'अर्जदाराने काय पाठवायचे किंवा करायचे आहे?')}</p>
           {[...picksFor(c.field).map(k => [k, names[k]] as const), ['own', t('Write it in my own words', 'माझ्या शब्दांत लिहितो')] as const].map(([k, label]) => <label key={k} className="tick"><input type="radio" name="reply" id={`r-${k}`} checked={choice === k} onChange={() => { if (choice === 'own') setRough(own.trim()); setChoice(k) }} />{label}</label>)}
         </fieldset>
@@ -177,7 +187,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
         {choice === 'own' && (
           <div className="fix">
             <label htmlFor="r-words">{t('Your words to the applicant', 'अर्जदारासाठी तुमचे शब्द')}</label>
-            <textarea id="r-words" rows={3} maxLength={600} value={own} onChange={e => setOwn(e.target.value)} />
+            {remark ? <RemarkBox id="r-words" rows={2} value={own} invalid={false} write={setOwn} /> : <textarea id="r-words" rows={3} maxLength={600} value={own} onChange={e => setOwn(e.target.value)} />}
             <ul className="ticks points" id="points">{points.map(([ok, l]) => <li key={l} className={ok ? 'pass' : 'todo'}>{l}<span className="hide">: {ok ? t('yes', 'हो') : t('not yet', 'अजून नाही')}</span></li>)}</ul>
           </div>
         )}
