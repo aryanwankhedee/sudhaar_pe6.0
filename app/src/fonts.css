@@ -1,0 +1,5 @@
+/* Open Sans and Oswald, as on the Aaple Sarkar portal. Only the scripts used here, so the offline file stays small. */
+@font-face { font-family: 'Open Sans Variable'; font-weight: 300 800; font-display: swap; src: url('@fontsource-variable/open-sans/files/open-sans-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Open Sans Rupee'; font-weight: 300 800; font-display: swap; src: url('@fontsource-variable/open-sans/files/open-sans-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+20A0-20CF, U+2212; }
+@font-face { font-family: 'Oswald Variable'; font-weight: 200 700; font-display: swap; src: url('@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Noto Sans Devanagari Variable'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-wght-normal.woff2') format('woff2'); unicode-range: U+0900-097F, U+200C-200D, U+25CC, U+A8E0-A8FF; }

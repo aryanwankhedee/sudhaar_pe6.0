@@ -1,0 +1,328 @@
+import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatch, type ReactNode } from 'react'
+import type { ActionId, Application, CaseId, FailureType, Incident, L, Lang, Outcome, Rule, TimelineEvent } from './engine/types'
+import { CASES, isSeeded } from './engine/cases'
+import { DEMO_TODAY, RULES, latest, withFailure } from './engine/rules'
+import { decide } from './engine/pipeline'
+import { seededAssist } from './engine/assist'
+import { runReleaseTests } from './engine/releaseTests'
+
+export type Route = 'home' | 'application' | 'ask' | 'correct' | 'assisted' | 'console'
+export type Scenario = 'unclear' | 'code' | 'clear' | 'expired' | 'seeded'
+export type AssistStep = 'start' | 'permission' | 'read' | 'alert' | 'away' | 'permission2' | 'reply' | 'entry' | 'correct' | 'receipt'
+
+/** The shared-computer session. Clearing it never touches the case record. */
+export interface Session {
+  step: AssistStep
+  caseId: CaseId | null
+  /** The exact references read back, so a new receipt has to be handed over again. */
+  handedOver: string
+  /** Outage time is kept apart from correction time. Millisecond timestamps, in memory only. */
+  clock: { since: number; down: boolean; work: number; outage: number } | null
+}
+export interface FailedCheck { key: string; at: string; caseRef: string; rule: string; reason: string }
+export interface Exposure { caseId: CaseId; caseRef: string; ruleId: string; version: number; at: string }
+
+export interface State {
+  lang: Lang
+  route: Route
+  scenario: Scenario
+  failure: FailureType
+  cases: Record<CaseId, Application>
+  rules: Rule[]
+  incidents: Incident[]
+  failedChecks: FailedCheck[]
+  exposures: Exposure[]
+  session: Session
+  minutes: number
+  seq: number
+}
+
+const NO_SESSION: Session = { step: 'start', caseId: null, handedOver: '', clock: null }
+export const initial = (lang: Lang = 'en', route: Route = 'home'): State => ({
+  lang, route, scenario: 'unclear', failure: 'expiry', cases: CASES(), rules: RULES,
+  incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, minutes: 600, seq: 0,
+})
+
+export type Action =
+  | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'go'; route: Route }
+  | { t: 'scenario'; id: Scenario } | { t: 'failure'; type: FailureType }
+  | { t: 'view'; id: CaseId } | { t: 'observe'; id: CaseId }
+  | { t: 'draft'; id: CaseId; lang: Lang; text: string } | { t: 'send'; id: CaseId; text: string; edited: boolean }
+  | { t: 'reply'; id: CaseId } | { t: 'usual'; id: CaseId; on: boolean }
+  | { t: 'pick'; id: CaseId; page?: 'full' | 'other' } | { t: 'resubmit'; id: CaseId }
+  | { t: 'report'; id: CaseId; viaOperator: boolean } | { t: 'reason'; ref: string; reason: string; spent: boolean }
+  | { t: 'sms'; id: CaseId; on: boolean } | { t: 'session'; patch: Partial<Session> } | { t: 'openCase'; id: CaseId } | { t: 'clearSession' }
+  | { t: 'clock'; now: number; down?: boolean } | { t: 'skipToReply' }
+  | { t: 'incident'; ref: string; do: 'review' | 'escalate' | 'disable' | 'alert' | 'retest' | 'approve' }
+  | { t: 'correct'; ref: string; choice: 'ask' | 'keep' | 'reissue' }
+
+const stamp = (m: number) => {
+  const day = 30 + Math.floor(m / 1440), x = m % 1440
+  return `${day > 31 ? `${day - 31} Jan` : `${day} Dec`}, ${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`
+}
+
+/** Guidance for a case right now. Always computed from the live registry, never stored. */
+export function outcomeFor(s: State, id: CaseId, use: 'remark' | 'auto' = 'auto'): Outcome {
+  const c = s.cases[id]
+  const officer = use === 'auto' && c.reply ? c.reply.text : c.remark
+  const seeded = isSeeded(id) && !(use === 'auto' && c.reply)
+  return decide({
+    officer, service: c.service, field: c.field, today: DEMO_TODAY,
+    rules: id === 'expired' ? withFailure(s.rules, s.failure) : s.rules,
+    assist: seeded ? seededAssist : undefined,
+    skipGuard: seeded,
+  })
+}
+
+/** True only while the guidance on screen is the exact rule version this applicant reported. */
+export const isReported = (s: State, id: CaseId, o: Outcome) => {
+  const i = s.incidents.find(x => x.ref === s.cases[id].reviewRef)
+  return !!i && (o.kind === 'rule' || o.kind === 'explain') && o.rule.id === i.ruleId && o.rule.version === i.ruleVersion
+}
+/** An applicant may ask again when the officer's reply gives them nothing they can safely follow. */
+export const canAskAgain = (s: State, id: CaseId) => {
+  const o = outcomeFor(s, id)
+  return s.cases[id].stage === 'replied' && (o.kind === 'withheld' || o.kind === 'ask' || isReported(s, id, o))
+}
+
+export const CHECK_NAMES: Record<string, L> = {
+  match: { en: 'One approved instruction matches', mr: 'एकच मंजूर सूचना जुळते' },
+  service: { en: 'Right service', mr: 'योग्य सेवा' },
+  field: { en: 'Right part of the application', mr: 'अर्जातील योग्य भाग' },
+  action: { en: 'Correction is on the approved list', mr: 'दुरुस्ती मंजूर यादीत आहे' },
+  approval: { en: 'Marked approved in the rule registry', mr: 'नियम नोंदीत मंजूर दाखवलेली' },
+  status: { en: 'Switched on', mr: 'सध्या सुरू आहे' },
+  effective: { en: 'Already in force', mr: 'लागू झालेली आहे' },
+  expiry: { en: 'Not expired', mr: 'मुदत संपलेली नाही' },
+  source: { en: 'Source confirmed', mr: 'स्रोत पडताळलेला आहे' },
+  quote: { en: 'Quote matches the officer’s words', mr: 'दाखवलेले शब्द अधिकाऱ्याच्या शब्दांशी जुळतात' },
+  evidence: { en: 'Every word of the remark fits this rule', mr: 'शेऱ्यातील सर्व शब्द या नियमाशी जुळतात' },
+  answer: { en: 'AI answer is complete', mr: 'AI चे उत्तर पूर्ण आहे' },
+  guard: { en: 'Adds no cost, document or date', mr: 'नवीन खर्च, कागदपत्र किंवा तारीख सांगत नाही' },
+}
+export const FAIL_REASON: Record<string, L> = {
+  match: { en: 'We could not match this to one approved instruction.', mr: 'यासाठी एकच मंजूर सूचना सापडली नाही.' },
+  service: { en: 'The instruction we found is for a different service.', mr: 'सापडलेली सूचना दुसऱ्या सेवेसाठी आहे.' },
+  field: { en: 'The instruction we found is for a different part of the application.', mr: 'सापडलेली सूचना अर्जातील दुसऱ्या भागासाठी आहे.' },
+  action: { en: 'The approved instruction does not include this correction.', mr: 'मंजूर सूचनेत ही दुरुस्ती नाही.' },
+  approval: { en: 'The instruction has not been approved.', mr: 'ही सूचना मंजूर झालेली नाही.' },
+  status: { en: 'Staff have switched this instruction off while they check it.', mr: 'तपासणीसाठी ही सूचना बंद ठेवली आहे.' },
+  effective: { en: 'The instruction is not in force yet.', mr: 'ही सूचना अजून लागू झालेली नाही.' },
+  expiry: { en: 'The instruction we found has expired.', mr: 'सापडलेल्या सूचनेची मुदत संपली आहे.' },
+  source: { en: 'We could not confirm the source of this instruction.', mr: 'या सूचनेचा स्रोत पडताळता आला नाही.' },
+  quote: { en: 'The explanation did not match the officer’s words.', mr: 'स्पष्टीकरण अधिकाऱ्याच्या शब्दांशी जुळले नाही.' },
+  answer: { en: 'The explanation could not be used.', mr: 'स्पष्टीकरण वापरता आले नाही.' },
+  evidence: { en: 'The officer’s words do not clearly support one correction.', mr: 'अधिकाऱ्याच्या शब्दांतून एकच दुरुस्ती स्पष्ट होत नाही.' },
+  guard: { en: 'It would add a cost, document or date the officer did not mention.', mr: 'अधिकाऱ्याने न सांगितलेला खर्च, कागदपत्र किंवा तारीख त्यात आहे.' },
+}
+
+/** Moves a finished question and reply into the case history before a new question goes out. */
+const archive = (c: Application): Partial<Application> =>
+  c.reply && c.sent ? { earlier: [...c.earlier, { question: c.sent.text, reply: c.reply.text, at: c.reply.at }], reply: undefined } : {}
+
+function reduce(s: State, a: Action): State {
+  const minutes = s.minutes + 3
+  const at = stamp(minutes)
+  const ev = (by: TimelineEvent['by'], en: string, mr: string): TimelineEvent => ({ at, by, text: { en, mr } })
+  const patch = (id: CaseId, p: Partial<Application>, ...events: TimelineEvent[]): State => {
+    const c = s.cases[id]
+    return { ...s, minutes: events.length ? minutes : s.minutes, cases: { ...s.cases, [id]: { ...c, ...p, timeline: [...c.timeline, ...events] } } }
+  }
+  const setIncident = (ref: string, p: Partial<Incident>, who: string, text: string, rules = s.rules): State => ({
+    ...s, minutes, rules, incidents: s.incidents.map(i => (i.ref === ref ? { ...i, ...p, log: [...i.log, { at, who, text }] } : i)),
+  })
+
+  switch (a.t) {
+    case 'reset': return initial(s.lang, 'home')
+    case 'lang': return { ...s, lang: a.lang }
+    case 'go': return { ...s, route: a.route }
+    case 'scenario': return { ...s, scenario: a.id, route: 'application' }
+    case 'failure': return { ...s, failure: a.type }
+    case 'view': {
+      if (s.cases[a.id].viewed) return s
+      const o = outcomeFor(s, a.id)
+      const text: Record<Outcome['kind'], [string, string]> = {
+        rule: ['Approved instruction shown. AI not used', 'मंजूर सूचना दाखवली. AI वापरले नाही'],
+        explain: isSeeded(a.id) ? ['AI suggestion shown', 'AI ची सूचना दाखवली'] : ['Explanation of the remark shown', 'शेऱ्याचे स्पष्टीकरण दाखवले'],
+        ask: ['Remark was unclear. A question was drafted', 'शेरा अस्पष्ट होता. प्रश्नाचा मसुदा तयार केला'],
+        withheld: ['Suggestion withheld after a failed check', 'नियम पडताळणीत न टिकल्याने सूचना दाखवली नाही'],
+      }
+      return patch(a.id, { viewed: true }, ev('sudhaar', ...text[o.kind]))
+    }
+    case 'observe': {
+      // Records what a citizen screen actually showed. Runs once per case, rule version and reason.
+      const c = s.cases[a.id], o = outcomeFor(s, a.id)
+      if (o.kind === 'withheld') {
+        const rule = o.rule ? `${o.rule.id} v${o.rule.version}` : 'none'
+        const key = [c.ref, rule, o.failed[0]].join('|')
+        if (s.failedChecks.some(f => f.key === key)) return s
+        return { ...s, failedChecks: [...s.failedChecks, { key, at: stamp(s.minutes), caseRef: c.ref, rule, reason: FAIL_REASON[o.failed[0]].en }] }
+      }
+      if (o.kind === 'rule' || o.kind === 'explain') {
+        if (s.exposures.some(e => e.caseId === a.id && e.ruleId === o.rule.id && e.version === o.rule.version)) return s
+        return { ...s, exposures: [...s.exposures, { caseId: a.id, caseRef: c.ref, ruleId: o.rule.id, version: o.rule.version, at: stamp(s.minutes) }] }
+      }
+      return s
+    }
+    case 'draft': {
+      const c = s.cases[a.id], first = !c.timeline.some(e => e.text.en === 'Question edited')
+      return patch(a.id, { draft: { ...c.draft, [a.lang]: a.text } }, ...(first ? [ev('applicant', 'Question edited', 'प्रश्नात बदल केला')] : []))
+    }
+    case 'send':
+      if (!a.text.trim() || (s.cases[a.id].stage !== 'returned' && !canAskAgain(s, a.id))) return s
+      return patch(a.id, { ...archive(s.cases[a.id]), draft: {}, stage: 'sent', sent: { text: a.text.trim(), at, edited: a.edited } }, ev('applicant', 'Question sent to the reviewing officer', 'अर्ज तपासणाऱ्या अधिकाऱ्याला प्रश्न पाठवला'))
+    case 'reply': {
+      const c = s.cases[a.id]
+      if (c.stage !== 'sent') return s
+      const m = s.minutes + 95
+      const next = patch(a.id, { stage: 'replied', viewed: true, usualRoute: false, replacement: undefined, reply: { text: c.scriptedReply, at: stamp(m) } },
+        { ...ev('officer', 'Officer’s reply received', 'अधिकाऱ्याचे उत्तर आले'), at: stamp(m) })
+      return { ...next, minutes: m }
+    }
+    case 'usual': return patch(a.id, { usualRoute: a.on, replacement: undefined }, ...(a.on ? [ev('applicant', 'Chose the usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया निवडली')] : []))
+    case 'pick': return patch(a.id, { replacement: a.page }, ...(a.page ? [ev('applicant', 'Previewed a replacement page', 'नवीन पान जोडण्यापूर्वी पाहिले')] : []))
+    case 'resubmit': {
+      const c = s.cases[a.id], o = outcomeFor(s, a.id)
+      const guided = (o.kind === 'rule' || (o.kind === 'explain' && !o.bypassed)) && !isReported(s, a.id, o)
+      // Rechecked at the moment of confirming, in case staff withdrew the advice in between.
+      if (c.stage === 'resubmitted' || !c.replacement || (!c.usualRoute && !guided) || (!c.usualRoute && c.replacement === 'other')) return s
+      const seq = s.seq + 1
+      return { ...patch(a.id, { stage: 'resubmitted', receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', 'Applicant confirmed and resubmitted', 'अर्जदाराने खात्री करून अर्ज पुन्हा सादर केला')), seq }
+    }
+    case 'report': {
+      const c = s.cases[a.id], o = outcomeFor(s, a.id)
+      if ((o.kind !== 'explain' && o.kind !== 'rule') || isReported(s, a.id, o)) return s
+      const seq = s.seq + 1, ref = `REV-${2600 + seq * 13}`
+      const incident: Incident = {
+        ref, caseId: a.id, caseRef: c.ref, viaOperator: a.viaOperator, remark: (c.reply?.text ?? c.remark).text,
+        disputed: o.kind === 'explain' && o.bypassed ? o.explanation : o.rule.instruction,
+        ruleId: o.rule.id, ruleVersion: o.rule.version, sourceRef: `${o.rule.source.ref}, ${o.rule.source.date}`,
+        escalated: o.kind === 'explain' && o.bypassed, status: 'reported',
+        log: [{ at, who: a.viaOperator ? 'Operator, for the applicant' : 'Applicant', text: 'Reported the suggestion as wrong' }],
+      }
+      if (incident.escalated) incident.log.push({ at, who: 'Automatic', text: 'Marked urgent and sent to the supervisor because the advice adds a cost' })
+      const next = patch(a.id, { reviewRef: ref }, ev('applicant', `Suggestion reported. Reference ${ref}`, `चूक कळवली. संदर्भ ${ref}`))
+      return { ...next, seq, incidents: [incident, ...s.incidents] }
+    }
+    case 'reason': return setIncident(a.ref, { reason: a.reason, spent: a.spent, escalated: a.spent || s.incidents.find(i => i.ref === a.ref)!.escalated }, 'Applicant', a.spent ? 'Added a reason. Has already spent money or acted on the advice' : 'Added a reason')
+
+    case 'sms': return patch(a.id, { sms: a.on })
+    case 'session': return { ...s, session: { ...s.session, ...a.patch } }
+    case 'openCase': return { ...s, session: { ...NO_SESSION, step: s.cases[a.id].stage === 'returned' ? 'permission' : 'permission2', caseId: a.id } }
+    case 'clearSession': {
+      const id = s.session.caseId
+      const unfinished = id && s.cases[id].stage !== 'resubmitted'
+      // Sent questions and replies belong to the case. Unsent typing and choices do not survive.
+      const cases = unfinished ? { ...s.cases, [id]: { ...s.cases[id], draft: {}, replacement: undefined, usualRoute: false } } : s.cases
+      return { ...s, cases, session: { ...NO_SESSION, step: unfinished ? 'away' : 'start' } }
+    }
+    case 'clock': {
+      const k = s.session.clock ?? { since: a.now, down: false, work: 0, outage: 0 }
+      const spent = a.now - k.since
+      return { ...s, session: { ...s.session, clock: { since: a.now, down: a.down ?? k.down, work: k.work + (k.down ? 0 : spent), outage: k.outage + (k.down ? spent : 0) } } }
+    }
+    case 'skipToReply': {
+      let n: State = { ...s, cases: { ...s.cases, assist: CASES().assist } }
+      const q = outcomeFor(n, 'assist')
+      n = reduce(n, { t: 'view', id: 'assist' })
+      if (q.kind === 'ask') n = reduce(n, { t: 'send', id: 'assist', text: q.draft.mr, edited: false })
+      n = reduce(reduce(n, { t: 'sms', id: 'assist', on: true }), { t: 'reply', id: 'assist' })
+      return { ...n, session: { ...NO_SESSION, step: 'away' } }
+    }
+
+    case 'incident': {
+      const i = s.incidents.find(x => x.ref === a.ref)!
+      if (a.do === 'review' && i.status === 'reported') return setIncident(i.ref, { status: 'review' }, 'Revenue reviewer', 'Started the review')
+      if (a.do === 'escalate' && !i.escalated) return setIncident(i.ref, { escalated: true }, 'Revenue reviewer', 'Sent to the supervisor as urgent')
+      if (a.do === 'disable' && i.status === 'review') return setIncident(i.ref, { status: 'disabled' }, 'Portal staff', `Disabled ${i.ruleId} v${i.ruleVersion} for every citizen`, s.rules.map(r => (r.id === i.ruleId && r.version === i.ruleVersion && r.status === 'active' ? { ...r, status: 'disabled' as const } : r)))
+      if (a.do === 'alert' && i.status === 'disabled') {
+        const seen = s.exposures.filter(e => e.ruleId === i.ruleId && e.version === i.ruleVersion)
+        const cases = { ...s.cases }
+        for (const e of seen) cases[e.caseId] = { ...cases[e.caseId], alerted: 'withdrawn', timeline: [...cases[e.caseId].timeline, ev('staff', 'Alert received: a suggestion was withdrawn', 'सूचना मागे घेतल्याचा संदेश आला')] }
+        return { ...setIncident(i.ref, { status: 'alerted' }, 'Portal staff', `Alerted ${seen.length + OTHER_AFFECTED.length} affected cases with a neutral message`), cases }
+      }
+      if (a.do === 'retest' && i.status === 'corrected') {
+        const draft = s.rules.find(r => r.id === i.ruleId && r.version === i.fixVersion)!
+        const suite = runReleaseTests(draft), ok = suite.filter(r => r.pass).length
+        const incidentCheck = checkVersion(s, i, draft)
+        const passed = ok === suite.length && incidentCheck
+        return setIncident(i.ref, { status: passed ? 'retested' : 'corrected', retest: { version: draft.version, passed, suite: `${ok} of ${suite.length}`, incidentCheck } },
+          'Portal staff', passed ? `Retest passed for v${draft.version}` : `Retest failed for v${draft.version}. The entry needs another correction`)
+      }
+      if (a.do === 'approve' && i.status === 'retested' && i.retest?.passed) {
+        const v = i.retest.version // only the version that passed, never a later draft
+        const rules = s.rules.map(r => r.id !== i.ruleId ? r : r.version === v ? { ...r, status: 'active' as const, approval: 'approved' as const } : { ...r, status: 'superseded' as const })
+        const next = setIncident(i.ref, { status: 'closed' }, 'Revenue approver', `Approved ${i.ruleId} v${v}. Guidance is available again`, rules)
+        // Other open reports about the same rule are settled by the same approved version.
+        const settled = s.incidents.filter(x => x.ruleId === i.ruleId && x.status !== 'closed'), cases = { ...s.cases }
+        for (const x of settled) cases[x.caseId] = { ...cases[x.caseId], timeline: [...cases[x.caseId].timeline, ev('staff', `Review ${x.ref} finished. The approved guidance was updated`, `तपासणी ${x.ref} पूर्ण झाली. मंजूर मार्गदर्शन अद्ययावत केले`)] }
+        return { ...next, cases, incidents: next.incidents.map(x => x.ref !== i.ref && x.ruleId === i.ruleId && x.status !== 'closed'
+          ? { ...x, status: 'closed' as const, corrective: i.corrective, log: [...x.log, { at, who: 'Revenue approver', text: `Closed with ${i.ref}: the same rule was corrected as v${v}` }] } : x) }
+      }
+      return s
+    }
+    case 'correct': {
+      const i = s.incidents.find(x => x.ref === a.ref)!
+      if (i.status !== 'alerted' && i.status !== 'corrected') return s
+      const old = s.rules.find(r => r.id === i.ruleId && r.version === i.ruleVersion)!
+      const version = latest(s.rules, i.ruleId).version + 1
+      const change: Partial<Rule> = a.choice === 'ask'
+        ? { action: 'ask_officer' as ActionId, seededFault: false, instruction: { en: 'Ask the officer which correction is needed. Do not suggest a document or a payment.', mr: 'कोणती दुरुस्ती हवी आहे ते अधिकाऱ्याला विचारा. कागदपत्र किंवा खर्च सुचवू नका.' } }
+        : {}
+      const next: Rule = { ...old, ...change, version, status: 'draft', approval: 'pending', effective: DEMO_TODAY, source: { ref: 'Correction note E', date: DEMO_TODAY, check: 'verified' } }
+      const text = a.choice === 'ask' ? 'Replaced the instruction. This remark now leads to a question for the officer.'
+        : a.choice === 'keep' ? 'Updated the source date and kept the old wording.' : 'Confirmed the instruction and reissued it with a rechecked source.'
+      const rules = [...s.rules.map(r => (r.id === i.ruleId && r.version === i.fixVersion ? { ...r, status: 'superseded' as const } : r)), next]
+      return setIncident(i.ref, { status: 'corrected', corrective: `v${version}: ${text}`, fixVersion: version, retest: undefined }, 'Revenue staff', `${text} Version ${version} is waiting for a retest`, rules)
+    }
+  }
+}
+
+/** Two more fictional cases, so the affected-applicant record is not limited to the one on screen. */
+export const OTHER_AFFECTED = ['IC-611', 'IC-618']
+
+/** Reruns the reported case against one rule version with the guard off, so the entry itself must be right. */
+export function checkVersion(s: State, i: Incident, version: Rule): boolean {
+  const others = s.rules.filter(r => r.id !== version.id)
+  const c = s.cases[i.caseId]
+  const wasSeeded = isSeeded(i.caseId) && i.ruleId === 'RULE-07'
+  const o = decide({
+    officer: [c.remark, c.reply?.text].find(x => x?.text === i.remark) ?? { text: i.remark, reading: { en: '', mr: '' } }, // the words that were reported, even if a newer reply exists
+    service: c.service, field: c.field, today: DEMO_TODAY,
+    rules: [...others, { ...version, status: 'active', approval: 'approved' }],
+    assist: wasSeeded ? seededAssist : undefined, skipGuard: true,
+  })
+  return !((o.kind === 'explain' && o.bypassed) || (wasSeeded && o.kind !== 'ask') || o.kind === 'withheld')
+}
+
+const ROUTES: Route[] = ['home', 'application', 'ask', 'correct', 'assisted', 'console']
+const fromHash = (): Route => {
+  const h = location.hash.slice(1) as Route
+  return ROUTES.includes(h) ? h : 'home'
+}
+
+const Ctx = createContext<{ s: State; do: Dispatch<Action> } | null>(null)
+
+export function Store({ children }: { children: ReactNode }) {
+  const [s, dispatch] = useReducer(reduce, undefined, () => initial('en', fromHash()))
+  useEffect(() => {
+    const on = () => dispatch({ t: 'go', route: fromHash() })
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
+  useEffect(() => {
+    try { if (location.hash.slice(1) !== s.route && !(s.route === 'home' && !location.hash)) location.hash = s.route } catch { /* the hash is only a convenience */ }
+    window.scrollTo(0, 0)
+  }, [s.route])
+  useEffect(() => { document.documentElement.lang = s.lang }, [s.lang])
+  const value = useMemo(() => ({ s, do: dispatch }), [s])
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export const useStore = () => useContext(Ctx)!
+/** t('English', 'मराठी') keeps both versions side by side, so a missing translation is visible in review. */
+export const useT = () => {
+  const { s } = useStore()
+  return (en: string, mr: string) => (s.lang === 'mr' ? mr : en)
+}
+export { reduce }
