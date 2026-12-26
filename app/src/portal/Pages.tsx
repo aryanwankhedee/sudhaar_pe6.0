@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { outcomeFor, useStore, useT } from '../store'
-import type { Field } from '../engine/types'
+import type { Field, L } from '../engine/types'
 import { FIELDS, NOTIFIED_DAYS, isExample } from '../engine/cases'
 import { CHECKLIST, HELPLINE, INCOME_NOTE, PORTAL } from '../service'
 import { Sky } from '../art'
 import { Status } from '../screens/Applicant'
 import { Btn, SudhaarName, nextStep, useRead } from '../ui'
+import { Icon, type IconName } from './Icon'
 import { REGISTER, SERVICES, formOf } from './facts'
 
 type Open = { open: (service: string) => void }
@@ -37,45 +38,67 @@ function Track() {
         <div><input id="track" value={ref} autoComplete="off" placeholder="IC-104" aria-invalid={missing} aria-describedby={missing ? 'track-no' : undefined} onChange={e => { setRef(e.target.value); setMissing(false) }} /><button type="submit" className="btn primary" id="track-go" disabled={!ref.trim()}>{t('Track', 'शोधा')}</button></div>
       </form>
       {missing && <div role="alert" id="track-no"><p className="error">{t('No application with that number here.', 'या क्रमांकाचा अर्ज इथे नाही.')}</p><Btn kind="link" id="track-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add it from the officer’s remark', 'अधिकाऱ्याच्या शेऱ्यावरून जोडा')}</Btn></div>}
-      <p className="call"><b>{HELPLINE}</b><span>{t('Helpline, day and night', 'हेल्पलाइन, दिवसरात्र')}</span></p>
+      <p className="call"><Icon name="phone" /><b>{HELPLINE}</b><span>{t('Helpline, day and night', 'हेल्पलाइन, दिवसरात्र')}</span></p>
     </section>
   )
 }
 
+const GROUPS: { icon: IconName; name: L; ids: string[] }[] = [
+  { icon: 'income', name: { en: 'Income and caste', mr: 'उत्पन्न आणि जात' }, ids: ['income', 'caste', 'ncl'] },
+  { icon: 'home', name: { en: 'Residence', mr: 'रहिवास' }, ids: ['domicile', 'residence'] },
+  { icon: 'land', name: { en: 'Land and farming', mr: 'जमीन आणि शेती' }, ids: ['rights', 'landless'] },
+  { icon: 'senior', name: { en: 'Senior citizens', mr: 'ज्येष्ठ नागरिक' }, ids: ['senior'] },
+]
+
 export function Home({ open }: Open) {
-  const { do: go } = useStore(), t = useT(), [find, setFind] = useState('')
+  const { do: go } = useStore(), t = useT(), [find, setFind] = useState(''), box = useRef<HTMLDivElement>(null)
   const back = useMine().filter(c => c.stage === 'returned' || c.stage === 'replied')
+  const track = () => { const f = box.current?.querySelector<HTMLInputElement>('#track'); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }) }
+  const tasks: [IconName, string, string, () => void, number?][] = [
+    ['apply', 'apply', t('Apply for a certificate', 'प्रमाणपत्रासाठी अर्ज करा'), () => open('income')],
+    ['correct', 'mine', t('Correct a returned application', 'परत आलेला अर्ज दुरुस्त करा'), () => go({ t: 'go', route: 'mine' }), back.length],
+    ['track', 'track', t('Track an application', 'अर्ज कुठे आहे ते पाहा'), track],
+    ['papers', 'services', t('Time limits and officers', 'मुदत आणि अधिकारी'), () => go({ t: 'go', route: 'services' })],
+    ['kendra', 'assisted', t('Get help at a Seva Kendra', 'सेवा केंद्रात मदत घ्या'), () => go({ t: 'go', route: 'assisted' })],
+    ['rights', 'help', t('Your rights and appeals', 'तुमचे हक्क आणि अपील'), () => go({ t: 'go', route: 'help' })],
+  ]
   return (
-    <div className="home">
+    <div className="home" ref={box}>
       <div className="hero">
         <Sky />
         <div className="wrap">
           <h1>{t('Which service do you need?', 'तुम्हाला कोणती सेवा हवी आहे?')}</h1>
-          <div className="search"><input id="search" type="search" value={find} autoComplete="off" aria-label={t('Search services', 'सेवा शोधा')} placeholder={t('Income certificate', 'उत्पन्न प्रमाणपत्र')} onChange={e => setFind(e.target.value)} /></div>
+          <div className="search"><Icon name="track" /><input id="search" type="search" value={find} autoComplete="off" aria-label={t('Search services', 'सेवा शोधा')} placeholder={t('Income certificate', 'उत्पन्न प्रमाणपत्र')} onChange={e => setFind(e.target.value)} /></div>
         </div>
       </div>
       <div className="wrap lift">
-        <div className="sheet-card front">
-          {back.length > 0 && !find && (
+        {find.trim() ? <div className="sheet-card front results"><section><h2>{t('Services', 'सेवा')}</h2><ServiceList find={find} open={open} /></section></div> : (
+          <nav className="tasks" aria-label={t('What do you want to do?', 'तुम्हाला काय करायचे आहे?')}><ul>{tasks.map(([icon, key, label, act, n]) => <li key={key}><button type="button" data-task={key} onClick={act}><Icon name={icon} /><span>{label}</span>{!!n && <b className="count">{n}<span className="hide"> {t('waiting for you', 'तुमची वाट पाहत आहेत')}</span></b>}</button></li>)}</ul></nav>
+        )}
+      </div>
+      <div className="wrap front-body">
+          {back.length > 0 && (
             <section className="attention" id="attention">
               <h2>{t('Sent back to you', 'तुमच्याकडे परत आलेले अर्ज')}</h2>
               <ul>{back.map(c => <li key={c.id}><span><b>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</b> <small>{c.ref}{formOf(c) && `, ${formOf(c)!.name}`}</small></span><Status c={c} /><button type="button" className="btn primary" data-view={c.id} aria-label={t(`View correction, ${c.ref}`, `दुरुस्ती पाहा, ${c.ref}`)} onClick={() => go({ t: 'scenario', id: c.id })}>{t('View correction', 'दुरुस्ती पाहा')}</button></li>)}</ul>
             </section>
           )}
-          <section><h2>{t('Services available online', 'ऑनलाइन उपलब्ध सेवा')}</h2><ServiceList find={find} open={open} /></section>
-          <div className="rail">
-            <Track />
-          </div>
-        </div>
-      </div>
-      <div className="wrap page-body">
-        <section className="block columns3">
-          <div><h2>{t('Application sent back?', 'अर्ज परत आला?')}</h2><p>{t('Open it. Sudhaar explains the officer’s remark there and helps you correct it.', 'तो उघडा. सुधार तिथेच अधिकाऱ्याचा शेरा समजावते आणि दुरुस्तीला मदत करते.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'mine' })}>{t('My applications', 'माझे अर्ज')}</button></div>
-          <div><h2>{t('Can’t do this alone?', 'एकट्याने जमत नाही?')}</h2><p>{t('A Seva Kendra operator can apply for you, read a remark aloud and send your question.', 'सेवा केंद्रातील ऑपरेटर तुमच्यासाठी अर्ज करू शकतात, शेरा वाचून दाखवू शकतात आणि प्रश्न पाठवू शकतात.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'assisted' })}>{t('Seva Kendra', 'सेवा केंद्र')}</button></div>
-          <div><h2>{t('Taking too long?', 'खूप वेळ लागतोय?')}</h2><p>{t('Every service has a time limit. If it passes without a decision, you can appeal.', 'प्रत्येक सेवेला मुदत आहे. ती संपूनही निर्णय न झाल्यास तुम्ही अपील करू शकता.')}</p><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'help' })}>{t('Help and rights', 'मदत आणि हक्क')}</button></div>
-        </section>
+        <div className="rail"><Track /></div>
+          {!find.trim() && <section className="groups">
+            <h2>{t('Services available online', 'ऑनलाइन उपलब्ध सेवा')}</h2>
+            <div>{GROUPS.map(g => <GroupBox key={g.icon} g={g} open={open} />)}</div>
+          </section>}
       </div>
     </div>
+  )
+}
+function GroupBox({ g, open }: Open & { g: typeof GROUPS[number] }) {
+  const { s } = useStore(), t = useT()
+  return (
+    <section className="group">
+      <h3><Icon name={g.icon} />{g.name[s.lang]}</h3>
+      <ul className="service-list">{g.ids.map(id => SERVICES.find(x => x.id === id)!).map(x => <li key={x.id}><button type="button" data-service={x.id} onClick={() => open(x.id)}><b>{x.name[s.lang]}</b><span>{t(`${x.days} days`, `${x.days} दिवस`)}</span></button></li>)}</ul>
+    </section>
   )
 }
 
@@ -100,7 +123,6 @@ export function Service({ id }: { id: string }) {
   return (
     <>
       <div className="band"><div className="wrap">
-        <button type="button" className="back" onClick={() => go({ t: 'go', route: 'services' })}>{t('Services', 'सेवा')}</button>
         <h1>{x.name[s.lang]}</h1>
         <p className="lead">{t('Revenue Department', 'महसूल विभाग')}</p>
       </div></div>

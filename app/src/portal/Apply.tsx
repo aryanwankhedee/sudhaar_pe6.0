@@ -28,7 +28,6 @@ export function Apply() {
   return (
     <>
       <div className="band"><div className="wrap">
-        <button type="button" className="back" onClick={() => go({ t: 'go', route: 'service' })}>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</button>
         <h1>{t('Apply for an income certificate', 'उत्पन्न प्रमाणपत्रासाठी अर्ज')}</h1>
       </div></div>
       <form className="wrap page-body apply" noValidate onSubmit={e => { e.preventDefault(); send() }}>

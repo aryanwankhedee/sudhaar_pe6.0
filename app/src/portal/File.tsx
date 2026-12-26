@@ -61,7 +61,7 @@ const directOfReply = (c: Application) => !!c.reply?.direct
 
 /** One application as the portal keeps it: what was filled in, what was attached, and where it is now. */
 export function File({ id }: { id: CaseId }) {
-  const { s, do: go } = useStore(), t = useT(), part = usePart(), c = s.cases[id], form = formOf(c)
+  const { s } = useStore(), t = useT(), part = usePart(), c = s.cases[id], form = formOf(c)
   const open = c.returns > 0 && c.stage !== 'issued', entry = c.field === 'form_entry'
   const papers = form ? [...PAPERS, ...(entry || PAPERS.includes(c.field) ? [] : [c.field])] : entry ? [] : [c.field]
   const attached = (f: Field) => f === c.field ? (c.attached ?? form?.docs[f]) : form?.docs[f]
@@ -70,7 +70,6 @@ export function File({ id }: { id: CaseId }) {
   return (
     <>
       <div className="band"><div className="wrap">
-        <button type="button" className="back" onClick={() => go({ t: 'go', route: 'mine' })}>{t('My applications', 'माझे अर्ज')}</button>
         <h1>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</h1>
         <p className="which-app">{t('Revenue Department', 'महसूल विभाग')} · {t(`Application ${c.ref}`, `अर्ज ${c.ref}`)} <Status c={c} /></p>
         <Tracker c={c} />
