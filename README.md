@@ -22,7 +22,7 @@ The applicant's side opens empty. The office and review sections hold 120 made-u
 
 **One full round, on one screen:** press *Side by side*. The applicant's phone is on the left and the staff screen on the right.
 
-1. On the phone, type `date not vailed`, a real misspelt remark. The answer builds up under it as you type. Give any application number and continue.
+1. On the phone, type `date not vailed`, a real misspelt remark. The rest of a common remark shows faintly as you type, and Tab or a tap accepts it. The answer opens under it. Give any application number and continue.
 2. Sudhaar says the remark is about a date, and lists three things to check on the document. Tick one. It is added to the question. Send it.
 3. The question arrives on the staff screen. Type a vague reply first and see the warning. Then pick *A different or extra document*, name it and send. The answer appears on the phone.
 4. Attach a photo and answer the five questions about it, then confirm and resubmit. The office can return it again, or accept it at each desk until the certificate is issued.
@@ -36,11 +36,13 @@ The applicant's side opens empty. The office and review sections hold 120 made-u
 | Talathi report pending | The question asks who has to arrange the report |
 | नाव जुळत नाही. | The question asks where the name does not match |
 
+**Reading in the other language:** every application has a small *English | मराठी* switch. It changes the remark, question and replies for the person reading, in the office, the review team, the Seva Kendra and on the applicant's side. The original wording stays underneath.
+
 *How it decides* shows each step for any remark, including what the AI took it to be about.
 
 | Section | What it covers |
 |---|---|
-| Applicant | An answer that appears as the remark is typed, checks before asking, question, correction, photo check, dates, history, one-page slip, and help with documents, fee, time limit and appeals |
+| Applicant | A remark box that completes common remarks, an answer that opens beside it, checks before asking, question, correction, photo check, dates, history, one-page slip, and help with documents, fee, time limit and appeals |
 | Seva Kendra | An operator helps on a shared computer: permission, reading aloud, SMS choice, slip, clearing the screen |
 | Tehsil office | Work queue with search and filters, earlier answers to the same remark, a view of what the applicant will see, and undo |
 | Review team | Which remarks cause the most questions, rules drafted from repeated answers, reports of wrong advice, failed checks and tests. English only |
@@ -77,6 +79,19 @@ The AI is a small text classifier, trained for this project and built into the p
 
 Separate fixed checks decide whether a correction may be shown. The AI cannot approve its own answer. `npm run train` repeats the training.
 
+## Translation between English and Marathi
+
+Translation also runs on the device, so nothing is sent to a translation service. It is separate from the AI above.
+
+| Shown as | When |
+|---|---|
+| A translation written by hand | Everything Sudhaar writes, the test applications, and remarks officers often use |
+| "Translated from a word list" | Short remarks whose every word is known |
+| The original, with its subject | The kind of problem is clear but some words are not known |
+| The original, marked as not translated | Neither is clear |
+
+The words are for reading only. Rules and safety checks always use the officer's original text.
+
 ## What works and what is simulated
 
 | Works | Simulated |
@@ -107,6 +122,7 @@ The process, desks, documents, fee, time limit and appeal steps come from [publi
 prototype/   The built prototype, ready to open
 app/         Source code (React, TypeScript, Vite)
   src/engine/    Rules, checks, repeated answers, and the 60 rule tests
+  src/translate/ English and Marathi word list, translations and remark completion
   src/reader/    The remark reader: kinds, questions, checks and trained weights
   src/data/      Published remarks and test applications
   src/screens/   Applicant, Seva Kendra, tehsil office, review and side-by-side screens
@@ -127,7 +143,7 @@ cd app
 npm ci
 npm run dev        # open the address it prints
 npm run build      # writes one file, app/dist/index.html
-npm test           # 180 engine, reader and workflow tests
+npm test           # 199 engine, reader, translation and workflow tests
 ```
 
 `npm run test:regressions` and `npm run test:ui` click through the built page and need Google Chrome.
@@ -137,7 +153,7 @@ npm test           # 180 engine, reader and workflow tests
 - The remark reader has not been tested on real returned income certificate applications. A department would need to do that before use.
 - The cost and document check uses word lists, so it cannot catch every possible phrasing. The instruction itself always comes from the rule, not from the AI.
 - Redaction removes numbers, references and names written with a title such as Shri or Smt. It does not remove names without a title.
-- An officer's own words are not translated. The reading that explains them is in the applicant's language.
+- Longer or unusual remarks are not translated in full, and the page says so. The Marathi and the word list still need a review by a fluent speaker.
 - *Listen* needs a voice installed on the device. Many computers have no Marathi voice.
 - A fluent Marathi speaker still needs to review the Marathi text.
 - It has not been tested with a screen reader or on a physical phone.

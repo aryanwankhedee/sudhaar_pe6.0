@@ -9,7 +9,7 @@ import { asOfficerText } from '../engine/cases'
 import { decide } from '../engine/pipeline'
 import { PROBLEMS, type ProblemId } from '../reader/problems'
 import report from '../reader/report.json'
-import { Btn, Notice, Tag, fmt } from '../ui'
+import { Btn, Notice, Origin, ReadIn, Tag, fmt, useRead } from '../ui'
 import { Remarks } from './Remarks'
 
 type Tab = 'remarks' | 'incidents' | 'rules' | 'checks' | 'tests'
@@ -55,7 +55,7 @@ function Incidents() {
 }
 
 function IncidentCard({ i }: { i: Incident }) {
-  const { s, do: go } = useStore()
+  const { s, do: go } = useStore(), remark = useRead()(i.remark), readIn = s.readIn
   const act = (d: 'review' | 'escalate' | 'disable' | 'alert' | 'retest' | 'approve') => () => go({ t: 'incident', ref: i.ref, do: d })
   const affected = [...s.exposures.filter(e => e.ruleId === i.ruleId && e.version === i.ruleVersion).map(e => e.caseRef), ...others(s)]
   const seeded = i.ruleId === 'RULE-07'
@@ -83,12 +83,12 @@ function IncidentCard({ i }: { i: Incident }) {
   return (
     <article className="incident">
       <header>
-        <h2>{i.ref}</h2><Tag tone={STATUS[i.status][1]}>{STATUS[i.status][0]}</Tag>{i.escalated && i.status !== 'closed' && <Tag tone="rose">Urgent, with supervisor</Tag>}
+        <h2>{i.ref}</h2><ReadIn of={i.remark} /><Tag tone={STATUS[i.status][1]}>{STATUS[i.status][0]}</Tag>{i.escalated && i.status !== 'closed' && <Tag tone="rose">Urgent, with supervisor</Tag>}
         {!i.escalated && i.status !== 'closed' && <Btn kind="link" onClick={act('escalate')}>Escalate to supervisor</Btn>}
       </header>
       <div className="versus">
-        <div className="said"><small>Original remark</small><p>“{i.remark}”</p></div>
-        <div className="suggested"><small>Disputed suggestion</small><p>“{i.disputed.en}”</p></div>
+        <div className="said"><small>Original remark</small><p lang={remark.lang}>“{remark.text}”</p><Origin shown={remark} text={i.remark} /></div>
+        <div className="suggested"><small>Disputed suggestion</small><p lang={readIn ?? 'en'}>“{i.disputed[readIn ?? 'en']}”</p></div>
       </div>
       <dl className="facts">
         <div><dt>Case</dt><dd>{i.caseRef}{i.viaOperator ? ', reported with an operator' : ''}</dd></div>

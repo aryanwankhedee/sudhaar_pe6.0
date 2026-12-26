@@ -9,7 +9,8 @@ import { picksFor, reply, type Pick, type Reply } from '../engine/replies'
 import { TODAY } from '../engine/rules'
 import { phrase } from '../engine/validate'
 import { CHECKLIST } from '../service'
-import { Btn, Officer, nextStep } from '../ui'
+import { both, langOf, read } from '../translate'
+import { Btn, Officer, ReadIn, nextStep, usePart, useRead } from '../ui'
 import { FileView, Sent } from '../flows'
 
 const left = (c: Application) => c.needBy ? daysBetween(TODAY, c.needBy) : undefined
@@ -21,14 +22,17 @@ const SHOW: Record<Show, (c: Application) => boolean> = {
 }
 const byNeed = (a: Application, b: Application) => (a.needBy ?? '9').localeCompare(b.needBy ?? '9') || (a.applied ?? '9').localeCompare(b.applied ?? '9')
 
+/** Search finds a word in either language. */
+const inBoth = (text: string) => `${text} ${read(text, langOf(text) === 'en' ? 'mr' : 'en').text}`
+
 /** Questions and corrected applications waiting at the tehsil office. New arrivals first, then the most urgent. */
 export function Office() {
-  const { s, do: go, top } = useStore(), t = useT()
+  const { s, do: go, top } = useStore(), t = useT(), inWords = useRead()
   const [show, setShow] = useState<Show>('all'), [desk, setDesk] = useState(''), [find, setFind] = useState(''), wanted = useDeferredValue(find)
   const [picked, setPicked] = useState<CaseId>(), [reading, setReading] = useState(false), [done, setDone] = useState('')
   const waiting = useMemo(() => Object.values(s.cases).filter(withOffice), [s.cases])
   const inDesk = waiting.filter(c => desk === '' || (c.deskKnown && c.desk === Number(desk)))
-  const queue = inDesk.filter(SHOW[show]).filter(c => { const q = phrase(wanted); return !q || phrase([c.ref, c.remark.text, c.proofType.en, c.proofType.mr, c.needFor ?? '', c.sent?.text ?? ''].join(' ')).includes(q) })
+  const queue = inDesk.filter(SHOW[show]).filter(c => { const q = phrase(wanted); return !q || phrase([c.ref, inBoth(c.remark.text), c.proofType.en, c.proofType.mr, inBoth(c.needFor ?? ''), inBoth(c.sent?.text ?? '')].join(' ')).includes(q) })
   const fresh = queue.filter(c => c.arrived).sort((a, b) => b.arrived! - a.arrived!), rest = queue.filter(c => !c.arrived).sort(byNeed), order = [...fresh, ...rest]
   const open = order.find(c => c.id === picked) ?? order[0]
   const newest = fresh[0]?.id
@@ -45,7 +49,7 @@ export function Office() {
       <li key={c.id}>
         <button type="button" data-queue={c.id} aria-current={c.id === open?.id ? 'true' : undefined} onClick={() => pick(c.id)}>
           <b>{c.ref}</b><span>{kind(c)}</span>
-          <q>{c.stage === 'sent' ? c.sent!.text : c.remark.text}</q>
+          <q>{(c.stage === 'sent' ? inWords(c.sent!.text) : inWords(c.remark.text, c.remark.reading)).text}</q>
           <small>{d !== undefined && <em className={d <= 7 ? 'urgent' : ''}>{d < 0 ? t('Date passed', 'तारीख उलटली') : d === 0 ? t('Needed today', 'आजच हवे') : t(`Needed in ${d} ${d === 1 ? 'day' : 'days'}`, `${d} दिवसांत हवे`)}</em>}{a !== undefined && <span className={a > NOTIFIED_DAYS ? 'late' : ''}>{t(`Day ${a}`, `दिवस ${a}`)}</span>}</small>
         </button>
       </li>
@@ -85,7 +89,7 @@ export function Office() {
 }
 
 function Item({ c, done }: { c: Application; done: (m: string) => void }) {
-  const { s, do: go } = useStore(), t = useT()
+  const { s, do: go } = useStore(), t = useT(), short = usePart()
   const [returning, setReturning] = useState(false)
   const days = age(c), need = left(c)
   const accept = () => {
@@ -94,14 +98,14 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
   }
   return (
     <article className="item stack">
-      <header><h2>{c.ref}</h2><p>{c.proofType[s.lang]}{c.attached && <>: {c.attached}</>}</p></header>
+      <header><h2>{c.ref}</h2><ReadIn of={c.remark.text} /><p>{c.proofType[s.lang]}{c.attached && <>: {short(c.attached)}</>}</p></header>
       <dl className="facts four">
         <div><dt>{t('Desk', 'कोणाकडे')}</dt><dd>{c.deskKnown ? deskName(c)[s.lang] : t('Not stated', 'सांगितलेले नाही')}</dd></div>
         {days !== undefined && <div><dt>{t('Applied', 'अर्ज करून')}</dt><dd className={days > NOTIFIED_DAYS ? 'urgent' : ''}>{t(`${days} ${days === 1 ? 'day' : 'days'} ago`, `${days} दिवस`)}</dd></div>}
         {need !== undefined && <div><dt>{t('Needed', 'कधी हवे')}</dt><dd className={need <= 7 ? 'urgent' : ''}>{need < 0 ? t('Date passed', 'तारीख उलटली') : t(`in ${need} ${need === 1 ? 'day' : 'days'}`, `${need} दिवसांत`)}</dd></div>}
-        {c.needFor && <div><dt>{t('For', 'यासाठी')}</dt><dd>{c.needFor}</dd></div>}
+        {c.needFor && <div><dt>{t('For', 'यासाठी')}</dt><dd>{short(c.needFor)}</dd></div>}
       </dl>
-      <Officer text={c.remark} />
+      <Officer text={c.remark} toggle={false} />
       <Sent id={c.id} />
       {c.reply && <Officer text={c.reply.text} kind="reply" at={c.reply.at} />}
       {c.stage === 'sent' && (
@@ -129,7 +133,7 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
  * way the applicant's screen will read it, so a vague remark is noticed before it goes out.
  */
 function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
-  const { s } = useStore(), t = useT()
+  const { s } = useStore(), t = useT(), inWords = useRead()
   const start = c.stage === 'sent' && !c.earlier.length ? c.scriptedReply : undefined // example applications only
   const [choice, setChoice] = useState<Pick | 'own' | `before-${number}` | undefined>(start ? 'own' : undefined)
   const [detail, setDetail] = useState(''), [own, setOwn] = useState(start?.text ?? ''), box = useRef<HTMLElement>(null)
@@ -145,7 +149,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
     document: t('Exact name of the document', 'कागदपत्राचे नेमके नाव'), entry: t('Which entry, and what is wrong with it?', 'कोणती नोंद आणि त्यात काय चूक आहे?'),
     visit: t('What should the applicant bring?', 'अर्जदाराने काय आणावे?'), wait: t('What the office is doing', 'कार्यालय काय करत आहे'),
   }
-  const d = detail.trim(), named: L = known.find(k => k.en === d || k.mr === d) ?? { en: d, mr: d }, needs = !!choice && !!ask[choice]
+  const d = detail.trim(), named: L = known.find(k => k.en === d || k.mr === d) ?? both(d), needs = !!choice && !!ask[choice]
   const out: Reply | undefined = !choice || (needs && !d) ? undefined
     : choice === 'own' ? (own.trim() ? { text: start && own.trim() === start.text ? start : asOfficerText(own) } : undefined)
     : choice.startsWith('before-') ? before?.answers[Number(choice.slice(7))]?.reply
@@ -163,7 +167,7 @@ function ReplyForm({ c, title, button, send, cancel }: { c: Application; title: 
           {before && before.answers.length > 0 && c.stage === 'sent' && (
             <div className="before">
               <p>{t(`This remark has been answered ${before.answered} ${before.answered === 1 ? 'time' : 'times'}`, `या शेऱ्याला आतापर्यंत ${before.answered} वेळा उत्तर दिले आहे`)}</p>
-              {before.answers.slice(0, 3).map((a, i) => <label key={a.text} className="tick"><input type="radio" name="reply" id={`r-before-${i}`} checked={choice === `before-${i}`} onChange={() => setChoice(`before-${i}`)} /><span>{s.lang === 'mr' ? a.reply.text.reading.mr || a.reply.text.text : a.text} <small>{t(`${a.n} of ${before.answered}`, `${before.answered} पैकी ${a.n}`)}</small></span></label>)}
+              {before.answers.slice(0, 3).map((a, i) => <label key={a.text} className="tick"><input type="radio" name="reply" id={`r-before-${i}`} checked={choice === `before-${i}`} onChange={() => setChoice(`before-${i}`)} /><span>{s.readIn ? inWords(a.text, a.reply.text.reading).text : s.lang === 'mr' ? a.reply.text.reading.mr || a.reply.text.text : a.text} <small>{t(`${a.n} of ${before.answered}`, `${before.answered} पैकी ${a.n}`)}</small></span></label>)}
             </div>
           )}
           <p>{t('What does the applicant need to send or do?', 'अर्जदाराने काय पाठवायचे किंवा करायचे आहे?')}</p>

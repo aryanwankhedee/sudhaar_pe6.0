@@ -51,7 +51,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
 
   // 1. Starts empty. The answer builds up beside the remark: an unclear remark, checks before asking, an exact answer, certificate issued.
   if (await p.$('#mine')) errs.push('applications listed before anything was entered')
-  await shot('01-home'); await click('#add-go'); await shot('02-home-error')
+  await shot('01-home'); await type('#add-remark', 'Income proof ins'); await shot('01-home-complete', false); await p.$eval('#add-remark', e => e.select()); await p.keyboard.press('Backspace'); await wait(600); await click('#add-go'); await shot('02-home-error')
   await type('#add-remark', 'Bottom edge cut off. Send the full page.'); await wait(700); await has('Upload a copy that shows the full page'); await shot('03-home-clear'); await p.$eval('#add-remark', e => e.select()); await type('#add-remark', 'C07: Attachment needs correction'); await wait(700); await has('No advice is shown'); await shot('04-home-withheld')
   await p.$eval('#add-remark', e => e.select()); await type('#add-remark', 'date not vailed'); await type('#add-ref', 'TEST-0001'); await click('details.more summary'); await p.select('#add-desk', '1')
   await date('#add-applied', -18); await date('#add-returned', -2); await date('#add-need', 6); await type('#add-for', 'College admission'); await wait(700); await shot('05-home-unclear'); await click('#add-go')
@@ -84,7 +84,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await go('home'); await click('#load-examples'); await go('home'); await shot('44-examples')
   await click('[data-case=code]'); await shot('45-code'); await go('home'); await click('[data-case=clear]'); await shot('46-clear'); await click('#to-correct'); await shot('47-example-pages'); await click('#pick-other'); await has('keeps the same proof type'); await text('Choose again'); await click('#pick-full')
   await go('home'); await click('[data-case=expired]'); await has('cannot verify'); await shot('48-withheld')
-  await go('home'); await click('[data-case=seeded]'); await shot('49-wrong'); await text('This looks wrong'); await shot('50-reported')
+  await go('home'); await click('[data-case=clear]'); await click('[data-read=mr]'); await shot('49a-read-mr'); await go('office'); await click('[data-queue]'); await shot('49b-office-mr', false); await click('[data-read=en]'); await shot('49c-office-en', false); await go('home'); await click('[data-case=seeded]'); await shot('49-wrong'); await text('This looks wrong'); await shot('50-reported')
   await go('console'); await click('#tab-incidents'); await shot('51-review'); await click('#i-review'); await click('#i-disable'); await click('#i-alert'); await click('#fix-keep'); await click('#i-correct'); await click('#i-retest'); await shot('52-retest-failed'); await click('#fix-ask'); await click('#i-correct'); await click('#i-retest'); await click('#i-approve'); await shot('53-closed'); await click('#i-see'); await has('withdrawn the wrong suggestion'); await shot('54-recovered')
 
   // 5. A repeated answer becomes a rule, and the next applicant with that remark does not have to ask.

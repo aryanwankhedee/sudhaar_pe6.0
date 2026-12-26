@@ -32,6 +32,8 @@ export interface View {
   /** The application the applicant has open. */
   scenario: CaseId | null
   session: Session
+  /** The language remarks, questions and replies are read in. Null shows each one as it was written. */
+  readIn: Lang | null
 }
 /** The two screens shown next to each other in the side-by-side view. */
 export type Pane = 'phone' | 'staff'
@@ -55,9 +57,9 @@ export interface State extends View {
 
 const NO_SESSION: Session = { step: 'start', caseId: null, handedOver: '', clock: null }
 export const initial = (lang: Lang = 'en', route: Route = 'home'): State => ({
-  lang, route, scenario: null, examples: false, failure: 'expiry', cases: {}, rules: RULES,
+  lang, route, scenario: null, readIn: null, examples: false, failure: 'expiry', cases: {}, rules: RULES,
   incidents: [], failedChecks: [], exposures: [], session: NO_SESSION, seq: 0, testData: false,
-  panes: { phone: { lang, route: 'home', scenario: null, session: NO_SESSION }, staff: { lang: 'en', route: 'office', scenario: null, session: NO_SESSION } },
+  panes: { phone: { lang, route: 'home', scenario: null, session: NO_SESSION, readIn: null }, staff: { lang: 'en', route: 'office', scenario: null, session: NO_SESSION, readIn: null } },
 })
 export const withTestData = (s: State = initial()): State => {
   const cases = Object.fromEntries(testApplications().map(c => [c.id, c])), next = { ...s, testData: true, cases: { ...cases, ...s.cases } }
@@ -66,7 +68,7 @@ export const withTestData = (s: State = initial()): State => {
 export const withExamples = (s: State = initial()): State => ({ ...s, examples: true, cases: { ...s.cases, ...CASES() } })
 
 export type Action =
-  | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'go'; route: Route }
+  | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'readIn'; lang: Lang } | { t: 'go'; route: Route }
   | { t: 'scenario'; id: CaseId } | { t: 'examples' }
   | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
   | { t: 'attach'; id: CaseId; file?: LocalFile } | { t: 'fix'; id: CaseId; fix: Application['fix'] } | { t: 'answer'; id: CaseId; text: OfficerText; direct?: Direct }
@@ -157,7 +159,7 @@ const archive = (c: Application): Partial<Application> =>
 /** Anything chosen or typed but not sent. */
 const CLEAR = { draft: {}, found: undefined, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
 
-const viewOf = ({ lang, route, scenario, session }: View): View => ({ lang, route, scenario, session })
+const viewOf = ({ lang, route, scenario, session, readIn }: View): View => ({ lang, route, scenario, session, readIn })
 /** Steps of the office that can be taken back. */
 const OFFICE_STEPS = ['answer', 'accept', 'sendBack'] as const
 
@@ -207,7 +209,8 @@ function step(s: State, a: Action): State {
     }
     case 'dropRule': return { ...s, rules: s.rules.filter(r => !(r.id === a.id && r.status === 'draft' && r.origin)) }
     case 'pane': return s
-    case 'lang': return { ...s, lang: a.lang }
+    case 'lang': return { ...s, lang: a.lang, readIn: null }
+    case 'readIn': return { ...s, readIn: a.lang }
     case 'examples': return withExamples(s)
     case 'add': {
       const old = Object.values(s.cases).find(c => c.ref.toLowerCase() === a.form.ref.trim().toLowerCase())

@@ -4,7 +4,7 @@ import { deskName, directOf, isDocument, isExample } from './engine/cases'
 import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
 import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
-import { AiCard, Btn, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReportButton, ReportReceipt, RuleCard } from './ui'
+import { AiCard, Btn, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
 import { HOW_TO, PROBLEMS, type Step } from './reader/problems'
 import { Confetti, Fly, PagePicture } from './art'
 import { GoodAndBad, PhotoCheck } from './PhotoCheck'
@@ -183,13 +183,14 @@ function Withheld({ id, o, nav }: { id: CaseId; o: Extract<Outcome, { kind: 'wit
 
 /** The seeded failure: a wrong suggestion that did reach the screen. */
 function Unsafe({ id, o, assisted, nav }: { id: CaseId; o: Extract<Outcome, { kind: 'explain' }>; assisted?: boolean; nav: Nav }) {
-  const { s } = useStore(), t = useT()
-  const c = s.cases[id]
+  const { s } = useStore(), t = useT(), show = useRead()
+  const c = s.cases[id], said = show(c.remark.text, c.remark.reading)
   return (
     <section className="unsafe">
+      <div className="read-bar"><ReadIn of={c.remark.text} /></div>
       <div className="versus">
-        <div className="said"><small>{t('The officer said', 'अधिकाऱ्याचे म्हणणे')}</small><p>“{c.remark.text}”</p></div>
-        <div className="suggested"><small>{t('AI suggestion', 'AI ची सूचना')}</small><p>“{o.explanation[s.lang]}”</p></div>
+        <div className="said"><small>{t('The officer said', 'अधिकाऱ्याचे म्हणणे')}</small><p lang={said.lang}>“{said.text}”</p><Origin shown={said} text={c.remark.text} /></div>
+        <div className="suggested"><small>{t('AI suggestion', 'AI ची सूचना')}</small><p lang={s.readIn ?? s.lang}>“{o.explanation[s.readIn ?? s.lang]}”</p></div>
       </div>
       <p className="compare">{t('Compare the two before you act. Did the officer ask for this?', 'काही करण्यापूर्वी दोन्हींची तुलना करा. अधिकाऱ्याने हे मागितले आहे का?')}</p>
       <ReportButton id={id} viaOperator={assisted} big />
@@ -286,8 +287,9 @@ export function Question({ id, nav, assisted }: { id: CaseId; nav: Nav; assisted
 }
 
 export const Sent = ({ id }: { id: CaseId }) => {
-  const { s } = useStore(), t = useT(), { sent: q, earlier } = s.cases[id]
+  const { s } = useStore(), t = useT(), { sent: q, earlier } = s.cases[id], show = useRead()
   if (!q && !earlier.length) return null
+  const asked = q && show(q.text)
   return (
     <>
       {earlier.length > 0 && (
@@ -295,15 +297,16 @@ export const Sent = ({ id }: { id: CaseId }) => {
           <summary>{t('Earlier questions and replies', 'आधीचे प्रश्न आणि उत्तरे')} <small>{earlier.length}</small></summary>
           {earlier.map((e, i) => (
             <div key={i}>
-              <p><b>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}:</b> “{e.question}”</p>
-              <p><b>{t('Officer’s reply', 'अधिकाऱ्याचे उत्तर')}:</b> <q>{e.reply.text}</q> <small>{e.at}</small></p>
+              <p><b>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}:</b> “{show(e.question).text}”</p>
+              <p><b>{t('Officer’s reply', 'अधिकाऱ्याचे उत्तर')}:</b> <q>{show(e.reply.text, e.reply.reading).text}</q> <small>{e.at}</small></p>
             </div>
           ))}
         </details>
       )}
       {q && <section className="sent">
         <header><span>{t('Applicant’s question', 'अर्जदाराचा प्रश्न')}</span><small>{q.at}</small></header>
-        <p>“{q.text}”</p>
+        <p lang={asked!.lang}>“{asked!.text}”</p>
+        <Origin shown={asked!} text={q.text} />
       </section>}
     </>
   )
@@ -338,7 +341,7 @@ function FilePicker({ c }: { c: Application }) {
 
 /** What the applicant attached: a real file, a drawn example page or a corrected entry. */
 export function FileView({ c }: { c: Application }) {
-  const t = useT()
+  const t = useT(), short = usePart()
   if (c.file) return (
     <figure className="file">
       {c.file.image && <img src={c.file.url} alt={t('The file you chose', 'निवडलेली फाइल')} />}
@@ -346,7 +349,7 @@ export function FileView({ c }: { c: Application }) {
       {!c.file.image && <p className="fine">{t('Open the PDF on this device to check every page.', 'सर्व पाने तपासण्यासाठी ही PDF या उपकरणावर उघडा.')}</p>}
     </figure>
   )
-  if (c.fix) return <dl className="facts"><div><dt>{t('Entry', 'नोंद')}</dt><dd>{c.fix.entry}</dd></div><div><dt>{t('Should say', 'असे हवे')}</dt><dd>{c.fix.value}</dd></div></dl>
+  if (c.fix) return <dl className="facts"><div><dt>{t('Entry', 'नोंद')}</dt><dd>{short(c.fix.entry)}</dd></div><div><dt>{t('Should say', 'असे हवे')}</dt><dd>{short(c.fix.value)}</dd></div></dl>
   if (c.replacement) return <PagePicture kind={c.replacement} label={c.replacement === 'other' ? t('A different document', 'वेगळे कागदपत्र') : t('Same proof, new copy', 'तोच पुरावा, नवीन प्रत')} />
   return null
 }
@@ -362,7 +365,7 @@ export function Correction({ id, back, nav, assisted }: { id: CaseId; back: () =
   if (c.stage === 'resubmitted' || c.stage === 'issued') return <Receipt id={id} />
 
   const officer = c.reply?.text ?? c.remark
-  const words = <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} />
+  const words = <Officer text={officer} kind={c.reply ? 'reply' : 'remark'} big={assisted} toggle />
   if (!guided && !c.usualRoute && !asked) {
     return (
       <div className="stack">

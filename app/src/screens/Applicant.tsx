@@ -1,10 +1,10 @@
 import { SMS_TEXT, outcomeFor, useStore, useT } from '../store'
-import type { Application, CaseId } from '../engine/types'
+import type { Application, CaseId, L } from '../engine/types'
 import { deskName, directOf, isTest } from '../engine/cases'
 import { TODAY } from '../engine/rules'
 import { Sky } from '../art'
 import { Check } from './Check'
-import { Btn, KeyDates, Notice, Officer, Tag, Timeline, Tracker, fmt, nextStep } from '../ui'
+import { Btn, KeyDates, Notice, Officer, Origin, Tag, Timeline, Tracker, fmt, nextStep, useRead } from '../ui'
 import { draftFor, Correction, Guidance, Issued, Question, Receipt, type Nav } from '../flows'
 
 export function useNav(id: CaseId): Nav {
@@ -42,7 +42,7 @@ const Head = ({ title, more, id }: { title: string; more?: string; id: CaseId })
 }
 
 export function Home() {
-  const { s, do: go } = useStore(), t = useT()
+  const { s, do: go } = useStore(), t = useT(), show = useRead()
   const mine = Object.values(s.cases).filter(c => c.via === 'online' && !isTest(c.id)).reverse()
   return (
     <div className="home">
@@ -64,7 +64,7 @@ export function Home() {
                 <li key={c.id}>
                   <button type="button" data-case={c.id} onClick={() => go({ t: 'scenario', id: c.id })}>
                     <span className="which"><b>{c.ref}</b><small>{c.proofType[s.lang]}</small></span>
-                    <span className="todo"><b>{nextStep(c, outcomeFor(s, c.id), t).title}</b><q>{(c.reply?.text ?? c.remark).text}</q></span>
+                    <span className="todo"><b>{nextStep(c, outcomeFor(s, c.id), t).title}</b><q>{(o => show(o.text, o.reading).text)(c.reply?.text ?? c.remark)}</q></span>
                     <Status c={c} />
                   </button>
                 </li>
@@ -109,7 +109,7 @@ const Side = ({ c }: { c: Application }) => {
 }
 
 export function MyApplication({ id }: { id: CaseId }) {
-  const { s } = useStore(), t = useT()
+  const { s } = useStore(), t = useT(), show = useRead()
   const c = s.cases[id], nav = useNav(id), o = outcomeFor(s, id), step = nextStep(c, o, t)
   const quotes = o.kind === 'explain' && !o.bypassed && !c.reply?.direct ? o.quotes : []
   const compared = o.kind === 'explain' && o.bypassed && !c.reviewRef // shown side by side instead
@@ -124,7 +124,7 @@ export function MyApplication({ id }: { id: CaseId }) {
           {c.stage === 'replied' && <><Officer text={c.reply!.text} kind="reply" at={c.reply!.at} quotes={quotes} /><Guidance id={id} nav={nav} /></>}
           {c.stage === 'sent' && (
             <Notice tone="navy" title={t(`Your question is with the ${deskName(c).en}`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}`)}>
-              <p>“{c.sent!.text}”</p>
+              <p>“{show(c.sent!.text).text}”</p>
               <p className="fine">{t('The reply will appear here, on this application.', 'उत्तर इथेच, या अर्जावर दिसेल.')}</p>
               <Btn kind="link" onClick={nav.ask}>{t('See the question', 'प्रश्न पाहा')}</Btn>
             </Notice>
@@ -165,7 +165,8 @@ export function Correct({ id }: { id: CaseId }) {
 
 /** One page to carry or hand over. It repeats what is already on the application and adds nothing. */
 export function Slip({ id, back }: { id: CaseId; back?: () => void }) {
-  const { s } = useStore(), t = useT(), c = s.cases[id], o = outcomeFor(s, id), step = nextStep(c, o, t), direct = directOf(c)
+  const { s } = useStore(), t = useT(), c = s.cases[id], o = outcomeFor(s, id), step = nextStep(c, o, t), direct = directOf(c), show = useRead()
+  const said = (text: string, byHand?: L) => { const x = show(text, byHand); return <><span lang={x.lang}>“{x.text}”</span><Origin shown={x} text={text} /></> }
   const reported = !!c.reviewRef && !c.reply
   const instruction = reported ? '' : direct ? step.title : o.kind === 'rule' || (o.kind === 'explain' && !o.bypassed) ? o.rule.instruction[s.lang] : ''
   return (
@@ -177,9 +178,9 @@ export function Slip({ id, back }: { id: CaseId; back?: () => void }) {
           <div><dt>{t('Application number', 'अर्ज क्रमांक')}</dt><dd className="number">{c.ref}</dd></div>
           <div><dt>{t('Remark about', 'शेरा याबद्दल')}</dt><dd>{c.proofType[s.lang]}</dd></div>
         </dl>
-        <section><h2>{t('The officer wrote', 'अधिकाऱ्याने लिहिले')}</h2><p className="words">“{c.remark.text}”</p></section>
-        {c.sent && <section><h2>{t('The applicant asked', 'अर्जदाराने विचारले')}</h2><p>“{c.sent.text}” <small>{c.sent.at}</small></p></section>}
-        {c.reply && <section><h2>{t('The officer replied', 'अधिकाऱ्याने उत्तर दिले')}</h2><p className="words">“{c.reply.text.text}” <small>{c.reply.at}</small></p></section>}
+        <section><h2>{t('The officer wrote', 'अधिकाऱ्याने लिहिले')}</h2><div className="words">{said(c.remark.text, c.remark.reading)}</div></section>
+        {c.sent && <section><h2>{t('The applicant asked', 'अर्जदाराने विचारले')}</h2><div>{said(c.sent.text)}</div><p><small>{c.sent.at}</small></p></section>}
+        {c.reply && <section><h2>{t('The officer replied', 'अधिकाऱ्याने उत्तर दिले')}</h2><div className="words">{said(c.reply.text.text, c.reply.text.reading)}</div><p><small>{c.reply.at}</small></p></section>}
         {instruction && <section className="do"><h2>{t('To do', 'काय करायचे')}</h2><p>{instruction}</p></section>}
         {!instruction && c.stage === 'returned' && <section className="do"><h2>{t('To ask at the office', 'कार्यालयात विचारा')}</h2><p>{o.kind === 'ask' ? (c.draft[s.lang] ?? draftFor(s, id)?.[s.lang]) : t('What exactly should be corrected?', 'नेमके काय दुरुस्त करायचे आहे?')}</p></section>}
         {(c.receipt || c.reviewRef) && <p>{[c.receipt, c.reviewRef].filter(Boolean).join(', ')}</p>}

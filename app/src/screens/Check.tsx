@@ -1,23 +1,20 @@
 import { useEffect, useState } from 'react'
 import { FAIL_REASON, useStore, useT } from '../store'
-import type { Application, Desk, Field, Lang, Outcome } from '../engine/types'
+import type { Application, Desk, Field, Outcome } from '../engine/types'
 import { ALL_DESKS, FIELDS, asOfficerText } from '../engine/cases'
 import { clarity, fieldOf } from '../engine/clarity'
 import { decide } from '../engine/pipeline'
 import { redact } from '../engine/assist'
 import { TODAY } from '../engine/rules'
 import { HOW_TO, PROBLEMS } from '../reader/problems'
+import { completion } from '../translate/suggest'
+import { RemarkBox } from '../Remark'
 import { Btn, RuleCard } from '../ui'
 
 const EMPTY = { field: 'income_proof' as Field, remark: '', ref: '', desk: '', applied: '', returned: '', needBy: '', needFor: '' }
 type Form = typeof EMPTY
 type Set = (k: keyof Form) => (e: { target: { value: string } }) => void
 const toCase = (f: Form) => ({ ref: f.ref, remark: f.remark, field: f.field, desk: f.desk === '' ? undefined : Number(f.desk) as Desk, applied: f.applied || undefined, returned: f.returned || undefined, needBy: f.needBy || undefined, needFor: f.needFor.trim() || undefined })
-
-const EXAMPLES: Record<Lang, string[]> = {
-  en: ['Income proof insufficient.', 'Bottom edge cut off. Send the full page.', 'date not vailed', 'Talathi report pending'],
-  mr: ['उत्पन्नाचा पुरावा अपुरा आहे.', 'खालची कडा कापली आहे. पूर्ण पान पाठवा.', 'सही नाही.', 'तलाठी अहवाल नाही.'],
-}
 
 function useForm(via: Application['via']) {
   const { do: go } = useStore()
@@ -68,7 +65,7 @@ export function AddForm({ via }: { via: Application['via'] }) {
       <Ref f={f} set={set} bad={noRef} />
       <About f={f} set={set} />
       <label htmlFor="add-remark">{t('Officer’s remark, exactly as written', 'अधिकाऱ्याचा शेरा, जसा लिहिला आहे तसाच')}</label>
-      <textarea id="add-remark" rows={3} maxLength={600} value={f.remark} aria-invalid={noRemark} onChange={set('remark')} />
+      <RemarkBox id="add-remark" rows={3} value={f.remark} invalid={noRemark} write={v => set('remark')({ target: { value: v } })} />
       {noRemark && <p className="error" role="alert">{t('Copy the remark shown with the application.', 'अर्जावर दिलेला शेरा इथे लिहा.')}</p>}
       <Dates f={f} set={set} />
       <Btn id="add-go" onClick={submit}>{t('Check the remark', 'शेरा तपासा')}</Btn>
@@ -79,27 +76,24 @@ export function AddForm({ via }: { via: Application['via'] }) {
 
 const settled = (text: string) => text.trim().length > 2 ? text.trim() : ''
 
-/** The first page: the remark goes in on one side and what it means builds up on the other. */
+/** The first page opens with the form alone. Once a remark is typed, what it means slides in beside it. */
 export function Check() {
   const { s } = useStore(), t = useT(), { f, setF, set, submit, noRef, noRemark } = useForm('online')
   const [read, setRead] = useState(''), [chosen, setChosen] = useState(false)
   // Waits for a pause in typing, so the answer does not change under every letter.
-  useEffect(() => { const w = setTimeout(() => setRead(settled(f.remark)), 380); return () => clearTimeout(w) }, [f.remark])
+  // A word that looks half typed gets longer, because half a word can point to the wrong answer.
+  useEffect(() => { const w = setTimeout(() => setRead(settled(f.remark)), /^\p{L}/u.test(completion(f.remark)) ? 2500 : 380); return () => clearTimeout(w) }, [f.remark])
   const write = (remark: string) => setF({ ...f, remark, field: chosen ? f.field : fieldOf(remark) ?? 'income_proof' })
-  const text = read || EXAMPLES[s.lang][0]
-  const o = decide({ officer: asOfficerText(text), service: 'income_certificate', field: read ? f.field : 'income_proof', rules: s.rules, today: TODAY })
-  const next = !read ? t('Continue', 'पुढे')
-    : o.kind === 'ask' ? t('Continue to your question', 'तुमच्या प्रश्नाकडे जा')
-    : o.kind === 'withheld' ? t('Continue', 'पुढे') : t('Continue to the correction', 'दुरुस्तीकडे जा')
+  const o = read ? decide({ officer: asOfficerText(read), service: 'income_certificate', field: f.field, rules: s.rules, today: TODAY }) : undefined
+  const next = !o || o.kind === 'withheld' ? t('Continue', 'पुढे') : o.kind === 'ask' ? t('Continue to your question', 'तुमच्या प्रश्नाकडे जा') : t('Continue to the correction', 'दुरुस्तीकडे जा')
   return (
-    <div className="check" onKeyDown={onEnter(submit)}>
+    <div className={`check ${o ? 'open' : ''}`} onKeyDown={onEnter(submit)}>
       <div className="remark-in">
         <label htmlFor="add-remark">{t('What did the officer write?', 'अधिकाऱ्याने काय लिहिले आहे?')}</label>
-        <textarea id="add-remark" rows={2} maxLength={600} value={f.remark} placeholder={EXAMPLES[s.lang][0]} aria-invalid={noRemark} aria-describedby="examples" onChange={e => write(e.target.value)} />
+        <RemarkBox id="add-remark" rows={2} value={f.remark} invalid={noRemark} write={write} />
         {noRemark && <p className="error" role="alert">{t('Copy the remark shown with your application.', 'तुमच्या अर्जावर दिलेला शेरा इथे लिहा.')}</p>}
-        <div className="try-these" id="examples"><span>{t('Common remarks', 'नेहमीचे शेरे')}</span>{EXAMPLES[s.lang].slice(1).map(x => <button type="button" key={x} onClick={() => write(x)}>{x}</button>)}</div>
       </div>
-      <Live key={text + o.kind + (read ? f.field : '')} text={text} o={o} example={!read} hidden={redact(text) !== text} typing={settled(f.remark) !== read} />
+      {o && <div className="live"><Live key={read + o.kind + f.field} text={read} o={o} hidden={redact(read) !== read} typing={settled(f.remark) !== read} /></div>}
       <div className="rest">
         <About f={f} set={k => e => { setChosen(true); set(k)(e) }} />
         <Ref f={f} set={set} bad={noRef} />
@@ -111,7 +105,7 @@ export function Check() {
   )
 }
 
-function Live({ text, o, example, hidden, typing }: { text: string; o: Outcome; example: boolean; hidden: boolean; typing: boolean }) {
+function Live({ text, o, hidden, typing }: { text: string; o: Outcome; hidden: boolean; typing: boolean }) {
   const { s } = useStore(), t = useT(), said = clarity(text), part = fieldOf(text)
   const clear = o.kind === 'rule' || o.kind === 'explain', known = o.kind === 'ask' && o.aiUsed && o.problem !== 'vague'
   const tells: [boolean, string][] = [
@@ -122,8 +116,8 @@ function Live({ text, o, example, hidden, typing }: { text: string; o: Outcome; 
   ]
   const steps = o.kind === 'ask' ? PROBLEMS[o.problem].steps.map(x => x.look) : clear ? HOW_TO[o.rule.action] ?? [] : []
   return (
-    <div className="live" id="live" data-kind={o.kind} aria-live="polite" role="region" aria-label={t('What the remark means', 'शेऱ्याचा अर्थ')}>
-      <header><span>{example ? t('Example', 'उदाहरण') : t('The remark', 'शेरा')}</span>{hidden && <span>{t('Numbers and names are kept from AI', 'क्रमांक आणि नावे AI ला दिली जात नाहीत')}</span>}</header>
+    <div className="answer" id="live" data-kind={o.kind} aria-live="polite" role="region" aria-label={t('What the remark means', 'शेऱ्याचा अर्थ')}>
+      <header><span>{t('The remark', 'शेरा')}</span>{hidden && <span>{t('Numbers and names are kept from AI', 'क्रमांक आणि नावे AI ला दिली जात नाहीत')}</span>}</header>
       <blockquote>“{text}”</blockquote>
       <div className="rise">
         {o.kind !== 'withheld' && <ul className="tells" aria-label={t('What the remark tells you', 'शेऱ्यातून काय कळते')}>{tells.map(([yes, label]) => (

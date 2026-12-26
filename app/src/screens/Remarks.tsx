@@ -3,11 +3,11 @@ import { reportsOf, useStore } from '../store'
 import type { Rule } from '../engine/types'
 import { NEEDED, type RemarkReport } from '../engine/learn'
 import { phrase } from '../engine/validate'
-import { Btn, Notice, Tag } from '../ui'
+import { Btn, Notice, Origin, ReadIn, Tag, useRead } from '../ui'
 
 /** Which remarks leave applicants guessing, and which answers are repeated often enough to become a rule. */
 export function Remarks() {
-  const { s } = useStore()
+  const { s } = useStore(), show = useRead()
   const reports = useMemo(() => reportsOf(s), [s])
   const rows = reports.filter(r => r.asked > 0 || r.verdict === 'proposed'), total = rows.reduce((n, r) => n + r.asked, 0)
   const learned = s.rules.filter(r => r.origin), [open, setOpen] = useState<string>()
@@ -28,7 +28,7 @@ export function Remarks() {
           {rows.map(r => (
             <li key={r.key}>
               <button type="button" data-remark={r.key} aria-current={r.key === chosen.key ? 'true' : undefined} onClick={() => setOpen(r.key)}>
-                <q lang={/[\u0900-\u097F]/.test(r.text) ? 'mr' : 'en'}>{r.text}</q>
+                <q lang={show(r.text).lang}>{show(r.text).text}</q>
                 <span className="bar"><i style={{ width: `${(r.asked / max) * 100}%` }} /></span><b>{r.asked}</b>
                 <small>{VERDICT[r.verdict]}</small>
               </button>
@@ -52,15 +52,15 @@ const Live = ({ r, waiting }: { r: Rule; waiting?: RemarkReport }) => (
 
 function Detail({ r, draft }: { r: RemarkReport; draft?: Rule }) {
   const { do: go } = useStore()
-  const [source, setSource] = useState('')
+  const [source, setSource] = useState(''), show = useRead(), said = show(r.text)
   const top = r.answers[0]
   return (
     <section className="remark-detail stack" id="remark-detail">
-      <header><blockquote lang={/[\u0900-\u097F]/.test(r.text) ? 'mr' : 'en'}>“{r.text}”</blockquote><p>On {r.used} applications. {r.asked} applicants had to ask what it meant, and {r.answered} have an answer.</p></header>
+      <header><ReadIn of={r.text} /><blockquote lang={said.lang}>“{said.text}”</blockquote><Origin shown={said} text={r.text} /><p>On {r.used} applications. {r.asked} applicants had to ask what it meant, and {r.answered} have an answer.</p></header>
       {r.answers.length > 0 && (
         <div>
           <h3>What officers said they meant</h3>
-          <ul className="meant">{r.answers.map(a => <li key={a.text}><b>{a.n}</b><span>{a.text}</span></li>)}</ul>
+          <ul className="meant">{r.answers.map(a => <li key={a.text}><b>{a.n}</b><span lang={show(a.text).lang}>{show(a.text).text}</span></li>)}</ul>
         </div>
       )}
       {r.verdict === 'ready' && <>

@@ -98,12 +98,28 @@ await Promise.all([
     ok((await f.$eval('main', e => e.innerText)).includes('Did the officer ask for this'), 'frame')
   }),
   test('First page: the answer follows the typing, and the part of the application is picked from the words', async h => {
-    const live = () => h.p.$eval('#live', e => e.dataset.kind + ' ' + e.innerText); ok((await live()).includes('Example'), 'no example')
+    const live = () => h.p.$eval('#live', e => e.dataset.kind + ' ' + e.innerText); ok(!(await h.has('#live')), 'answer before typing')
     await h.p.type('#add-remark', 'Bottom edge cut off. Send the full page.'); await wait(650); ok(/^(rule|explain)/.test(await live()), await live())
     await h.p.$eval('#add-remark', e => e.select()); await h.p.type('#add-remark', 'Address proof not accepted'); await wait(650); ok((await live()).startsWith('ask') && (await h.p.$eval('#add-field', e => e.value)) === 'address_proof', await live())
     await h.p.select('#add-field', 'age_proof'); await h.p.$eval('#add-remark', e => e.select()); await h.p.type('#add-remark', 'income date not vailed'); await wait(650)
     ok((await live()).startsWith('ask') && (await live()).includes('date'), await live()); ok((await h.p.$eval('#add-field', e => e.value)) === 'age_proof', 'overrode the choice')
     await h.id('#add-go'); ok((await h.focus()).tag === 'INPUT' && (await h.text()).includes('Enter the number'), 'missing number not pointed out'); await h.p.type('#add-ref', 'T-20'); await h.p.keyboard.press('Enter'); await wait(); ok((await h.text()).includes('Application T-20'), 'not opened')
+  }),
+  test('Autocomplete: Tab accepts, Escape closes, and Tab then moves on', async h => {
+    const v = () => h.p.$eval('#add-remark', e => e.value), ghost = () => h.p.$eval('.ghost-text', e => e.querySelector('b')?.firstChild.textContent ?? '')
+    await h.p.focus('#add-remark'); await h.p.keyboard.type('bottom ed'); await wait(); ok((await ghost()).startsWith('ge cut off'), await ghost()); await h.p.keyboard.press('Tab'); await wait(); ok((await v()) === 'bottom edge cut off. Send the full page.', await v())
+    ok((await h.focus()).tag === 'TEXTAREA', 'focus left'); await h.p.keyboard.press('Tab'); await wait(); ok((await h.focus()).tag === 'SELECT', 'Tab is trapped')
+    await h.p.$eval('#add-remark', e => { e.focus(); e.select() }); await h.p.keyboard.type('नाव'); await wait(); ok((await ghost()).length > 2, 'no Marathi'); await h.p.keyboard.press('Escape'); await wait(); ok(!(await ghost()), 'not closed'); await h.p.keyboard.press('Tab'); await wait(); ok((await v()) === 'नाव', 'accepted after Escape')
+    await h.p.$eval('#add-remark', e => { e.focus(); e.select() }); await h.p.keyboard.type('Talathi rep'); await wait(); await h.p.click('.ghost-text b'); await wait(); ok(/^Talathi report /.test(await v()), 'click: ' + await v())
+  }),
+  test('Reading language: the office and the review team can read either way, and the original stays in view', async h => {
+    await h.go('office'); await h.id('[data-read=mr]'); const q = await h.p.$$eval('.queue q', es => es.map(e => e.textContent)); ok(q.every(x => /[\u0900-\u097F]/.test(x)), 'queue: ' + q.find(x => !/[\u0900-\u097F]/.test(x)))
+    await h.id('[data-read=en]'); const e = await h.p.$$eval('.queue q', es => es.map(e => e.textContent)); ok(!e.some(x => /[\u0900-\u097F]/.test(x)), 'queue: ' + e.find(x => /[\u0900-\u097F]/.test(x)))
+    await h.p.type('#find', 'नाव जुळत नाही'); await wait(200); ok(await h.has('.queue [data-queue]'), 'search'); await h.go('home'); await h.go('office'); ok(await h.p.$eval('[data-read=en]', x => x.ariaPressed === 'true'), 'choice lost')
+    await h.go('console'); await h.id('[data-read=mr]'); ok(/[\u0900-\u097F]/.test(await h.p.$eval('.remark-detail blockquote', x => x.textContent)), 'review'); ok((await h.p.$eval('.origin-line', x => x.textContent)).includes('Original'), 'no original')
+  }),
+  test('Reading language: words that are not known stay as written, and say so', async h => {
+    await h.add('T-23', 'zxq blorp fnord'); await h.id('[data-read=mr]'); const t = await h.text(); ok(t.includes('zxq blorp fnord') && t.includes('No translation for these words'), t.slice(0, 200))
   }),
   test('Checks before asking: ticks change the question, and an edit is kept', async h => {
     await h.add('T-21', 'date not vailed'); await h.id('#found-0'); ok((await h.p.$eval('#draft-so-far', e => e.innerText)).includes('earlier year'), 'not added'); await h.id('#to-ask'); await h.p.type('.editor textarea', 'MINE '); await h.go('application'); await h.id('#found-1'); await h.id('#to-ask')

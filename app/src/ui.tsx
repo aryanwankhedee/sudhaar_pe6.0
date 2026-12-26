@@ -5,6 +5,7 @@ import { redact } from './engine/assist'
 import { ALL_DESKS, NOTIFIED_DAYS, daysBetween, deskName, directOf } from './engine/cases'
 import { TODAY } from './engine/rules'
 import { CHECKLIST, INCOME_NOTE } from './service'
+import { langOf, part, read, type Reading } from './translate'
 import { CHECK_NAMES, useStore, useT } from './store'
 
 export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'link'; disabled?: boolean; id?: string }) => (
@@ -62,18 +63,60 @@ const highlight = (text: string, quotes: string[]) => {
   return [...parts, rest]
 }
 
-export function Officer({ text, kind = 'remark', at, quotes = [], big }: { text: OfficerText; kind?: 'remark' | 'reply'; at?: string; quotes?: string[]; big?: boolean }) {
-  const t = useT(), { s } = useStore()
-  const marathi = /[\u0900-\u097F]/.test(text.text)
-  const reading = marathi ? (s.lang === 'en' ? text.reading.en : '') : s.lang === 'mr' || big ? text.reading.mr : ''
+/* ---- Reading an application in the other language ---- */
+
+/** Switches remarks, questions and replies between English and Marathi. The page's own language does not change. */
+export function ReadIn({ of }: { of: string }) {
+  const { s, do: go } = useStore(), t = useT(), now = s.readIn ?? langOf(of)
+  return (
+    <div className="read-in" role="group" aria-label={t('Read this application in', 'हा अर्ज या भाषेत वाचा')}>
+      {(['en', 'mr'] as const).map(l => <button type="button" key={l} data-read={l} lang={l} aria-pressed={now === l} onClick={() => go({ t: 'readIn', lang: l })}>{l === 'en' ? 'English' : 'मराठी'}</button>)}
+    </div>
+  )
+}
+
+interface Shown { text: string; lang: Lang; how: Reading['how'] | 'own'; about?: string }
+/** What to show for a text in the language chosen for reading. The original comes back when it cannot be put into it. */
+export function useRead() {
+  const { s } = useStore()
+  return (text: string, byHand?: L): Shown => {
+    const from = langOf(text), to = s.readIn ?? from
+    if (from === to) return { text, lang: from, how: 'own' }
+    if (byHand?.[to]) return { text: byHand[to], lang: to, how: 'written' }
+    const r = read(text, to)
+    return r.how === 'written' || r.how === 'words' ? { text: r.text, lang: to, how: r.how } : { text, lang: from, how: r.how, about: r.text }
+  }
+}
+/** A short value, such as the name of a document. */
+export function usePart() {
+  const { s } = useStore()
+  return (text: string) => s.readIn ? part(text, s.readIn).text : text
+}
+/** Says where the words on screen come from, and always keeps the original in view. */
+export function Origin({ shown, text }: { shown: Shown; text: string }) {
+  const t = useT()
+  if (shown.how === 'own') return null
+  if (shown.how === 'subject') return <p className="origin-line"><span lang={langOf(shown.about!)}>{shown.about}</span> {t('It could not be translated word for word.', 'याचे शब्दशः भाषांतर करता आले नाही.')}</p>
+  if (shown.how === 'none') return <p className="origin-line">{t('No translation for these words. This is the original.', 'या शब्दांचे भाषांतर उपलब्ध नाही. हा मूळ मजकूर आहे.')}</p>
+  return <p className="origin-line">{shown.how === 'words' ? t('Translated from a word list. Original:', 'शब्दसूचीवरून केलेले भाषांतर. मूळ मजकूर:') : t('Original:', 'मूळ मजकूर:')} <q lang={langOf(text)}>{text}</q></p>
+}
+
+export function Officer({ text, kind = 'remark', at, quotes = [], big, toggle = kind === 'remark' || big }: { text: OfficerText; kind?: 'remark' | 'reply'; at?: string; quotes?: string[]; big?: boolean; toggle?: boolean }) {
+  const t = useT(), { s } = useStore(), shown = useRead()(text.text, text.reading)
+  const marathi = langOf(text.text) === 'mr'
+  // Until a language is chosen, a reading in the page's language is added under the original.
+  const wanted: Lang | null = s.readIn ? null : marathi ? (s.lang === 'en' ? 'en' : null) : s.lang === 'mr' || big ? 'mr' : null
+  const reading = wanted ? text.reading[wanted] || (r => r.how === 'written' ? r.text : '')(read(text.text, wanted)) : ''
   return (
     <section className={`officer ${big ? 'big' : ''}`} aria-label={kind === 'reply' ? t('Officer’s reply', 'अधिकाऱ्याचे उत्तर') : t('Officer’s remark', 'अधिकाऱ्याचा शेरा')}>
       <header>
         <span>{kind === 'reply' ? t('Officer’s reply', 'अधिकाऱ्याचे उत्तर') : t('Officer’s remark', 'अधिकाऱ्याचा शेरा')}</span>
         {at && <small>{at}</small>}
-        <Listen text={s.lang === 'mr' && !marathi && text.reading.mr ? text.reading.mr : text.text} lang={marathi || (s.lang === 'mr' && !!text.reading.mr) ? 'mr' : 'en'} />
+        <Listen text={s.lang === 'mr' && !marathi && reading ? reading : shown.text} lang={s.lang === 'mr' && !marathi && reading ? 'mr' : shown.lang} />
+        {toggle && <ReadIn of={text.text} />}
       </header>
-      <blockquote lang={marathi ? 'mr' : 'en'}>“{highlight(text.text, quotes)}”</blockquote>
+      <blockquote lang={shown.lang}>“{highlight(shown.text, shown.text === text.text ? quotes : [])}”</blockquote>
+      <Origin shown={shown} text={text.text} />
       {reading && (
         <p className="reading" lang={marathi ? 'en' : 'mr'}><small>{marathi ? 'English reading, not the officer’s own wording' : t('Marathi reading, not the officer’s own wording', 'मराठी भाषांतर. हे अधिकाऱ्याचे मूळ शब्द नाहीत')}</small>{reading}</p>
       )}

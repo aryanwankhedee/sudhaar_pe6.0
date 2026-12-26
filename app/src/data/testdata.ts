@@ -44,7 +44,7 @@ export const ROWS: Row[] = [
   { remark: 'खालची कडा कापली आहे. पूर्ण पान पाठवा.', n: 4, field: 'address_proof', docs: [RATION] },
   { remark: 'रक्कम जुळत नाही.', n: 3, field: 'form_entry', answers: [['entry', INCOME]], docs: [none] },
 ]
-const NEEDS = [l('MahaDBT scholarship', 'महाडीबीटी शिष्यवृत्ती'), l('College admission', 'महाविद्यालय प्रवेश'), l('Hostel admission', 'वसतिगृह प्रवेश'), l('School fee concession', 'शाळेच्या फीमध्ये सवलत'), l('Government health scheme', 'शासकीय आरोग्य योजना')]
+export const NEEDS = [l('MahaDBT scholarship', 'महाडीबीटी शिष्यवृत्ती'), l('College admission', 'महाविद्यालय प्रवेश'), l('Hostel admission', 'वसतिगृह प्रवेश'), l('School fee concession', 'शाळेच्या फीमध्ये सवलत'), l('Government health scheme', 'शासकीय आरोग्य योजना')]
 
 /** Small seeded generator, so the set never changes between visits. */
 function random(seed: number) {

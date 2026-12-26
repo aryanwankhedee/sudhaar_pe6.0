@@ -1,13 +1,13 @@
 # Product and safety test report
 
-Prototype version 4.0.0, tested on 27 December 2026.
+Prototype version 4.1.0, tested on 27 December 2026.
 
 ## Summary
 
 | Check | Result |
 |---|---|
-| Engine, reader and workflow tests (`npm test`) | 180 of 180 passed, including all 60 rule tests |
-| Interface regression tests (`npm run test:regressions`) | 20 of 20 passed |
+| Engine, reader, translation and workflow tests (`npm test`) | 199 of 199 passed, including all 60 rule tests |
+| Interface regression tests (`npm run test:regressions`) | 23 of 23 passed |
 | Click-through of every journey at 1366 × 768, 390 × 844 and 360 × 740 (`npm run test:ui`) | Passed, with no page errors, network requests or sideways scrolling |
 | Text contrast of at least 4.5 to 1 (3 to 1 for large text) at each step of those journeys | Passed |
 | Main screens at the largest text size, on 390 and 360 pixel phones, in both languages | Passed, nothing cut off |
@@ -64,6 +64,8 @@ How to read these:
 | A shared computer never lists earlier applicants | Passed |
 | Typed text is shown as text, never run as code | Passed |
 | The pages work on a narrow screen | Passed, including Marathi at 360 px |
+| Every text in the 120 test applications has a hand-written translation in both directions | Passed |
+| A remark with unknown words is left as written and marked, and a “not” is never lost in translation | Passed |
 | Every question, check and how-to step exists in both languages and names no document, cost or deadline | Passed for all 16 kinds |
 | What the applicant ticks is added to the question, and an edited question keeps the applicant's words | Passed |
 | A photo the applicant marks as cut or unreadable cannot be confirmed until they look again or replace it | Passed |
