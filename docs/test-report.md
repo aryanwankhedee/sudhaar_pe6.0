@@ -2,7 +2,7 @@
 
 Prototype version 4.3.0, tested on 27 December 2026.
 
-## Version 5.3, the portal
+## Version 5.4, the portal
 
 Run on 27 December 2026 (India time).
 
@@ -15,6 +15,9 @@ Run on 27 December 2026 (India time).
 | Pressing *Send question* twice | Sends once |
 | Reply to a reported case before the wrong advice is switched off | Refused |
 | axe-core on the portal pages, English and Marathi, desktop and phone | No violations. The open "Viewing as" menu was left out: on a phone it covers the links behind it, which the tool reports |
+| Search by everyday words in English, Marathi and Marathi typed in English letters; by application number; Enter opens the first result | Passes |
+| Links, Back and reload open the same service or application; every page has its own title | Passes |
+| Empty form: a message beside every missing part, the first one in focus | Passes |
 | Earlier version's own walk and 25 regression checks on the shared code | Pass |
 
 Not tested: real applicants, a screen reader used by a person, a fluent Marathi review, slow or lost connections. There is no alert yet for a question an officer leaves unanswered.
