@@ -1,7 +1,7 @@
 /* The portal is green. Sudhaar keeps its own blue, so it is easy to see where the new help begins. */
 .portal { --blue: #1b5c3d; --blue-dark: #12452d; --deep: #164a33; --tint: #edf5f0; --mark: #d6e4f5; --accent: #c8591b }
-.portal :is(.sudhaar, .sudhaar-logo) { --blue: #1f4e87; --blue-dark: #163a66; --deep: #14365f; --tint: #eef3f9 }
-.portal.strong-contrast { --blue: #00401f; --blue-dark: #002b14; --tint: #fff } .portal.strong-contrast :is(.sudhaar, .sudhaar-logo) { --blue: #003a78; --blue-dark: #00264f; --tint: #fff }
+.portal :is(.sudhaar, .sudhaar-logo, .sudhaar-mark) { --blue: #1f4e87; --blue-dark: #163a66; --deep: #14365f; --tint: #eef3f9 }
+.portal.strong-contrast { --blue: #00401f; --blue-dark: #002b14; --tint: #fff } .portal.strong-contrast :is(.sudhaar, .sudhaar-logo, .sudhaar-mark) { --blue: #003a78; --blue-dark: #00264f; --tint: #fff }
 .portal .hills { fill: #226646 } .portal .hills path + path { fill: #2d7a56 } .portal .trail { stroke: #a5cdb8 } .portal .sudhaar .trail { stroke: #9db9dc }
 .portal .hero .wrap > p { color: #dcefe4 }
 
@@ -60,3 +60,4 @@
 
 /* The portal is square and still. Rounded corners belong to Sudhaar, and pages change without sliding in. */
 .portal .arrive { animation: none } .portal .btn, .portal .search input, .portal :is(input, select, textarea):not([type=checkbox], [type=radio]), .made-up, .front.results { border-radius: 2px } .portal .sudhaar .btn { border-radius: 6px } .portal .sudhaar :is(textarea, input:not([type=checkbox], [type=radio])) { border-radius: 6px }
+.portal.strong-contrast .sudhaar { border: 2px solid var(--blue); box-shadow: none }

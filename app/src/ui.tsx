@@ -247,7 +247,7 @@ export function SudhaarPanel({ title, more, children }: { title?: string; more?:
   const { do: go } = useStore(), t = useT()
   return (
     <section className="sudhaar" aria-label={t('Sudhaar, help with this remark', 'सुधार, या शेऱ्यासाठी मदत')}>
-      <header><SudhaarLogo /><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('How Sudhaar decides', 'सुधार निर्णय कसा घेते')}</button></header>
+      <header><SudhaarLogo /><button type="button" className="text-link" onClick={() => go({ t: 'go', route: 'how' })}>{t('How it decides', 'निर्णय कसा होतो')}</button></header>
       <div className="sudhaar-body">
         {title && <div><h2 className="step-title">{title}</h2>{more && <p className="lead">{more}</p>}</div>}
         {children}

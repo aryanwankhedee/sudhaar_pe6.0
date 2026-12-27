@@ -1,4 +1,4 @@
-import { SudhaarLogo } from '../logo'
+import { Helped } from '../logo'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore, useT, withOffice } from '../store'
 import type { Application, CaseId, Field, L } from '../engine/types'
@@ -193,11 +193,10 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
           </div>
         )}
         {choice && choice !== 'own' && (drafted || edit !== undefined) && (
-          <div className="fix wording marked">
-            <SudhaarLogo />
+          <div className="fix wording">
             <label htmlFor="r-draft">{t('Message to the applicant', 'अर्जदारासाठी संदेश')}</label>
             <p className="origin"><b>{edit === undefined || edit === drafted?.text.text ? t('Worded by Sudhaar’s AI from your choice.', 'तुमच्या निवडीवरून सुधारच्या AI ने शब्द मांडले.') : t('Your wording.', 'तुमचे शब्द.')}</b> {t('Change anything.', 'हवे ते बदला.')}</p>
-            <textarea id="r-draft" rows={3} maxLength={600} value={edit ?? drafted?.text.text ?? ''} onChange={e => setEdit(e.target.value)} />
+            <Helped><textarea id="r-draft" rows={3} maxLength={600} value={edit ?? drafted?.text.text ?? ''} onChange={e => setEdit(e.target.value)} /></Helped>
           </div>
         )}
         <div className="actions">

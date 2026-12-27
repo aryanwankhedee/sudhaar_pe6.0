@@ -1,4 +1,4 @@
-import { SudhaarLogo } from '../logo'
+import { SudhaarMark } from '../logo'
 import { useRef, useState } from 'react'
 import { outcomeFor, useStore, useT } from '../store'
 import type { Field, L } from '../engine/types'
@@ -168,7 +168,7 @@ export function Mine() {
               <button type="button" data-case={c.id} onClick={() => go({ t: 'scenario', id: c.id })}>
                 <span className="which"><b>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</b><small>{c.ref}{formOf(c) && `, ${formOf(c)!.name}`}</small></span>
                 <span className="what"><Status c={c} />{said.text && c.stage !== 'issued' && <q>{show(said.text, said.reading).text}</q>}</span>
-                <span className="todo">{sudhaar && <SudhaarLogo />}<b>{nextStep(c, outcomeFor(s, c.id), t).title}</b></span>
+                <span className="todo">{sudhaar && <SudhaarMark />}<b>{nextStep(c, outcomeFor(s, c.id), t).title}</b></span>
               </button>
             </li>
           )

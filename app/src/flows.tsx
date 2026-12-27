@@ -1,4 +1,4 @@
-import { SudhaarLogo } from './logo'
+import { Helped, SudhaarLogo } from './logo'
 import { useEffect, useRef, useState } from 'react'
 import type { Application, CaseId, CheckId, Direct, L, Lang, Outcome } from './engine/types'
 import { deskName, directOf, isDocument, isExample } from './engine/cases'
@@ -276,7 +276,7 @@ export function Question({ id, nav, assisted, once }: { id: CaseId; nav: Nav; as
           {edited ? <b>{t('Your question.', 'तुमचा प्रश्न.')}</b> : <b>{t('Drafted by AI.', 'AI ने तयार केलेला मसुदा.')}</b>}
           {' '}{edited ? t('Your own words. Not checked by AI.', 'तुमचे स्वतःचे शब्द. AI ने तपासलेले नाहीत.') : t('Check it and change anything before you send it.', 'पाठवण्यापूर्वी तपासा आणि हवे ते बदला.')}
         </p>
-        <textarea id={`q-${id}`} lang={lang} rows={Math.max(4, text.split('\n').length * 2)} value={text} onChange={e => write(e.target.value)} />
+        <Helped><textarea id={`q-${id}`} lang={lang} rows={Math.max(4, text.split('\n').length * 2)} value={text} onChange={e => write(e.target.value)} /></Helped>
         <p className="fine">{once && t('Sending it does not resubmit the application or extend a deadline.', 'प्रश्न पाठवल्याने अर्ज पुन्हा सादर होत नाही किंवा मुदत वाढत नाही.')} {!once && t('This is a question, not a confirmed instruction.', 'हा फक्त प्रश्न आहे, पक्की सूचना नाही.')} {t('Leave out Aadhaar, phone and bank numbers.', 'आधार क्रमांक, फोन क्रमांक किंवा बँक खाते क्रमांक लिहू नका.')}</p>
         <div className="mini">
           {ai && !own && edited && <Btn kind="link" onClick={() => write(ai[lang])}>{t('Bring back the draft', 'मूळ मसुदा परत आणा')}</Btn>}

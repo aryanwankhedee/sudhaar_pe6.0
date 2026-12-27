@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { langOf } from './translate'
 import { completion } from './translate/suggest'
+import { SudhaarMark } from './logo'
 import { useT } from './store'
 
 /**
@@ -27,6 +28,7 @@ export function RemarkBox({ id, value, rows, invalid, write }: { id: string; val
         }} />
       <div className="ghost-text" aria-hidden="true" lang={langOf(value)}><span>{value}</span>{rest
         ? <b onPointerDown={e => e.preventDefault()} onClick={accept}>{rest}<kbd><i>Tab</i><svg viewBox="0 0 16 16"><path d="M2 8h10M8.5 4l4 4-4 4" /></svg></kbd></b> : '\u200b'}</div>
+      <SudhaarMark quiet />
       <span className="hide" id={hint} role="status">{rest && t(`Suggested: ${value}${rest} Press Tab to accept.`, `सूचना: ${value}${rest} स्वीकारण्यासाठी Tab दाबा.`)}</span>
     </div>
   )
