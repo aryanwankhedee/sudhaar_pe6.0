@@ -194,7 +194,7 @@ The [test report](docs/test-report.md) has the full results, and [requirements](
 
 ## About this project
 
-Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typeface is Mukta by Ek Type, which covers English and Marathi. The [सुधार logo](docs/logo/sudhaar-logo.svg) is drawn from Tillana by Indian Type Foundry (SIL Open Font License) and marks every place where Sudhaar is at work.
+Built by Team 516ers, IIM Bangalore, for Round 2 of Product Alchemy 2026 (ProdExpo 6.0, IIM Calcutta). The design is Sudhaar's own, with no government emblem, logo or photo. The typeface is Mukta by Ek Type, which covers English and Marathi. The [सुधार logo](docs/logo/sudhaar-logo.svg) is drawn from Baloo 2 by Ek Type (SIL Open Font License) and marks every place where Sudhaar is at work.
 
 Sources cited in the Round 1 deck. The ones behind the portal's own pages are in [research](docs/research.md).
 
