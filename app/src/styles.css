@@ -81,7 +81,7 @@ input:not([type]), input[type=date], input[type=search], select, textarea { bord
 section > h2 + p, section > h2 + .fine { margin-top: 6px }
 
 /* Home: the remark on the left, what it means on the right */
-html { scroll-padding-top: 40px }
+html { scroll-padding-top: 40px } ::selection { background: var(--deep); color: #fff } input, textarea { caret-color: var(--blue) }
 .hero { background: var(--deep); color: #fff; padding-bottom: 190px; position: relative; overflow: hidden } .hero > .wrap { position: relative; pointer-events: none } .check { position: relative } .lift { margin-top: -170px } .hero h1 { font-size: 44px; line-height: 1.2; padding-top: 32px } .hero h1:lang(mr) { font-size: 38px; line-height: 1.4 } .hero .wrap > p { font-size: 20px; color: #dce6f3; margin-top: 4px; padding-bottom: 26px }
 .check { background: #fff; color: var(--ink); border-radius: 8px; display: grid; grid-template: "remark" auto "rest" 1fr / minmax(0, 1fr); width: 460px; max-width: 100%; transition: width .45s cubic-bezier(.2, .8, .3, 1); box-shadow: 0 0 0 1px var(--line), 0 18px 48px rgb(20 54 95 / .12) }
 .check.open { width: 100%; grid-template: "remark live" auto "rest live" 1fr / 460px minmax(0, 1fr) } .check .live { overflow: hidden; animation: slide-in .45s cubic-bezier(.2, .8, .3, 1) } @keyframes slide-in { from { opacity: 0; transform: translateX(-60px) } }
@@ -223,7 +223,7 @@ html { scroll-padding-top: 40px }
 @media print {
   @page { size: A4; margin: 14mm }
   html { overflow: visible } body { font-size: 12pt } .app { container: none; zoom: 1 !important }
-  .notice-line, .sections, .top, footer, .no-print, .toast-slot, .assisted .head, .session-bar > span, .session-bar > button, .exit > :not(.slip-page), .stage .stack > :not(.exit) { display: none !important }
+  .notice-line, .sections, .top, .crumbs, .site-map, footer, .no-print, .toast-slot, .assisted .head, .session-bar > span, .session-bar > button, .exit > :not(.slip-page), .stage .stack > :not(.exit) { display: none !important }
   .page-body, .wrap, .exit { padding: 0 !important; border: 0 !important; max-width: none } .slip { box-shadow: none; max-width: none; border: 0; padding: 0 }
 }
 
@@ -263,7 +263,7 @@ html { scroll-padding-top: 40px }
 .trace .end { border: 1px solid var(--edge); border-radius: 4px; padding: 18px 22px 20px 72px; background: #fff } .trace .end::before { left: 20px; top: 16px } .trace .end p { font: 600 20px/1.4 var(--text) } .trace .end p:lang(mr) { line-height: 1.5 } .trace .withheld h2 { color: var(--red) }
 
 /* Help */
-.help .facts.three { grid-template-columns: repeat(3, minmax(0, 1fr)) } .help .facts dd { font: 600 30px/1.2 var(--text) } .help a, .source-list a { color: var(--blue); text-underline-offset: 4px } .help sup { font-size: 13px; line-height: 0; margin-left: 3px; font-weight: 400 } .help sup a { padding: 4px } .help .block > h3 { margin-top: 10px }
+.help .facts.three { grid-template-columns: repeat(3, minmax(0, 1fr)) } .help .facts dd { font: 600 30px/1.2 var(--text) } .help a, .source-list a { color: var(--blue); text-underline-offset: 4px } .help sup { font-size: 15px; line-height: 0; margin-left: 3px; font-weight: 400 } .help sup a { padding: 4px } .help .block > h3 { margin-top: 10px }
 .sources li, .source-list li { padding-block: 5px; max-width: 90ch } .appeals td:first-child { font-weight: 600 }
 
 /* Review team */
@@ -300,7 +300,7 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
 }
 @container app (max-width: 760px) {
   .desk { grid-template-columns: minmax(0, 1fr) } .queue-side { position: static } .queue { max-height: none } .desk .item-side { display: none } .desk.reading .item-side { display: block } .desk.reading .queue-side { display: none } .to-list { display: block }
-  .counts { gap: 0; margin-left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-bottom: -1px } .counts button { padding: 8px 8px 10px 0; font-size: 16px } .counts b { font-size: 30px }
+  .counts button { display: grid; align-content: start } .counts { gap: 0; margin-left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-bottom: -1px } .counts button { padding: 8px 8px 10px 0; font-size: 16px } .counts b { font-size: 30px }
 }
 @container app (max-width: 680px) {
   .wrap { padding-inline: 18px } h1 { font-size: 28px } h2 { font-size: 22px } .page-body { padding-block: 28px 56px } .head { margin-bottom: 24px } .stack { gap: 24px }

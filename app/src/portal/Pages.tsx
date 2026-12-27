@@ -1,28 +1,32 @@
 import { SudhaarMark } from '../logo'
 import { useRef, useState } from 'react'
 import { outcomeFor, useStore, useT } from '../store'
-import type { Field, L } from '../engine/types'
+import type { Application, Field, L } from '../engine/types'
 import { FIELDS, NOTIFIED_DAYS, isExample } from '../engine/cases'
 import { CHECKLIST, HELPLINE, INCOME_NOTE, PORTAL } from '../service'
 import { Sky } from '../art'
 import { Status } from '../screens/Applicant'
 import { Btn, nextStep, useRead } from '../ui'
 import { Icon, type IconName } from './Icon'
-import { REGISTER, SERVICES, formOf } from './facts'
+import { ALSO, REGISTER, SERVICES, formOf } from './facts'
 
 type Open = { open: (service: string) => void }
 const useMine = () => { const all = Object.values(useStore().s.cases); return [...all.filter(c => c.via === 'online' && !isExample(c.id)).reverse(), ...all.filter(c => isExample(c.id))] }
 /** Lower case, with Marathi and Latin digits treated alike. */
 const plain = (x: string) => x.toLowerCase().replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966)).trim()
 
-function ServiceList({ find = '', open }: Open & { find?: string }) {
-  const { s } = useStore(), t = useT(), words = plain(find).split(/\s+/)
-  const found = SERVICES.filter(x => words.every(w => plain(`${x.name.en} ${x.name.mr}`).includes(w)))
+/** Services whose name, or another word for it, holds every word typed. */
+const lookUp = (find: string) => { const words = plain(find).split(/\s+/); return SERVICES.filter(x => words.every(w => plain(`${x.name.en} ${x.name.mr} ${ALSO[x.id]}`).includes(w))) }
+const byRef = (cases: Application[], ref: string) => cases.find(c => plain(c.ref) === plain(ref))
+
+function ServiceList({ find, open }: Open & { find: string }) {
+  const { s, do: go } = useStore(), t = useT(), found = lookUp(find), file = byRef(Object.values(s.cases), find)
   return (
     <div role="status">
-      {found.length ? <ul className="service-list">{found.map(x => (
-        <li key={x.id}><button type="button" data-service={x.id} onClick={() => open(x.id)}><b>{x.name[s.lang]}</b><span>{t(`${x.days} days`, `${x.days} दिवस`)}</span></button></li>
-      ))}</ul> : <p className="none">{t('No service by that name here. Try “income” or “caste”.', 'या नावाची सेवा इथे नाही. ‘उत्पन्न’ किंवा ‘जात’ लिहून पाहा.')}</p>}
+      {file || found.length ? <ul className="service-list">
+        {file && <li><button type="button" data-found={file.id} onClick={() => go({ t: 'scenario', id: file.id })}><b>{t(`Application ${file.ref}`, `अर्ज ${file.ref}`)}</b><Status c={file} /></button></li>}
+        {found.map(x => <li key={x.id}><button type="button" data-service={x.id} onClick={() => open(x.id)}><b>{x.name[s.lang]}</b><span>{t(`${x.days} days`, `${x.days} दिवस`)}</span></button></li>)}
+      </ul> : <p className="none">{t('No service by that name here. Try “income” or “caste”.', 'या नावाची सेवा इथे नाही. ‘उत्पन्न’ किंवा ‘जात’ लिहून पाहा.')}</p>}
     </div>
   )
 }
@@ -30,7 +34,7 @@ function ServiceList({ find = '', open }: Open & { find?: string }) {
 /** Finds an application by its number and opens its file. */
 function Track() {
   const { s, do: go } = useStore(), t = useT(), [ref, setRef] = useState(''), [missing, setMissing] = useState(false)
-  const find = () => { const c = Object.values(s.cases).find(x => plain(x.ref) === plain(ref)); if (c) go({ t: 'scenario', id: c.id }); else setMissing(true) }
+  const find = () => { const c = byRef(Object.values(s.cases), ref); if (c) go({ t: 'scenario', id: c.id }); else setMissing(true) }
   return (
     <section className="track">
       <h2>{t('Track your application', 'तुमचा अर्ज कुठे आहे?')}</h2>
@@ -52,9 +56,10 @@ const GROUPS: { icon: IconName; name: L; ids: string[] }[] = [
 ]
 
 export function Home({ open }: Open) {
-  const { do: go } = useStore(), t = useT(), [find, setFind] = useState(''), box = useRef<HTMLDivElement>(null)
+  const { s, do: go } = useStore(), t = useT(), [find, setFind] = useState(''), box = useRef<HTMLDivElement>(null)
   const back = useMine().filter(c => c.stage === 'returned' || c.stage === 'replied')
   const track = () => { const f = box.current?.querySelector<HTMLInputElement>('#track'); f?.scrollIntoView({ block: 'center' }); f?.focus({ preventScroll: true }) }
+  const first = () => { const file = byRef(Object.values(s.cases), find), [x] = find.trim() ? lookUp(find) : []; if (file) go({ t: 'scenario', id: file.id }); else if (x) open(x.id) }
   const tasks: [IconName, string, string, () => void, number?][] = [
     ['apply', 'apply', t('Apply for a certificate', 'प्रमाणपत्रासाठी अर्ज करा'), () => open('income')],
     ['correct', 'mine', t('Correct a returned application', 'परत आलेला अर्ज दुरुस्त करा'), () => go({ t: 'go', route: 'mine' }), back.length],
@@ -69,7 +74,7 @@ export function Home({ open }: Open) {
         <Sky />
         <div className="wrap">
           <h1>{t('Which service do you need?', 'तुम्हाला कोणती सेवा हवी आहे?')}</h1>
-          <div className="search"><Icon name="track" /><input id="search" type="search" value={find} autoComplete="off" aria-label={t('Search services', 'सेवा शोधा')} placeholder={t('Income certificate', 'उत्पन्न प्रमाणपत्र')} onChange={e => setFind(e.target.value)} /></div>
+          <form className="search" role="search" onSubmit={e => { e.preventDefault(); first() }}><Icon name="track" /><input id="search" type="search" value={find} autoComplete="off" aria-label={t('Search services', 'सेवा शोधा')} placeholder={t('Income certificate', 'उत्पन्न प्रमाणपत्र')} onChange={e => setFind(e.target.value)} /></form>
         </div>
       </div>
       <div className="wrap lift">

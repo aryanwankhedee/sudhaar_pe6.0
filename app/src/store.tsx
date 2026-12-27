@@ -30,6 +30,8 @@ export interface View {
   route: Route
   /** The application the applicant has open. */
   scenario: CaseId | null
+  /** The service page the applicant has open. */
+  service?: string
   session: Session
   /** The language remarks, questions and replies are read in. Null shows each one as it was written. */
   readIn: Lang | null
@@ -61,7 +63,9 @@ export const initial = (lang: Lang = 'en', route: Route = 'home'): State => ({
 export const withExamples = (s: State = initial()): State => ({ ...s, examples: true, cases: { ...EXAMPLES(), ...s.cases } })
 
 export type Action =
-  | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'readIn'; lang: Lang } | { t: 'go'; route: Route }
+  | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'readIn'; lang: Lang } | { t: 'go'; route: Route; service?: string }
+  /** A page opened by its address, with the application or service named in it. */
+  | { t: 'open'; route: Route; at: string }
   | { t: 'scenario'; id: CaseId } | { t: 'examples'; on: boolean }
   | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
   | { t: 'seems'; id: CaseId; as: 'found' | 'fine' | 'unsure' }
@@ -155,7 +159,7 @@ const archive = (c: Application): Partial<Application> =>
 /** Anything chosen or typed but not sent. */
 const CLEAR = { draft: {}, found: undefined, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
 
-const viewOf = ({ lang, route, scenario, session, readIn }: View): View => ({ lang, route, scenario, session, readIn })
+const viewOf = ({ lang, route, scenario, service, session, readIn }: View): View => ({ lang, route, scenario, service, session, readIn })
 /** Steps of the office that can be taken back. */
 const OFFICE_STEPS = ['answer', 'accept', 'sendBack'] as const
 
@@ -231,7 +235,11 @@ function step(s: State, a: Action): State {
     case 'attach': return patch(a.id, { file: a.file }, ...(a.file ? [ev('applicant', 'Chose a new file. Not sent yet', 'नवीन फाइल निवडली. अजून पाठवलेली नाही')] : []))
     case 'fix': return patch(a.id, { fix: a.fix })
     case 'newSession': return { ...s, session: { ...NO_SESSION, step: 'permission' } }
-    case 'go': return { ...s, route: a.route }
+    case 'go': return { ...s, route: a.route, service: a.service ?? s.service }
+    case 'open': {
+      const named = a.at ? Object.values(s.cases).find(c => c.ref.toLowerCase() === a.at.toLowerCase())?.id : undefined
+      return { ...s, route: a.route, ...(a.route === 'service' ? { service: a.at || s.service } : ON_CASE.includes(a.route) ? { scenario: named ?? s.scenario } : {}) }
+    }
     case 'scenario': return { ...s, scenario: a.id, route: 'application' }
     case 'failure': return { ...s, failure: a.type }
     case 'view': {
@@ -432,25 +440,36 @@ export function checkVersion(s: State, i: Incident, version: Rule): boolean {
 }
 
 const ROUTES: Route[] = ['home', 'services', 'service', 'apply', 'mine', 'add', 'application', 'ask', 'correct', 'slip', 'help', 'how', 'assisted', 'office', 'console', 'together']
-const fromHash = (): Route => {
-  const h = location.hash.slice(1) as Route
-  return ROUTES.includes(h) ? h : 'home'
+/** Pages about one application. Their address carries its number, so a link, Back and reload all open the right one. */
+const ON_CASE: Route[] = ['application', 'ask', 'correct', 'slip']
+const fromHash = (): { route: Route; at: string } => {
+  let h = ''
+  try { h = decodeURIComponent(location.hash.slice(1)) } catch { /* a damaged address opens the front page */ }
+  const [r, at = ''] = h.split('/')
+  return ROUTES.includes(r as Route) ? { route: r as Route, at } : { route: 'home', at: '' }
+}
+const addressOf = (s: State) => {
+  const at = s.route === 'service' ? s.service : ON_CASE.includes(s.route) && s.scenario ? s.cases[s.scenario]?.ref : undefined
+  return at ? `${s.route}/${encodeURIComponent(at)}` : s.route
 }
 
 interface Shared { s: State; do: Dispatch<Action>; /** Back to the top of this screen, whether it is the window or one side of the side-by-side view. */ top: () => void; pane?: Pane }
 const Ctx = createContext<Shared | null>(null)
 
 export function Store({ children }: { children: ReactNode }) {
-  const [s, dispatch] = useReducer(reduce, undefined, () => withExamples(initial('en', fromHash())))
+  const [s, dispatch] = useReducer(reduce, undefined, () => reduce(withExamples(initial()), { t: 'open', ...fromHash() }))
+  const address = addressOf(s)
   useEffect(() => {
-    const on = () => dispatch({ t: 'go', route: fromHash() })
+    const on = () => dispatch({ t: 'open', ...fromHash() })
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [])
   useEffect(() => {
-    try { if (location.hash.slice(1) !== s.route && !(s.route === 'home' && !location.hash)) location.hash = s.route } catch { /* the hash is only a convenience */ }
+    // An address that only spells the same page differently is tidied in place, so Back never gets stuck on it.
+    const h = fromHash(), same = h.route === s.route && (!h.at || `${h.route}/${encodeURIComponent(h.at)}`.toLowerCase() === address.toLowerCase())
+    try { if (location.hash.slice(1) !== address && !(address === 'home' && !location.hash)) { if (same && location.hash) history.replaceState(null, '', `#${address}`); else location.hash = address } } catch { /* the hash is only a convenience */ }
     window.scrollTo(0, 0)
-  }, [s.route])
+  }, [address])
   useEffect(() => { document.documentElement.lang = s.lang }, [s.lang])
   // A chosen file is released from memory as soon as no application refers to it.
   const held = useRef(new Set<string>())

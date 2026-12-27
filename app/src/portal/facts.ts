@@ -39,3 +39,15 @@ export const MADE_UP: Record<Lang, Form> = {
   en: { name: 'Asha More', place: 'Satara', income: '88,000', year: '2025-26', source: 'Salary', docs: { identity_proof: 'Aadhaar card', address_proof: 'Ration card', income_proof: 'Salary slip', self_declaration: 'Signed' } },
   mr: { name: 'आशा मोरे', place: 'सातारा', income: '88,000', year: '2025-26', source: 'पगार', docs: { identity_proof: 'आधार कार्ड', address_proof: 'शिधापत्रिका', income_proof: 'पगार पावती', self_declaration: 'सही केलेले' } },
 }
+
+/** Other words people search with, in both languages and in Marathi typed with English letters. */
+export const ALSO: Record<string, string> = {
+  income: 'salary utpann utpanna dakhla scholarship ebc पगार शिष्यवृत्ती मिळकत',
+  domicile: 'adhivas nationality birth वय रहिवासी',
+  caste: 'jati jaat jat sc st obc reservation आरक्षण',
+  ncl: 'obc creamy jati आरक्षण',
+  residence: 'address rahivasi rahiwasi पत्ता रहिवासी',
+  senior: 'old age pension jyeshtha म्हातारे वृद्ध',
+  landless: 'farmer worker shetmajur शेतकरी मजूर',
+  rights: '7/12 8a satbara land farmer shet jamin सातबारा जमीन शेतकरी',
+}

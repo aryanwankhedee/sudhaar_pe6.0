@@ -91,7 +91,7 @@ export function useKeepFocus() {
 export const NoticeLine = () => { const t = useT(); return <aside className="notice-line" aria-label={t('About this page', 'या पानाबद्दल')}><span>{t('A proposal for Aaple Sarkar. Not the official portal.', 'आपले सरकारसाठीचा प्रस्ताव. हे अधिकृत पोर्टल नाही.')}</span></aside> }
 
 export function Footer({ wide }: { wide?: boolean }) {
-  const { s, do: go } = useStore(), t = useT(), own = Object.keys(s.cases).some(id => !isExample(id)) || s.incidents.length > 0
+  const { s, do: go } = useStore(), t = useT(), own = s.incidents.length > 0 || Object.values(s.cases).some(c => !isExample(c.id) || c.stage !== 'returned' || c.timeline.some(e => e.by === 'applicant'))
   return (
       <footer>
         <div className={`wrap ${wide ? 'wide' : ''}`}>
@@ -100,7 +100,7 @@ export function Footer({ wide }: { wide?: boolean }) {
           <div className="foot-links">
             <a href={PORTAL} target="_blank" rel="noreferrer">{t('Go to the official portal', 'अधिकृत पोर्टलवर जा')}</a>
             <button type="button" id="examples" onClick={() => go({ t: 'examples', on: !s.examples })}>{s.examples ? t('Remove the examples', 'नमुना अर्ज काढा') : t('Show examples', 'नमुना अर्ज दाखवा')}</button>
-            {own && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear what I entered', 'मी भरलेली माहिती पुसा')}</button>}
+            {own && <button type="button" id="reset" onClick={() => { go({ t: 'reset' }); window.scrollTo(0, 0) }}>{t('Clear and start over', 'सर्व पुसून पुन्हा सुरू करा')}</button>}
           </div>
         </div>
       </footer>

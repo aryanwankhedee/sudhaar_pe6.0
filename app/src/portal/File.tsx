@@ -6,6 +6,7 @@ import { Correction, Guidance, Issued, Question, Receipt } from '../flows'
 import { inLang } from '../formValues'
 import { FormEntries } from '../FormEntries'
 import { Side, Status, useNav } from '../screens/Applicant'
+import { HELPLINE } from '../service'
 import { Btn, Notice, Officer, SudhaarPanel, Tag, Tracker, nextStep, usePart, useRead } from '../ui'
 import { formOf } from './facts'
 
@@ -29,6 +30,7 @@ function Help({ id }: { id: CaseId }) {
       <Notice tone="navy" title={t(`Your question is with the ${deskName(c).en}`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}`)}>
         <p>“{show(c.sent!.text).text}”</p>
         <p>{t(`Reference Q-${c.ref.replace(/^IC-/, '')}. The reply will appear here. Your deadline has not changed.`, `संदर्भ Q-${c.ref.replace(/^IC-/, '')}. उत्तर इथेच दिसेल. तुमची मुदत बदललेली नाही.`)}</p>
+        <p>{t(`No reply? Call ${HELPLINE}, or take a slip to the office.`, `उत्तर आले नाही? ${HELPLINE} वर फोन करा किंवा चिठ्ठी घेऊन कार्यालयात जा.`)}</p>
         <Btn kind="link" onClick={nav.usual}>{t('Continue through the usual process', 'नेहमीच्या प्रक्रियेने पुढे जा')}</Btn>
       </Notice>
     ) : <Guidance id={id} nav={nav} inline />
@@ -63,7 +65,9 @@ const directOfReply = (c: Application) => !!c.reply?.direct
 export function File({ id }: { id: CaseId }) {
   const { s } = useStore(), t = useT(), part = usePart(), c = s.cases[id], form = formOf(c)
   const open = c.returns > 0 && c.stage !== 'issued', entry = c.field === 'form_entry'
-  const papers = form ? [...PAPERS, ...(entry || PAPERS.includes(c.field) ? [] : [c.field])] : entry ? [] : [c.field]
+  const all = form ? [...PAPERS, ...(entry || PAPERS.includes(c.field) ? [] : [c.field])] : entry ? [] : [c.field]
+  // The part that was sent back comes first, so nobody has to look for it.
+  const papers = open ? [...all].sort((a, b) => Number(b === c.field) - Number(a === c.field)) : all
   const attached = (f: Field) => f === c.field ? (c.attached ?? form?.docs[f]) : form?.docs[f]
   const mark = c.stage === 'resubmitted' ? <Tag tone="navy">{t('Corrected', 'दुरुस्त केले')}</Tag> : <Tag tone="rose">{t('Sent back', 'परत आले')}</Tag>
   const step = nextStep(c, undefined, t)

@@ -49,9 +49,9 @@ function SiteMap() {
 
 /** Everything a citizen can open. Used as the main site and as the phone in the side-by-side view. */
 function Citizen() {
-  const { s, do: go } = useStore(), t = useT(), [service, setService] = useState('income')
+  const { s, do: go } = useStore(), t = useT(), service = SERVICES.some(x => x.id === s.service) ? s.service! : 'income'
   const id = s.scenario && s.cases[s.scenario] ? s.scenario : null, inFile = FILE.includes(s.route)
-  const open = (name: string) => { setService(name); go({ t: 'go', route: 'service' }) }
+  const open = (name: string) => go({ t: 'go', route: 'service', service: name })
   const nav: [Route, string, Route[]][] = [
     ['home', t('Home', 'मुखपृष्ठ'), []], ['services', t('Services', 'सेवा'), ['service', 'apply']],
     ['mine', t('My applications', 'माझे अर्ज'), [...FILE, 'slip', 'add']], ['help', t('Help', 'मदत'), ['how']],
@@ -109,7 +109,12 @@ export function Portal() {
   const { s } = useStore(), t = useT()
   const [look, setLook] = useState<Look>({ size: 1, strong: false })
   const main = useRef<HTMLElement>(null), first = useRef(true), staff = STAFF.includes(s.route)
-  useEffect(() => { if (first.current) { first.current = false; return } main.current?.focus({ preventScroll: true }) }, [s.route])
+  useEffect(() => { if (first.current) { first.current = false; return } main.current?.focus({ preventScroll: true }) }, [s.route, s.scenario])
+  // Each page names itself in the tab, in history and to a screen reader.
+  useEffect(() => {
+    const page = s.route === 'home' ? '' : main.current?.querySelector('h1')?.textContent, ref = STAFF.includes(s.route) || !s.scenario || ![...FILE, 'slip'].includes(s.route) ? '' : ` ${s.cases[s.scenario]?.ref ?? ''}`
+    document.title = (page ? `${page}${ref} | ` : '') + t('Aaple Sarkar with Sudhaar (proposal)', 'आपले सरकार आणि सुधार (प्रस्ताव)')
+  }, [s.route, s.scenario, s.service, s.lang])
   useKeepFocus()
   const wide = s.route === 'office' || s.route === 'console' || s.route === 'together'
   return (

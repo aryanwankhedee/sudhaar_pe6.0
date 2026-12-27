@@ -46,7 +46,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await nav('services'); await shot('03-services'); await nav('home'); await click('#track-go'); await has('Enter your application number'); await type('#track', 'IC-999'); await click('#track-go'); await has('No application with that number'); await shot('04-track-missing'); await click('#track-add'); await has('Add an application')
 
   // 2. Apply. Empty parts are pointed out first.
-  await nav('services'); await click('[data-service=income]'); await shot('05-income'); await click('#start-apply'); await click('#apply-send'); await has('Fill in the marked parts'); await click('#fill'); await click('#f-sure'); await shot('06-apply'); await click('#apply-send')
+  await nav('services'); await click('[data-service=income]'); await shot('05-income'); await click('#start-apply'); await click('#apply-send'); await has('Enter the name.'); await click('#fill'); await click('#f-sure'); await shot('06-apply'); await click('#apply-send')
   await has('Your application is with the'); await shot('07-submitted'); const ref = await p.$eval('.which-app', e => e.textContent.match(/IC-2\d+/)[0])
 
   // 3. The tehsil office sends it back with an unclear remark, about one document.
