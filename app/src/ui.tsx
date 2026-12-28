@@ -199,7 +199,7 @@ export function ModelInput({ remark, used }: { remark: string; used: boolean }) 
       <summary>{t('What the AI receives', 'AI ला कोणती माहिती दिली जाते')} <small>{used ? t('Remark text only', 'फक्त शेऱ्याचा मजकूर') : t('Nothing, AI not used', 'काहीही नाही, AI वापरले नाही')}</small></summary>
       {used && <p className="model-input" lang="en">{redact(remark)}</p>}
       <p className="fine">{used
-        ? t('Numbers, amounts, references and names with a title are removed first. Application number, identity details, income and uploads are never included. Inputs are to be discarded after use and never used for training.', 'आधी क्रमांक, रकमा, संदर्भ आणि ‘श्री’, ‘श्रीमती’ लावलेली नावे काढली जातात. अर्ज क्रमांक, ओळख, उत्पन्न आणि अपलोड केलेली कागदपत्रे कधीही दिली जात नाहीत. वापरानंतर ही माहिती पुसली जाईल आणि AI ला शिकवण्यासाठी वापरली जाणार नाही.')
+        ? t('Numbers, amounts, references and names it can recognise are removed first. Application number, identity details, income and uploads are never included. Inputs are to be discarded after use and never used for training.', 'आधी क्रमांक, रकमा, संदर्भ आणि ओळखता येणारी नावे काढली जातात. अर्ज क्रमांक, ओळख, उत्पन्न आणि अपलोड केलेली कागदपत्रे कधीही दिली जात नाहीत. वापरानंतर ही माहिती पुसली जाईल आणि AI ला शिकवण्यासाठी वापरली जाणार नाही.')
         : t('A known code goes straight to the approved rule.', 'ठरलेला कोड थेट मंजूर नियमाशी जोडला जातो.')}</p>
     </details>
   )
@@ -228,7 +228,7 @@ export function nextStep(c: Application, o: Outcome | undefined, t: (en: string,
     visit: { title: t('Visit the tehsil office once', 'एकदा तहसील कार्यालयात जा'), more: t(`Bring: ${direct.detail.en}`, `सोबत न्या: ${direct.detail.mr}`) },
     wait: { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: said(direct.detail) },
   }[direct.kind]
-  if (o?.kind === 'ask') return { title: t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा'), more: o.problems.length > 1 ? t('The remark names more than one problem. Your question is ready.', 'शेऱ्यात एकापेक्षा जास्त अडचणी आहेत. तुमचा प्रश्न तयार आहे.') : o.problem === 'vague' ? t('The remark does not say enough. The question is ready for you.', 'शेऱ्यात पुरेशी माहिती नाही. तुमच्यासाठी प्रश्न तयार आहे.') : t(`The remark is about ${PROBLEMS[o.problem].about.en}, but not what to do.`, `शेरा ${PROBLEMS[o.problem].about.mr} आहे, पण काय करायचे ते सांगितलेले नाही.`) }
+  if (o?.kind === 'ask') return { title: t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा'), more: o.unread ? said(o.missing) : o.problems.length > 1 ? t('The remark names more than one problem. Your question is ready.', 'शेऱ्यात एकापेक्षा जास्त अडचणी आहेत. तुमचा प्रश्न तयार आहे.') : o.problem === 'vague' ? t('The remark does not say enough. The question is ready for you.', 'शेऱ्यात पुरेशी माहिती नाही. तुमच्यासाठी प्रश्न तयार आहे.') : t(`The remark is about ${PROBLEMS[o.problem].about.en}, but not what to do.`, `शेरा ${PROBLEMS[o.problem].about.mr} आहे, पण काय करायचे ते सांगितलेले नाही.`) }
   if (o?.kind === 'rule' || (o?.kind === 'explain' && !o.bypassed)) return {
     replace_readable: { title: t('Send a copy that can be read', 'वाचता येईल अशी प्रत पाठवा'), more: t('The document stays the same. Only the copy changes.', 'कागदपत्र तेच राहील. फक्त प्रत बदलायची आहे.') },
     replace_full_page: { title: t('Send a copy that shows the whole page', 'पूर्ण पान दिसेल अशी प्रत पाठवा'), more: t('The document stays the same. Only the copy changes.', 'कागदपत्र तेच राहील. फक्त प्रत बदलायची आहे.') },

@@ -18,7 +18,7 @@ export const RULES: Rule[] = [
       mr: 'याच पुराव्याच्या कागदपत्राची वाचता येईल अशी प्रत अपलोड करा.',
     },
     evidence: ['unreadable', 'not readable', 'blurred', 'readable copy', 'clearer scan', 'cannot be read', 'can not be read', 'not clear', 'not visible', 'illegible', 'blurry', 'clear copy', 'clear scan', 'अस्पष्ट', 'वाचता येत नाही', 'स्पष्ट नाही', 'स्पष्ट प्रत'],
-    source: { ref: 'Correction note A', date: '2026-06-01', check: 'verified' },
+    source: { ref: 'Example note A', date: '2026-06-01', check: 'verified' },
     effective: '2026-06-15', expiry: '2027-06-14', approval: 'approved', status: 'active',
   },
   {
@@ -30,7 +30,7 @@ export const RULES: Rule[] = [
       mr: 'याच पुराव्याच्या कागदपत्राचे पूर्ण पान दिसेल अशी प्रत अपलोड करा.',
     },
     evidence: ['cut off', 'full page', 'full copy', 'whole page', 'complete page', 'entire page', 'cropped', 'कापला', 'कापली', 'कापले', 'पूर्ण पान', 'संपूर्ण पान'],
-    source: { ref: 'Correction note A', date: '2026-06-01', check: 'verified' },
+    source: { ref: 'Example note A', date: '2026-06-01', check: 'verified' },
     effective: '2026-06-15', expiry: '2027-06-14', approval: 'approved', status: 'active',
   },
   {
@@ -42,7 +42,7 @@ export const RULES: Rule[] = [
       mr: 'आधीच्या मुखपृष्ठासह पुरावा अपलोड करा.',
     },
     evidence: [],
-    source: { ref: 'Correction note C', date: '2025-11-20', check: 'verified' },
+    source: { ref: 'Example note C', date: '2025-11-20', check: 'verified' },
     effective: '2025-12-01', expiry: '2026-11-30', approval: 'approved', status: 'active',
   },
   {
@@ -54,7 +54,7 @@ export const RULES: Rule[] = [
       mr: 'मजकूर दिसेल अशा प्रकारे तेच कागदपत्र पुन्हा अपलोड करा.',
     },
     evidence: [],
-    source: { ref: 'Correction note B', date: '2026-08-10', check: 'verified' },
+    source: { ref: 'Example note B', date: '2026-08-10', check: 'verified' },
     effective: '2026-09-01', expiry: null, approval: 'approved', status: 'active',
   },
   {
@@ -64,7 +64,7 @@ export const RULES: Rule[] = [
     instruction: { en: 'Buy an affidavit on stamp paper.', mr: 'स्टॅम्प पेपरवरील प्रतिज्ञापत्र विकत घ्या.' },
     evidence: ['income proof insufficient'],
     // Seeded fault: the source was replaced but nobody recorded it, so every date check still passes.
-    source: { ref: 'Correction note D', date: '2025-03-12', check: 'verified' },
+    source: { ref: 'Example note D', date: '2025-03-12', check: 'verified' },
     effective: '2025-04-01', expiry: null, approval: 'approved', status: 'active', seededFault: true,
   },
 ]

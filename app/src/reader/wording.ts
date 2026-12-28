@@ -3,6 +3,7 @@ import { reply, type Pick, type Reply } from '../engine/replies'
 import { SENT, type Paper } from './asks'
 import { detailsOf, papersIn } from './compose'
 import { readRemark } from './read'
+import { scopeOf } from './scope'
 import type { ProblemId } from './problems'
 
 /**
@@ -21,6 +22,7 @@ const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** What is wrong, in one sentence, from the officer's own words. */
 export function fault(words: string, field: Field, pick: Pick, attached = ''): L | undefined {
   if (['readable', 'full', 'signed', 'wait'].includes(pick)) return undefined // these lines already say what is wrong
+  if (scopeOf(words, field).kind !== 'plain') return undefined // nothing is stated as wrong unless the officer said so
   // The paper on the application is used only when the officer's own words name none.
   const from = detailsOf(words, field), near = from.named.length ? from : { ...from, p: papersIn(attached)[0] ?? SENT[field] }, p = yours(near.p, field), P = upper(p.en)
   const { problem } = readRemark(words), what = near.surname ? l('surname', 'आडनाव') : l('name', 'नाव')

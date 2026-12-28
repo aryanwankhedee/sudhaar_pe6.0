@@ -32,6 +32,8 @@ export interface View {
   scenario: CaseId | null
   /** The service page the applicant has open. */
   service?: string
+  /** Where the citizen was when the view changed to staff, so coming back does not start again. */
+  left?: Pick<View, 'route' | 'scenario'>
   session: Session
   /** The language remarks, questions and replies are read in. Null shows each one as it was written. */
   readIn: Lang | null
@@ -66,6 +68,8 @@ export type Action =
   | { t: 'reset' } | { t: 'lang'; lang: Lang } | { t: 'readIn'; lang: Lang } | { t: 'go'; route: Route; service?: string }
   /** A page opened by its address, with the application or service named in it. */
   | { t: 'open'; route: Route; at: string }
+  /** Back to the citizen's own page, where they left it. */
+  | { t: 'citizen' }
   | { t: 'scenario'; id: CaseId } | { t: 'examples'; on: boolean }
   | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
   | { t: 'seems'; id: CaseId; as: 'found' | 'fine' | 'unsure' }
@@ -111,6 +115,28 @@ export const isReported = (s: State, id: CaseId, o: Outcome) => {
   const i = s.incidents.find(x => x.ref === s.cases[id].reviewRef)
   return !!i && (o.kind === 'rule' || o.kind === 'explain') && o.rule.id === i.ruleId && o.rule.version === i.ruleVersion
 }
+/** The approved instruction may be followed: it is current, it was checked, and nobody has reported it. */
+export const isGuided = (s: State, id: CaseId, o = outcomeFor(s, id)) => !directOf(s.cases[id]) && (o.kind === 'rule' || (o.kind === 'explain' && !o.bypassed)) && !isReported(s, id, o)
+
+/**
+ * The one check on a correction, whoever asked for it: a rule, the reviewing officer or the review team. The page uses
+ * it to show what is wrong and the submit step uses it again, so a wrong document cannot get through either way.
+ */
+export function correctionFor(s: State, id: CaseId) {
+  const c = s.cases[id], direct = c.usualRoute ? undefined : directOf(c), guided = !c.usualRoute && isGuided(s, id)
+  const asked = direct?.kind === 'document' || direct?.kind === 'entry' ? direct : undefined
+  const keepsDocument = guided || !!asked?.same, wrongDocument = keepsDocument && !c.file && c.replacement === 'other'
+  const chosen = !!c.file || !!c.replacement || (!!c.fix?.entry.trim() && !!c.fix.value.trim())
+  const open = c.stage === 'returned' || c.stage === 'replied'
+  return { asked, guided, keepsDocument, wrongDocument, ready: open && chosen && !wrongDocument && (c.usualRoute || guided || !!asked) }
+}
+
+/** Changes when anything the applicant confirmed has changed, so an old tick never counts for something new. */
+export function confirming(s: State, id: CaseId) {
+  const c = s.cases[id], o = outcomeFor(s, id), rule = o.kind === 'rule' || o.kind === 'explain' ? `${o.rule.id}v${o.rule.version}` : o.kind
+  return [id, c.remark.text, c.reply?.text.text, c.reply?.at, c.earlier.length, rule, c.usualRoute, c.replacement, c.file?.url, c.fix?.entry, c.fix?.value].join('|')
+}
+
 /** An applicant may ask again when the officer's reply gives them nothing they can safely follow. */
 export const canAskAgain = (s: State, id: CaseId) => {
   const o = outcomeFor(s, id)
@@ -159,7 +185,7 @@ const archive = (c: Application): Partial<Application> =>
 /** Anything chosen or typed but not sent. */
 const CLEAR = { draft: {}, found: undefined, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
 
-const viewOf = ({ lang, route, scenario, service, session, readIn }: View): View => ({ lang, route, scenario, service, session, readIn })
+const viewOf = ({ lang, route, scenario, service, left, session, readIn }: View): View => ({ lang, route, scenario, service, left, session, readIn })
 /** Steps of the office that can be taken back. */
 const OFFICE_STEPS = ['answer', 'accept', 'sendBack'] as const
 
@@ -174,6 +200,16 @@ function reduce(s: State, a: Action): State {
   if (next !== s && next.undo && 'id' in a && a.id === next.undo.before.id && ['send', 'attach', 'pick', 'fix', 'resubmit', 'report'].includes(a.t)) return { ...next, undo: undefined }
   if (!(OFFICE_STEPS as readonly string[]).includes(a.t) || next === s || !('id' in a)) return next
   return { ...next, seq: next.seq + 1, undo: { before: s.cases[a.id], key: next.seq + 1 } }
+}
+
+const STAFF_VIEWS: Route[] = ['assisted', 'office', 'console', 'together']
+/** Changing who is looking never moves the citizen. Side by side opens the phone on the page they were on. */
+function leave(s: State, next: State): State {
+  const was = STAFF_VIEWS.includes(s.route), now = STAFF_VIEWS.includes(next.route)
+  if (was === now && s.route !== 'together' && next.route !== 'together') return next
+  const left = s.route === 'together' && next.route !== 'together' ? { route: s.panes.phone.route, scenario: s.panes.phone.scenario } : was ? s.left : { route: s.route, scenario: s.scenario }
+  const out = { ...next, left: now ? left : undefined }
+  return next.route === 'together' && s.route !== 'together' && left ? { ...out, panes: { ...s.panes, phone: { ...s.panes.phone, ...left, lang: s.lang, service: s.service } } } : out
 }
 
 function step(s: State, a: Action): State {
@@ -235,10 +271,11 @@ function step(s: State, a: Action): State {
     case 'attach': return patch(a.id, { file: a.file }, ...(a.file ? [ev('applicant', 'Chose a new file. Not sent yet', 'नवीन फाइल निवडली. अजून पाठवलेली नाही')] : []))
     case 'fix': return patch(a.id, { fix: a.fix })
     case 'newSession': return { ...s, session: { ...NO_SESSION, step: 'permission' } }
-    case 'go': return { ...s, route: a.route, service: a.service ?? s.service }
+    case 'go': return leave(s, { ...s, route: a.route, service: a.service ?? s.service })
+    case 'citizen': return s.left && STAFF_VIEWS.includes(s.route) ? { ...s, ...s.left } : { ...s, route: 'home' }
     case 'open': {
       const named = a.at ? Object.values(s.cases).find(c => c.ref.toLowerCase() === a.at.toLowerCase())?.id : undefined
-      return { ...s, route: a.route, ...(a.route === 'service' ? { service: a.at || s.service } : ON_CASE.includes(a.route) ? { scenario: named ?? s.scenario } : {}) }
+      return leave(s, { ...s, route: a.route, ...(a.route === 'service' ? { service: a.at || s.service } : ON_CASE.includes(a.route) ? { scenario: named ?? s.scenario } : {}) })
     }
     case 'scenario': return { ...s, scenario: a.id, route: 'application' }
     case 'failure': return { ...s, failure: a.type }
@@ -324,13 +361,9 @@ function step(s: State, a: Action): State {
     case 'usual': return patch(a.id, { usualRoute: a.on, replacement: undefined, file: undefined, fix: undefined }, ...(a.on ? [ev('applicant', 'Chose the usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया निवडली')] : []))
     case 'pick': return patch(a.id, { replacement: a.page }, ...(a.page ? [ev('applicant', 'Previewed a replacement page', 'नवीन पान जोडण्यापूर्वी पाहिले')] : []))
     case 'resubmit': {
-      const c = s.cases[a.id], o = outcomeFor(s, a.id)
-      const guided = (o.kind === 'rule' || (o.kind === 'explain' && !o.bypassed)) && !isReported(s, a.id, o)
       // Rechecked at the moment of confirming, in case staff withdrew the advice in between.
-      const direct = directOf(c)?.kind
-      const asked = direct === 'document' || direct === 'entry' // the officer said exactly what to do
-      const attached = !!c.file || !!c.replacement || (!!c.fix?.entry.trim() && !!c.fix.value.trim())
-      if (!(c.stage === 'returned' || c.stage === 'replied') || !attached || (!c.usualRoute && !guided && !asked) || (!c.usualRoute && !asked && c.replacement === 'other')) return s
+      const c = s.cases[a.id]
+      if (!correctionFor(s, a.id).ready) return s
       const seq = s.seq + 1
       return { ...patch(a.id, { stage: 'resubmitted', arrived: seq, receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', `Applicant confirmed and resubmitted to the ${deskName(c).en}`, `अर्जदाराने खात्री करून पुन्हा सादर केला (${deskName(c).mr})`)), seq }
     }
@@ -405,7 +438,7 @@ function step(s: State, a: Action): State {
       const change: Partial<Rule> = a.choice === 'ask'
         ? { action: 'ask_officer' as ActionId, seededFault: false, instruction: { en: 'Ask the officer which correction is needed. Do not suggest a document or a payment.', mr: 'कोणती दुरुस्ती हवी आहे ते अधिकाऱ्याला विचारा. कागदपत्र किंवा खर्च सुचवू नका.' } }
         : {}
-      const next: Rule = { ...old, ...change, version, status: 'draft', approval: 'pending', effective: TODAY, source: { ref: 'Correction note E', date: TODAY, check: 'verified' } }
+      const next: Rule = { ...old, ...change, version, status: 'draft', approval: 'pending', effective: TODAY, source: { ref: 'Example note E', date: TODAY, check: 'verified' } }
       const text = a.choice === 'ask' ? 'Replaced the instruction. This remark now leads to a question for the officer.'
         : a.choice === 'keep' ? 'Updated the source date and kept the old wording.' : 'Confirmed the instruction and reissued it with a rechecked source.'
       const rules = [...s.rules.map(r => (r.id === i.ruleId && r.version === i.fixVersion ? { ...r, status: 'superseded' as const } : r)), next]

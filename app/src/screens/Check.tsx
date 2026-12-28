@@ -110,11 +110,11 @@ export function Check() {
 
 function Live({ text, o, hidden, typing, found, tick }: { text: string; o: Outcome; hidden: boolean; typing: boolean; found: number[]; tick: (i: number, on: boolean) => void }) {
   const { s } = useStore(), t = useT(), said = clarity(text), part = fieldOf(text)
-  const clear = o.kind === 'rule' || o.kind === 'explain', known = o.kind === 'ask' && o.aiUsed && o.problem !== 'vague'
+  const clear = o.kind === 'rule' || o.kind === 'explain', unread = o.kind === 'ask' && !!o.unread, known = o.kind === 'ask' && o.aiUsed && o.problem !== 'vague'
   const tells: [boolean, string][] = [
     // “Income proof” names no paper: the department’s checklist lists none for it.
     [clear || said.which || (!!part && part !== 'income_proof'), t('Which paper', 'कोणते कागदपत्र')],
-    [clear || said.wrong || known, t('What is wrong', 'काय चुकले आहे')],
+    [clear || (!unread && (said.wrong || known)), t('What is wrong', 'काय चुकले आहे')],
     [clear, t('What to do', 'काय करायचे')],
   ]
   const how = clear ? HOW_TO[o.rule.action] ?? [] : [], lines = o.kind === 'ask' ? withFindings(o.lines, o.steps, found).lines : []
@@ -133,10 +133,11 @@ function Live({ text, o, hidden, typing, found, tick }: { text: string; o: Outco
         {o.kind === 'ask' && <>
           <h2>{t('Ask the officer this', 'अधिकाऱ्याला हे विचारा')} <Listen text={lines.map(x => x.q[s.lang]).join(' ')} lang={s.lang} /></h2>
           <div className="your-question" id="live-question">{typing ? <span className="dots" aria-hidden="true"><i /><i /><i /></span> : lines.map(x => <p key={x.q.en}>{x.q[s.lang]}</p>)}</div>
-          <fieldset className="true-of-you">
+          {unread && <p>{o.missing[s.lang]}</p>}
+          {o.steps.length > 0 && <fieldset className="true-of-you">
             <legend>{t('Is any of this true?', 'यापैकी काही खरे आहे का?')}</legend>
             {o.steps.map((x, i) => <label className="tick" key={x.found.en}><input type="checkbox" id={`live-found-${i}`} checked={found.includes(i)} onChange={e => tick(i, e.target.checked)} /><span>{x.found[s.lang]}</span></label>)}
-          </fieldset>
+          </fieldset>}
         </>}
         {clear && <>
           <h2>{t('This can be corrected now', 'हे आता दुरुस्त करता येईल')}</h2>

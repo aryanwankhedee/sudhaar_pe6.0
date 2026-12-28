@@ -99,7 +99,7 @@ function Role() {
   return (
     <details className="display role" ref={box}>
       <summary id="role"><span className="long">{t('Viewing as', 'पाहत आहात')}: </span><b>{now[1]}</b></summary>
-      <div>{roles.map(([r, label]) => <button type="button" key={r} data-section={r} className={r === 'together' ? 'duo' : undefined} aria-current={r === now[0] ? 'true' : undefined} onClick={() => { if (box.current) box.current.open = false; go({ t: 'go', route: r }) }}>{label}</button>)}</div>
+      <div>{roles.map(([r, label]) => <button type="button" key={r} data-section={r} className={r === 'together' ? 'duo' : undefined} aria-current={r === now[0] ? 'true' : undefined} onClick={() => { if (box.current) box.current.open = false; go(r === 'home' ? { t: 'citizen' } : { t: 'go', route: r }) }}>{label}</button>)}</div>
     </details>
   )
 }

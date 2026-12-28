@@ -2,13 +2,13 @@
 
 Prototype version 4.3.0, tested on 27 December 2026.
 
-## Version 5.4, the portal
+## Version 5.5, the portal
 
-Run on 27 December 2026 (India time).
+Run on 28 December 2026 (India time).
 
 | Check | Result |
 |---|---|
-| Unit tests | 222 of 222 pass, 6 of them new for the portal |
+| Unit tests | 252 of 252 pass, 30 of them new in 5.5 |
 | Walk through the portal at 1366, 390 and 360 pixels wide | Passes: no script error, network request, sideways scroll or text below the contrast limit |
 | IC-104, IC-105 and IC-106 from the file to the receipt | All three finish. No number or remark is typed |
 | A new application: apply, returned, asked, answered, corrected, issued | Finishes, with Sudhaar on the part the officer picked |
@@ -19,6 +19,23 @@ Run on 27 December 2026 (India time).
 | Links, Back and reload open the same service or application; every page has its own title | Passes |
 | Empty form: a message beside every missing part, the first one in focus | Passes |
 | Earlier version's own walk and 25 regression checks on the shared code | Pass |
+
+### Faults found in review and fixed in 5.5
+
+| Input or step | Before | Now |
+|---|---|---|
+| IC-105, reviewer asks for the same document, applicant picks a different one | A receipt was issued | Refused on the page and again at submission. The right copy gets one receipt |
+| The scan is not blurred. Do not replace it. | "The copy cannot be read" | "We can't tell what needs changing", with a neutral question |
+| स्कॅन अस्पष्ट नाही. पुन्हा अपलोड करू नका. | Same fault | Same neutral question |
+| Income proof is clear. Please do not upload it again. | "Cannot be read" and "not attached" | Same neutral question |
+| Income proof is valid. Address proof is unreadable. | Asked what is wrong with the income proof | Says the remark is about the proof of address |
+| Income proof insufficient. | Neutral question | Unchanged |
+| Bottom edge cut off. Send the full page. | Full page of the same document | Unchanged |
+| C01: Unreadable scan | Fixed rule, AI not used | Unchanged |
+| Priya Example, income proof insufficient. | The name reached the reader | Removed. Some names can still be missed, so the page says "no obvious personal details found" |
+| Side by side while IC-104 is open | The phone went back to Home | Both sides stay on IC-104 |
+
+These checks use word patterns. They cover the wordings listed in `app/tests/revisions.test.ts`, not every way an officer could write them.
 
 Not tested: real applicants, a screen reader used by a person, a fluent Marathi review, slow or lost connections. There is no alert yet for a question an officer leaves unanswered.
 

@@ -29,7 +29,7 @@ export function How() {
   const ready = text.trim().length > 2, officer = asOfficerText(text), clean = redact(text)
   const o = decide({ officer, service: 'income_certificate', field, rules: s.rules, today: TODAY })
   const reading = readRemark(clean), { parts } = compose(clean, field), kinds = parts.length > 1 ? parts.map(x => ({ problem: x.problem, p: x.sure })) : reading.ranked.slice(0, 3)
-  const fixed = o.kind === 'rule' || (o.kind === 'withheld' && !o.aiUsed), checks = o.kind === 'ask' ? [] : o.checks, failed = checks.filter(c => !c.pass)
+  const unread = o.kind === 'ask' && !!o.unread, fixed = o.kind === 'rule' || (o.kind === 'withheld' && !o.aiUsed), checks = o.kind === 'ask' ? [] : o.checks, failed = checks.filter(c => !c.pass)
   const result = {
     rule: { title: t('The approved instruction is shown', 'मंजूर सूचना दाखवली जाते'), body: o.kind === 'rule' ? o.rule.instruction[s.lang] : '' },
     explain: { title: t('The approved instruction is shown, with the officer’s words marked', 'अधिकाऱ्याचे शब्द ठळक करून मंजूर सूचना दाखवली जाते'), body: o.kind === 'explain' ? o.rule.instruction[s.lang] : '' },
@@ -54,7 +54,7 @@ export function How() {
         {ready && <ol className="trace" aria-live="polite">
           <li>
             <h2>{t('Personal details are taken out', 'वैयक्तिक माहिती काढली जाते')}</h2>
-            <p>{clean === text ? t('None found in this remark.', 'या शेऱ्यात अशी माहिती नाही.') : clean.split('[removed]').map((x, i) => <span key={i}>{i > 0 && <span className="removed">{t('removed', 'काढले')}</span>}{x}</span>)}</p>
+            <p>{clean === text ? t('No obvious personal details found. Use made-up examples only.', 'उघड दिसणारी वैयक्तिक माहिती आढळली नाही. फक्त काल्पनिक उदाहरणे वापरा.') : clean.split('[removed]').map((x, i) => <span key={i}>{i > 0 && <span className="removed">{t('removed', 'काढले')}</span>}{x}</span>)}</p>
           </li>
           <li>
             <h2>{t('Is it a remark with a fixed rule?', 'यासाठी ठरलेला नियम आहे का?')}</h2>
@@ -63,7 +63,7 @@ export function How() {
           <li className={fixed ? 'skipped' : ''}>
             <h2>{t('AI reads the words', 'AI शब्द वाचते')}</h2>
             <p>{fixed ? t('Skipped.', 'गरज नाही.') : o.kind === 'explain' ? <>{t('It found a clear correction in', 'यात स्पष्ट दुरुस्ती सापडली:')} <mark>{o.quotes.join(' ')}</mark></> : o.kind === 'ask' ? o.missing[s.lang] : t('It proposed a correction.', 'त्याने दुरुस्ती सुचवली.')}</p>
-            {!fixed && <><ul className="sorted" aria-label={t('What AI thinks the remark is about', 'शेरा कशाबद्दल आहे असे AI ला वाटते')}>{kinds.map(r => <li key={r.problem}><span>{PROBLEMS[r.problem].about[s.lang]}</span><i><b style={{ width: `${Math.max(1, r.p * 100)}%` }} /></i><small>{Math.round(r.p * 100)}%</small></li>)}</ul>
+            {!fixed && !unread && <><ul className="sorted" aria-label={t('What AI thinks the remark is about', 'शेरा कशाबद्दल आहे असे AI ला वाटते')}>{kinds.map(r => <li key={r.problem}><span>{PROBLEMS[r.problem].about[s.lang]}</span><i><b style={{ width: `${Math.max(1, r.p * 100)}%` }} /></i><small>{Math.round(r.p * 100)}%</small></li>)}</ul>
               <p className="fine">{parts.length < 2 && reading.sure < SURE ? t('Not sure enough, so the remark is treated as unclear.', 'पुरेशी खात्री नाही, म्हणून शेरा अस्पष्ट मानला जातो.') : parts.length > 1 ? t('It holds more than one problem, so each part is read on its own.', 'यात एकापेक्षा जास्त अडचणी आहेत, म्हणून प्रत्येक भाग स्वतंत्र वाचला जातो.') : t('This is how sure it is of each reading.', 'प्रत्येक अर्थाबद्दल त्याला किती खात्री आहे ते इथे दिसते.')}</p></>}
           </li>
           {o.kind === 'ask' && o.lines.some(x => x.ask) && <li id="how-details">

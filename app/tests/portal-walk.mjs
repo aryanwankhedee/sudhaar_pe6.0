@@ -12,7 +12,7 @@ p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 
 const wait = (ms = 140) => new Promise(r => setTimeout(r, ms))
 const click = async sel => { await p.waitForSelector(sel, { timeout: 4000 }).catch(() => { throw Error('no ' + sel) }); await p.$eval(sel, e => e.click()); await wait() }
 const type = async (sel, v) => { await p.waitForSelector(sel, { timeout: 4000 }); await p.type(sel, v) }
-const role = async r => { await click('#role'); await click(`[data-section=${r}]`); await wait(150) }
+const role = async r => { await click('#role'); await click(`[data-section=${r}]`); await wait(150); if (r === 'home') await nav('home') }
 const nav = r => click(`header [data-nav=${r}]`)
 const has = async t => { if (!(await p.evaluate(t => document.querySelector('main').innerText.includes(t), t))) errs.push('expected text: ' + t) }
 const lang = i => p.evaluate(i => document.querySelectorAll('.top .seg button')[i].click(), i).then(() => wait())
@@ -73,7 +73,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   // 7. IC-105: wrong advice is reported, switched off, and the applicant finishes with the reviewer's reply.
   await nav('mine'); await click('[data-case=seeded]'); await shot('26-ic105'); await click('.btn.danger'); await has('Do not pay for anything'); await shot('27-ic105-reported')
   await role('console'); await click('#tab-incidents'); if (await p.$('#i-settle')) errs.push('a reply was offered before the advice was switched off'); await click('#i-review'); await click('#i-disable'); await click('#settle-replace_full_page'); await shot('28-ic105-review'); await click('#i-settle'); await has('The applicant has the right next step')
-  await role('home'); await nav('home'); await click('[data-view=seeded]'); await has('You do not need to buy anything'); await has('The wrong suggestion was withdrawn'); await shot('29-ic105-reply'); await correct('30-ic105-correct'); await shot('31-ic105-receipt')
+  await role('home'); await nav('home'); await click('[data-view=seeded]'); await has('You do not need to buy anything'); await has('The wrong suggestion was withdrawn'); await shot('29-ic105-reply'); await click('#to-correct'); await click('#pick-other'); await has('The officer asked for the same document'); if (await p.$('#resubmit')) errs.push('a wrong document can be sent after the review reply'); await shot('29b-ic105-wrong-document'); await click('#step-back'); await correct('30-ic105-correct'); await shot('31-ic105-receipt')
 
   // 8. IC-106: a standard code goes straight to the approved correction, without AI.
   await nav('mine'); await click('[data-case=code]'); await shot('32-ic106'); await correct('33-ic106-correct'); await nav('mine'); await shot('34-all-sent')

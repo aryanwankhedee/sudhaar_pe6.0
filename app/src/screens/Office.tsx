@@ -31,9 +31,9 @@ const inBoth = (text: string) => `${text} ${read(text, langOf(text) === 'en' ? '
 
 /** Questions and corrected applications waiting at the tehsil office. New arrivals first, then the most urgent. */
 export function Office() {
-  const { s, do: go, top } = useStore(), t = useT(), inWords = useRead()
+  const { s, do: go, top, pane } = useStore(), t = useT(), inWords = useRead()
   const [show, setShow] = useState<Show>('all'), [desk, setDesk] = useState(''), [find, setFind] = useState(''), wanted = useDeferredValue(find)
-  const [picked, setPicked] = useState<CaseId>(), [reading, setReading] = useState(false), [done, setDone] = useState('')
+  const [picked, setPicked] = useState<CaseId | undefined>(() => { const id = pane ? s.panes.phone.scenario : s.left?.scenario; return id && withOffice(s.cases[id]) ? id : undefined }), came = useRef(!!picked), [reading, setReading] = useState(false), [done, setDone] = useState('')
   const waiting = useMemo(() => Object.values(s.cases).filter(withOffice), [s.cases])
   const inDesk = waiting.filter(c => desk === '' || (c.deskKnown && c.desk === Number(desk)))
   const queue = inDesk.filter(SHOW[show]).filter(c => { const q = phrase(wanted); return !q || phrase([c.ref, inBoth(c.remark.text), c.proofType.en, c.proofType.mr, inBoth(c.needFor ?? ''), inBoth(c.sent?.text ?? '')].join(' ')).includes(q) })
@@ -41,7 +41,8 @@ export function Office() {
   const open = order.find(c => c.id === picked) ?? order[0]
   const newest = fresh[0]?.id
   // Work that has just come in is opened at once, unless the officer is already busy with something they chose.
-  useEffect(() => { if (newest) setPicked(newest) }, [newest])
+  // It opens on the application the citizen has in front of them, when that one is waiting here.
+  useEffect(() => { if (came.current) { came.current = false; return } if (newest) setPicked(newest) }, [newest])
   const pick = (id: CaseId) => { setPicked(id); setReading(true); setDone(''); top() }
   const finish = (m: string) => { const i = order.findIndex(c => c.id === open?.id); setPicked(order[i + 1]?.id); setReading(false); setDone(m); top() }
   const step = (n: number) => { const i = order.findIndex(c => c.id === open?.id), to = order[i + n]; if (to) { setPicked(to.id); setTimeout(() => document.querySelector(`[data-queue="${to.id}"]`)?.scrollIntoView({ block: 'nearest' })) } }

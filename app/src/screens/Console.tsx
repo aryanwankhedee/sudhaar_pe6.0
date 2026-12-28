@@ -97,7 +97,7 @@ function IncidentCard({ i }: { i: Incident }) {
         <div><dt>Case</dt><dd>{i.caseRef}{i.viaOperator ? ', reported with an operator' : ''}</dd></div>
         <div><dt>Rule and source shown</dt><dd>{i.ruleId} v{i.ruleVersion}. {i.sourceRef.replace(/\d{4}-\d\d-\d\d/, fmt)}</dd></div>
         <div><dt>Applicant’s reason</dt><dd>{i.reason ?? 'None given'}{i.spent ? '. Already spent money or acted on it' : ''}</dd></div>
-        <div><dt>Target</dt><dd>Fix confirmed within one working day</dd></div>
+        <div><dt>Proposed goal</dt><dd>Fix confirmed within one working day</dd></div>
       </dl>
       {at >= 2 && ['returned', 'sent'].includes(s.cases[i.caseId]?.stage) && <Settle i={i} />}
       {i.settled && <Notice tone="green" title="The applicant has the right next step"><p>It is on application {i.caseRef}.</p></Notice>}
@@ -130,7 +130,7 @@ function Settle({ i }: { i: Incident }) {
       <p>Revenue reviewer: check the file for {i.caseRef}, then choose what has to change.</p>
       {REMEDIES.map(x => <label key={x.action} className="tick"><input type="radio" name={`settle-${i.ref}`} id={`settle-${x.action}`} checked={pick === x.action} onChange={() => setPick(x.action)} />{x.title}</label>)}
       {both && <p className="sms">“{both.en}”</p>}
-      <Btn id="i-settle" disabled={!both} onClick={() => both && go({ t: 'settle', ref: i.ref, text: { text: both.en, reading: both }, direct: { kind: 'document', detail: chosen!.action === 'replace_full_page' ? SAME_FULL : SAME_CLEAR } })}>Send to the applicant</Btn>
+      <Btn id="i-settle" disabled={!both} onClick={() => both && go({ t: 'settle', ref: i.ref, text: { text: both.en, reading: both }, direct: { kind: 'document', ...(chosen!.action === 'replace_full_page' ? { detail: SAME_FULL, same: 'full' } : { detail: SAME_CLEAR, same: 'readable' }) } })}>Send to the applicant</Btn>
     </fieldset>
   )
 }
@@ -157,7 +157,7 @@ function Rules() {
   const names = { income_certificate: 'Income certificate', residence_certificate: 'Residence certificate' }
   return (
     <div className="stack">
-      <p>Dates are checked against {fmt(TODAY)}. An entry changes only through a report or a draft from repeated answers. Both need a passed test and Revenue approval.</p>
+      <p>These are example rules. A live service would need the department’s own. Dates are checked against {fmt(TODAY)}. An entry changes only through a report or a draft from repeated answers. Both need a passed test and Revenue approval.</p>
       <div className="scroll">
         <table>
           <thead><tr><th>Rule</th><th>Applies to</th><th>Permitted correction</th><th>Source</th><th>In force</th><th>Approval</th><th>Status</th></tr></thead>

@@ -10,7 +10,7 @@ export function reply(pick: Pick, detail: L, mr = false): Reply {
   switch (pick) {
     case 'readable': return { text: line({ en: 'Upload a readable copy of the same document.', mr: 'त्याच कागदपत्राची वाचता येईल अशी स्पष्ट प्रत अपलोड करा.' }, mr) }
     case 'full': return { text: line({ en: 'Upload a copy that shows the full page of the same document.', mr: 'त्याच कागदपत्राचे पूर्ण पान दिसेल अशी प्रत अपलोड करा.' }, mr) }
-    case 'signed': return { text: line({ en: 'Sign the self-declaration and upload it again.', mr: 'स्वघोषणापत्रावर सही करा आणि ते पुन्हा अपलोड करा.' }, mr), direct: { kind: 'document', detail: { en: 'Self-declaration, with your signature', mr: 'तुमची सही असलेले स्वघोषणापत्र' } } }
+    case 'signed': return { text: line({ en: 'Sign the self-declaration and upload it again.', mr: 'स्वघोषणापत्रावर सही करा आणि ते पुन्हा अपलोड करा.' }, mr), direct: { kind: 'document', detail: { en: 'Self-declaration, with your signature', mr: 'तुमची सही असलेले स्वघोषणापत्र' }, same: 'signed' } }
     case 'document': return { text: line({ en: `Attach this document: ${en}.`, mr: `हे कागदपत्र जोडा: ${m}.` }, mr), direct: { kind: 'document', detail } }
     case 'entry': return { text: line({ en: `Correct this entry in the form: ${en}.`, mr: `अर्जातील ही नोंद दुरुस्त करा: ${m}.` }, mr), direct: { kind: 'entry', detail } }
     case 'visit': return { text: line({ en: `Visit the tehsil office and bring: ${en}.`, mr: `तहसील कार्यालयात या आणि सोबत आणा: ${m}.` }, mr), direct: { kind: 'visit', detail } }

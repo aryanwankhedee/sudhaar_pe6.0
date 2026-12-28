@@ -4,7 +4,7 @@ import type { Application, CaseId, CheckId, Direct, L, Lang, Outcome } from './e
 import { deskName, directOf, isDocument, isExample } from './engine/cases'
 import { decide } from './engine/pipeline'
 import { TODAY } from './engine/rules'
-import { FAIL_REASON, canAskAgain, isReported, outcomeFor, useStore, useT, type State } from './store'
+import { FAIL_REASON, canAskAgain, confirming, correctionFor, isReported, outcomeFor, useStore, useT, type State } from './store'
 import { AiCard, Btn, Origin, Checklist, Checks, Decision, LangSwitch, ModelInput, Notice, Officer, fmt, ReadIn, ReportButton, ReportReceipt, RuleCard, usePart, useRead } from './ui'
 import { HOW_TO, LOOKS_FINE, PROBLEMS } from './reader/problems'
 import { withFindings } from './reader/compose'
@@ -29,12 +29,12 @@ function Reading({ id, o, inline }: { id: CaseId; o: Extract<Outcome, { kind: 'a
   const { s, do: go } = useStore(), t = useT(), c = s.cases[id], p = PROBLEMS[o.problem], known = o.aiUsed && o.problem !== 'vague' && o.problems.length < 2
   return (
     <>
-      <AiCard title={t('What the remark means', 'शेऱ्याचा अर्थ')}>
+      <AiCard title={o.unread ? t('What the remark says', 'शेऱ्यात काय आहे') : t('What the remark means', 'शेऱ्याचा अर्थ')}>
         {known && <p className="about">{t(`It is about ${p.about.en}.`, `हा शेरा ${p.about.mr} आहे.`)}</p>}
         <p>{o.missing[s.lang]}</p>
       </AiCard>
       {c.stage === 'returned' && inline && <LookOnce id={id} steps={o.steps} />}
-      {c.stage === 'returned' && !inline && (
+      {c.stage === 'returned' && !inline && o.steps.length > 0 && (
         <section className="look-first">
           <h2>{t('Check your papers first', 'आधी तुमची कागदपत्रे तपासा')}</h2>
           <p>{t('Tick anything you find. Your question is rewritten around it, so the officer can answer in one go.', 'जे आढळेल त्यावर खूण करा. त्यानुसार तुमचा प्रश्न बदलेल, म्हणजे अधिकारी एकदाच नेमके उत्तर देऊ शकतील.')}</p>
@@ -273,7 +273,7 @@ export function Question({ id, nav, assisted, once }: { id: CaseId; nav: Nav; as
           <LangSwitch value={lang} onChange={l => { setConfirm(false); setLang(l) }} label={t('Language of the question', 'प्रश्नाची भाषा')} />
         </header>
         <p className="origin">
-          {edited ? <b>{t('Your question.', 'तुमचा प्रश्न.')}</b> : <b>{t('Drafted by AI.', 'AI ने तयार केलेला मसुदा.')}</b>}
+          {edited ? <b>{t('Your question.', 'तुमचा प्रश्न.')}</b> : <b>{now.kind === 'ask' && now.unread ? t('Drafted for you.', 'तुमच्यासाठी तयार केलेला मसुदा.') : t('Drafted by AI.', 'AI ने तयार केलेला मसुदा.')}</b>}
           {' '}{edited ? t('Your own words. Not checked by AI.', 'तुमचे स्वतःचे शब्द. AI ने तपासलेले नाहीत.') : t('Check it and change anything before you send it.', 'पाठवण्यापूर्वी तपासा आणि हवे ते बदला.')}
         </p>
         <Helped><textarea id={`q-${id}`} lang={lang} rows={Math.max(4, text.split('\n').length * 2)} value={text} onChange={e => write(e.target.value)} /></Helped>
@@ -372,11 +372,10 @@ export function FileView({ c }: { c: Application }) {
 /** Correction: the applicant chooses, compares and confirms. */
 export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back: () => void; nav: Nav; assisted?: boolean; /** The officer's words are already on the page. */ bare?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
-  const c = s.cases[id], o = outcomeFor(s, id), direct = directOf(c)
+  const c = s.cases[id], o = outcomeFor(s, id), { asked, guided, keepsDocument, wrongDocument: wrongType } = correctionFor(s, id), key = confirming(s, id)
   const [same, setSame] = useState(false), [matches, setMatches] = useState(false), [looked, setLooked] = useState(false)
-  const asked = !c.usualRoute && (direct?.kind === 'document' || direct?.kind === 'entry') ? direct : undefined
-  const guided = !c.usualRoute && !direct && (o.kind === 'rule' || o.kind === 'explain') && !(o.kind === 'explain' && o.bypassed) && !isReported(s, id, o)
-  useEffect(() => { setSame(false); setMatches(false); setLooked(false) }, [c.replacement, c.file, c.fix])
+  // A tick counts only for what was on the page when it was made.
+  useEffect(() => { setSame(false); setMatches(false); setLooked(false) }, [key])
   if (c.stage === 'resubmitted' || c.stage === 'issued') return <Receipt id={id} />
 
   const officer = c.reply?.text ?? c.remark
@@ -393,8 +392,7 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
     )
   }
   const entry = asked ? asked.kind === 'entry' : !isDocument(c.field)
-  const damage = guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : o.rule.action === 'sign_again' ? 'unsigned' : 'blurred') : 'plain'
-  const wrongType = guided && !c.file && c.replacement === 'other'
+  const damage = asked?.same === 'readable' ? 'blurred' : guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : o.rule.action === 'sign_again' ? 'unsigned' : 'blurred') : 'plain'
   const chosen = entry ? !!c.fix?.entry.trim() && !!c.fix.value.trim() : !!c.file || !!c.replacement
   const samples = isExample(id) && !c.file, photo = !entry && !!c.file?.image
   const setFix = (p: Partial<NonNullable<Application['fix']>>) => go({ t: 'fix', id, fix: { entry: c.fix?.entry ?? asked?.detail[s.lang] ?? '', value: c.fix?.value ?? '', ...p } })
@@ -441,14 +439,15 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
 
       {photo && <PhotoCheck key={c.file!.url} c={c} done={setLooked} />}
       {wrongType && (
-        <Notice tone="rose" title={t('This instruction keeps the same proof type', 'या सूचनेत पुराव्याचा प्रकार तोच ठेवायचा आहे')}>
-          <p>{t('You chose a document filed under a different type. Choose the same proof, or ask the officer if a different document is needed.', 'तुम्ही वेगळ्या प्रकारचे कागदपत्र निवडले आहे. आधीचाच पुरावा निवडा किंवा वेगळे कागदपत्र हवे का ते अधिकाऱ्याला विचारा.')}</p>
+        <Notice tone="rose" title={t('The officer asked for the same document', 'अधिकाऱ्याने तेच कागदपत्र मागितले आहे')}>
+          <p>{t('Choose the same one again, or ask the officer.', 'तेच कागदपत्र पुन्हा निवडा किंवा अधिकाऱ्याला विचारा.')}</p>
+          {canAskAgain(s, id) && <Btn kind="link" onClick={nav.ask}>{t('Ask the officer', 'अधिकाऱ्याला विचारा')}</Btn>}
         </Notice>
       )}
       {chosen && !wrongType && (!photo || looked) && (
         <section className="confirm">
           <h2>{assisted ? t('Applicant: check before you confirm', 'अर्जदार: खात्री करण्यापूर्वी तपासा') : t('Check before you confirm', 'खात्री करण्यापूर्वी तपासा')}</h2>
-          {!entry && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{guided ? t('This is the same document as before.', 'हे आधीचेच कागदपत्र आहे.') : t('This is the right document.', 'हे योग्य कागदपत्र आहे.')} {!photo && t('All four corners show and every line can be read.', 'चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
+          {!entry && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{keepsDocument ? t('This is the same document as before.', 'हे आधीचेच कागदपत्र आहे.') : t('This is the right document.', 'हे योग्य कागदपत्र आहे.')} {!photo && t('All four corners show and every line can be read.', 'चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
           <label className="tick"><input type="checkbox" id={`match-${id}`} checked={matches} onChange={e => setMatches(e.target.checked)} />{c.reply ? t('I have checked that this correction matches the officer’s response.', 'ही दुरुस्ती अधिकाऱ्याच्या उत्तराशी जुळते हे मी तपासले आहे.') : t('I have checked that this correction matches the officer’s remark.', 'ही दुरुस्ती अधिकाऱ्याच्या शेऱ्याशी जुळते हे मी तपासले आहे.')}</label>
           <p className="fine">{t('Nothing has been uploaded or sent yet.', 'अजून काहीही अपलोड केलेले किंवा पाठवलेले नाही.')}</p>
           <div className="actions">

@@ -2,6 +2,7 @@ import type { AssistLayer, AssistResult, Field, L, OfficerText, Outcome, Rule, S
 import { questionFor, redact, readerAssist } from './assist'
 import { PROBLEMS } from '../reader/problems'
 import { papersIn } from '../reader/compose'
+import { plainAsk, scopeOf } from '../reader/scope'
 import { covers, live } from './rules'
 import { introduced, norm, phrase, unsupported, validate } from './validate'
 
@@ -73,7 +74,14 @@ export function decide(i: DecideInput): Outcome {
     return { kind: 'withheld', aiUsed: false, rule: known[0], checks: v.checks, failed: v.failed }
   }
 
-  const a = safely(() => (i.assist ?? readerAssist).interpret({ remark, field: i.field, rules }))
+  // What is said to be in order, or must not be done, is never explained as a fault.
+  const scope = i.assist ? { kind: 'plain' as const } : scopeOf(remark, i.field)
+  if (scope.kind === 'unclear' || scope.kind === 'elsewhere') {
+    const { missing, draft } = plainAsk(scope)
+    return { kind: 'ask', unread: true, aiUsed: false, missing, draft, lines: [{ q: draft }], steps: [], problem: 'vague', problems: ['vague'], sure: 0 }
+  }
+  // Checks below still see the whole remark, so a rule can only be shown when every word of it fits.
+  const a = safely(() => (i.assist ?? readerAssist).interpret({ remark: scope.kind === 'part' ? scope.text : remark, field: i.field, rules }))
   if (!a) return { kind: 'withheld', aiUsed: true, checks: [{ id: 'answer', pass: false }], failed: ['answer'] }
   // “Pay slip” and “the salary slip” are the same paper, so the names used in the draft count as the officer’s own.
   const draftIsSafe = introduced([a.draftQuestion, ...(a.missing ? [a.missing] : [])], [i.officer.text, ...papersIn(remark).flatMap(p => [p.en, p.mr])].join(' ')).length === 0

@@ -82,7 +82,7 @@ export interface ValidationResult { ok: boolean; checks: Check[]; failed: CheckI
 export type Outcome =
   | { kind: 'rule'; aiUsed: false; rule: Rule; checks: Check[] }
   | { kind: 'explain'; aiUsed: true; rule: Rule; checks: Check[]; quotes: string[]; explanation: L; bypassed: boolean }
-  | { kind: 'ask'; aiUsed: boolean; missing: L; draft: L; lines: Line[]; steps: Step[]; problem: ProblemId; problems: ProblemId[]; sure: number }
+  | { kind: 'ask'; /** Its meaning was not certain, or it is about another part, so nothing is explained. */ unread?: true; aiUsed: boolean; missing: L; draft: L; lines: Line[]; steps: Step[]; problem: ProblemId; problems: ProblemId[]; sure: number }
   | { kind: 'withheld'; aiUsed: boolean; rule?: Rule; checks: Check[]; failed: CheckId[] }
 
 export type CaseId = string
@@ -92,7 +92,7 @@ export type FailureType = 'expiry' | 'source' | 'service' | 'field' | 'status'
 export type Desk = 0 | 1 | 2
 
 /** An answer the officer picked from the reply form, so the applicant's next step needs no interpretation. */
-export interface Direct { kind: 'document' | 'entry' | 'visit' | 'wait'; detail: L }
+export interface Direct { kind: 'document' | 'entry' | 'visit' | 'wait'; detail: L; /** Set when the office asked for the same document again. A different one is then refused. */ same?: 'full' | 'readable' | 'signed' }
 
 /** Kept on this device only. The url is a local object URL and is never sent anywhere. */
 export interface LocalFile { name: string; size: number; image: boolean; url: string }

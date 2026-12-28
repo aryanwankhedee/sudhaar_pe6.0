@@ -4,6 +4,7 @@ import { redact } from '../engine/assist'
 import { PROBLEMS } from '../reader/problems'
 import { WRITTEN } from '../reader/compose'
 import { SURE, readRemark } from '../reader/read'
+import { scopeOf } from '../reader/scope'
 import { JOIN, SKIP, WORDS, type Word } from './words'
 import { pairs } from './pairs'
 
@@ -216,7 +217,7 @@ function work(text: string, to: Lang): Reading {
   }
   if (out.some(r => r.how === 'none')) {
     const about = readRemark(redact(text)), p = PROBLEMS[about.problem]
-    return about.sure >= SURE && about.problem !== 'vague' ? { text: to === 'en' ? `This seems to be about ${p.about.en}.` : `हे ${p.about.mr} आहे असे दिसते.`, how: 'subject' } : { text: '', how: 'none' }
+    return scopeOf(text, 'form_entry').kind === 'plain' && about.sure >= SURE && about.problem !== 'vague' ? { text: to === 'en' ? `This seems to be about ${p.about.en}.` : `हे ${p.about.mr} आहे असे दिसते.`, how: 'subject' } : { text: '', how: 'none' }
   }
   return { text: out.map(r => r.text).join(' '), how: out.every(r => r.how === 'written') ? 'written' : 'words' }
 }

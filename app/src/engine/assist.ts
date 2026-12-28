@@ -1,5 +1,6 @@
 import type { ActionId, AssistLayer, AssistResult, Field, L, Rule } from './types'
 import { compose, withFindings } from '../reader/compose'
+import { removeNames } from './redact-names'
 import { norm } from './validate'
 
 /**
@@ -9,16 +10,16 @@ import { norm } from './validate'
  */
 
 const DEV = '०१२३४५६७८९'
-/** Removes amounts, long numbers, references, contact details and titled names before Layer A runs. */
+/** Removes amounts, long numbers, references, contact details and names before Layer A runs. */
 export function redact(text: string): string {
-  return text
+  return removeNames(text
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[removed]')
     .replace(/(₹|rs\.?|रु\.?)\s*[\d०-९][\d०-९,./-]*/gi, '[removed]')
     .replace(/\b[A-Z]{2,}(?:-[A-Z0-9]+)*-\d+\b/g, '[removed]')
     // A financial year such as 2025-26 is not personal, and the question may need it.
     .replace(new RegExp(`[\\d${DEV}][\\d${DEV}\\s-]{4,}[\\d${DEV}]`, 'g'), x => /^20\d\d-(20)?\d\d$/.test(x) ? x : '[removed]')
     .replace(/\b(?:Shri|SHRI|Smt|SMT|Mr|MR|Mrs|MRS|Ms|MS|Dr|DR)\.?\s+[A-Z][A-Za-z]+(\s+[A-Z][A-Za-z]+)?/g, '[removed]')
-    .replace(/(श्रीमती|श्री)\.?\s+\S+(\s+\S+)?/g, '[removed]')
+    .replace(/(श्रीमती|श्री)\.?\s+\S+(\s+\S+)?/g, '[removed]'))
 }
 
 export const DECK_QUESTION: L = {
