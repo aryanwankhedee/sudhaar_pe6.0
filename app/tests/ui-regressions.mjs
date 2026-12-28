@@ -77,8 +77,8 @@ await Promise.all([
     for (const x of ['#fix-ask', '#i-correct', '#i-retest', '#i-approve', '#i-see']) await h.id(x); const t = await h.text(); ok(t.includes('withdrawn') && t.includes('finished') && !t.includes('stamp paper'), 'outcome')
   }),
   test('Nothing is resubmitted without the two ticks and the confirm button', async h => {
-    await h.open('unclear'); await h.id('#to-ask'); await h.ask(); await h.reply('unclear', 'full'); await h.open('unclear'); await h.id('#to-correct'); await h.id('#pick-full'); ok(await h.p.$eval('#resubmit', e => e.disabled), 'enabled early'); ok(!(await h.text()).includes('RCPT'), 'receipt early')
-    await h.id('[id^=same-]'); ok(await h.p.$eval('#resubmit', e => e.disabled), 'one tick'); await h.id('[id^=match-]'); await h.id('#resubmit'); ok((await h.text()).includes('RCPT'), 'no receipt')
+    await h.open('unclear'); await h.id('#to-ask'); await h.ask(); await h.reply('unclear', 'full'); await h.open('unclear'); await h.id('#to-correct'); await h.id('#pick-full'); await h.id('#resubmit'); ok((await h.text()).includes('Tick each marked box'), 'silent when a box is open'); ok(!(await h.text()).includes('RCPT'), 'receipt early')
+    await h.id('[id^=same-]'); await h.id('#resubmit'); ok(!(await h.text()).includes('RCPT'), 'receipt after one tick'); await h.id('[id^=match-]'); await h.id('#resubmit'); ok((await h.text()).includes('RCPT'), 'no receipt')
   }),
   test('An own application has no example pages, and the office sees a vague reply flagged', async h => {
     await h.add('T-9', 'Page is blurred.'); await h.id('#to-correct'); ok(!(await h.has('#pick-full')), 'example page offered'); ok(await h.has('#choose-file'), 'no file button')

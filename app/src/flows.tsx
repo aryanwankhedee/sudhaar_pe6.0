@@ -373,9 +373,9 @@ export function FileView({ c }: { c: Application }) {
 export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back: () => void; nav: Nav; assisted?: boolean; /** The officer's words are already on the page. */ bare?: boolean }) {
   const { s, do: go } = useStore(), t = useT()
   const c = s.cases[id], o = outcomeFor(s, id), { asked, guided, keepsDocument, wrongDocument: wrongType } = correctionFor(s, id), key = confirming(s, id)
-  const [same, setSame] = useState(false), [matches, setMatches] = useState(false), [looked, setLooked] = useState(false)
+  const [same, setSame] = useState(false), [matches, setMatches] = useState(false), [looked, setLooked] = useState(false), [tried, setTried] = useState(false)
   // A tick counts only for what was on the page when it was made.
-  useEffect(() => { setSame(false); setMatches(false); setLooked(false) }, [key])
+  useEffect(() => { setSame(false); setMatches(false); setLooked(false); setTried(false) }, [key])
   if (c.stage === 'resubmitted' || c.stage === 'issued') return <Receipt id={id} />
 
   const officer = c.reply?.text ?? c.remark
@@ -395,6 +395,9 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
   const damage = asked?.same === 'readable' ? 'blurred' : guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : o.rule.action === 'sign_again' ? 'unsigned' : 'blurred') : 'plain'
   const chosen = entry ? !!c.fix?.entry.trim() && !!c.fix.value.trim() : !!c.file || !!c.replacement
   const samples = isExample(id) && !c.file, photo = !entry && !!c.file?.image
+  // The button always answers: it sends, or it shows which box is still open.
+  const missing = !entry && !same ? `same-${id}` : !matches ? `match-${id}` : undefined, left = tried && !!missing
+  const confirm = () => { if (!missing) return go({ t: 'resubmit', id }); setTried(true); document.getElementById(missing)?.focus() }
   const setFix = (p: Partial<NonNullable<Application['fix']>>) => go({ t: 'fix', id, fix: { entry: c.fix?.entry ?? asked?.detail[s.lang] ?? '', value: c.fix?.value ?? '', ...p } })
   return (
     <div className="stack">
@@ -447,11 +450,12 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
       {chosen && !wrongType && (!photo || looked) && (
         <section className="confirm">
           <h2>{assisted ? t('Applicant: check before you confirm', 'अर्जदार: खात्री करण्यापूर्वी तपासा') : t('Check before you confirm', 'खात्री करण्यापूर्वी तपासा')}</h2>
-          {!entry && <label className="tick"><input type="checkbox" id={`same-${id}`} checked={same} onChange={e => setSame(e.target.checked)} />{keepsDocument ? t('This is the same document as before.', 'हे आधीचेच कागदपत्र आहे.') : t('This is the right document.', 'हे योग्य कागदपत्र आहे.')} {!photo && t('All four corners show and every line can be read.', 'चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
-          <label className="tick"><input type="checkbox" id={`match-${id}`} checked={matches} onChange={e => setMatches(e.target.checked)} />{c.reply ? t('I have checked that this correction matches the officer’s response.', 'ही दुरुस्ती अधिकाऱ्याच्या उत्तराशी जुळते हे मी तपासले आहे.') : t('I have checked that this correction matches the officer’s remark.', 'ही दुरुस्ती अधिकाऱ्याच्या शेऱ्याशी जुळते हे मी तपासले आहे.')}</label>
+          {!entry && <label className={`tick ${tried && !same ? 'bad' : ''}`}><input type="checkbox" id={`same-${id}`} aria-invalid={tried && !same} aria-describedby={tried && !same ? 'tick-both' : undefined} checked={same} onChange={e => setSame(e.target.checked)} />{keepsDocument ? t('This is the same document as before.', 'हे आधीचेच कागदपत्र आहे.') : t('This is the right document.', 'हे योग्य कागदपत्र आहे.')} {!photo && t('All four corners show and every line can be read.', 'चारही कोपरे दिसतात आणि प्रत्येक ओळ वाचता येते.')}</label>}
+          <label className={`tick ${tried && !matches ? 'bad' : ''}`}><input type="checkbox" id={`match-${id}`} aria-invalid={tried && !matches} aria-describedby={tried && !matches ? 'tick-both' : undefined} checked={matches} onChange={e => setMatches(e.target.checked)} />{c.reply ? t('I have checked that this correction matches the officer’s response.', 'ही दुरुस्ती अधिकाऱ्याच्या उत्तराशी जुळते हे मी तपासले आहे.') : t('I have checked that this correction matches the officer’s remark.', 'ही दुरुस्ती अधिकाऱ्याच्या शेऱ्याशी जुळते हे मी तपासले आहे.')}</label>
           <p className="fine">{t('Nothing has been uploaded or sent yet.', 'अजून काहीही अपलोड केलेले किंवा पाठवलेले नाही.')}</p>
+          {left && <p className="error" id="tick-both" role="alert">{t('Tick each marked box, then press again.', 'खूण केलेल्या प्रत्येक चौकटीवर टिक करा आणि पुन्हा दाबा.')}</p>}
           <div className="actions">
-            <Btn id="resubmit" disabled={!matches || (!entry && !same)} onClick={() => go({ t: 'resubmit', id })}>{t('Confirm and resubmit my application', 'खात्री करून माझा अर्ज पुन्हा सादर करा')}</Btn>
+            <Btn id="resubmit" onClick={confirm}>{t('Confirm and resubmit my application', 'खात्री करून माझा अर्ज पुन्हा सादर करा')}</Btn>
             <Btn kind="plain" onClick={back}>{t('Not now', 'आत्ता नको')}</Btn>
           </div>
         </section>

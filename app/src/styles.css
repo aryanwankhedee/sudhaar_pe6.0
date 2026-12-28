@@ -332,3 +332,5 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
 .wording .origin { font-size: 16.5px }
 
 @container app (max-width: 640px) { .wrap.marked > .sudhaar-logo { position: static; margin-bottom: 10px } }
+
+.tick.bad { color: var(--red) } .tick.bad input { outline: 2px solid var(--red); outline-offset: 1px }

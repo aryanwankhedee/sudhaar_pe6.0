@@ -67,7 +67,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   // 6. IC-104 as it opens: one press to the file, one press to send, no number typed. The officer asks for a full page.
   await click('.foot-links #reset').catch(() => {}); await role('home'); await click('[data-view=unclear]'); await click('#seems-fine'); await has('My copy looks clear to me.') ; await shot('20-ic104'); await click('#send-question'); await shot('21-ic104-sent')
   await role('office'); await click('#r-full'); await wait(200); await shot('22-ic104-office'); await click('#send-reply'); await role('home'); await nav('mine'); await click('[data-case=unclear]'); await shot('23-ic104-reply')
-  const correct = async n => { await click('#to-correct'); await click('#pick-full'); await click('[id^=same-]'); await click('[id^=match-]'); await shot(n); await click('#resubmit'); await has('This is not an approval') }
+  const correct = async n => { await click('#to-correct'); await click('#pick-full'); await click('#resubmit'); await has('Tick each marked box'); await click('[id^=same-]'); await click('[id^=match-]'); await shot(n); await click('#resubmit'); await has('This is not an approval') }
   await correct('24-ic104-correct'); await shot('25-ic104-receipt')
 
   // 7. IC-105: wrong advice is reported, switched off, and the applicant finishes with the reviewer's reply.
