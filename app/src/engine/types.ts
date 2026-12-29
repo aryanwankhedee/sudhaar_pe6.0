@@ -92,7 +92,7 @@ export type FailureType = 'expiry' | 'source' | 'service' | 'field' | 'status'
 export type Desk = 0 | 1 | 2
 
 /** An answer the officer picked from the reply form, so the applicant's next step needs no interpretation. */
-export interface Direct { kind: 'document' | 'entry' | 'visit' | 'wait'; detail: L; /** Set when the office asked for the same document again. A different one is then refused. */ same?: 'full' | 'readable' | 'signed' }
+export interface Direct { kind: 'document' | 'entry' | 'visit' | 'wait'; detail: L; /** Set when the office asked for the same document again. A different one is then refused. */ same?: 'full' | 'readable' | 'signed'; /** The officer wrote it out in full. The detail is their own words, not the name of a paper or an entry. */ own?: true }
 
 /** Kept on this device only. The url is a local object URL and is never sent anywhere. */
 export interface LocalFile { name: string; size: number; image: boolean; url: string }

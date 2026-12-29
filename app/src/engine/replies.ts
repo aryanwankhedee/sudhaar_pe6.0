@@ -1,4 +1,6 @@
 import type { ActionId, Direct, Field, L, OfficerText } from './types'
+import { clarity, isClear } from './clarity'
+import { scopeOf } from '../reader/scope'
 
 /** The lines an officer can pick instead of writing a remark. Each one leaves the applicant a single next step. */
 export type Pick = 'readable' | 'full' | 'signed' | 'document' | 'entry' | 'visit' | 'wait'
@@ -26,3 +28,19 @@ export const REUSABLE: { action: ActionId; title: string; answer: L; instruction
   { action: 'replace_full_page', title: 'Page cut off', answer: reply('full', { en: '', mr: '' }).text.reading, instruction: { en: 'Upload a copy that shows the full page of the same document.', mr: 'त्याच कागदपत्राचे पूर्ण पान दिसेल अशी प्रत अपलोड करा.' } },
   { action: 'sign_again', title: 'Signature missing', answer: reply('signed', { en: '', mr: '' }).text.reading, instruction: { en: 'Sign the self-declaration and upload it again.', mr: 'स्वघोषणापत्रावर सही करा आणि ते पुन्हा अपलोड करा.' } },
 ]
+
+const WAIT = /do(?:es)? not need to do anything|nothing to do|काहीही करायचे नाही|काहीही करू नका/iu
+const VISIT = /\bvisit\b|\bbring\b|\bcome to\b|कार्यालयात\s+(?:या|येऊन)|सोबत\s+(?:आणा|घेऊन)/iu
+const ENTRY = /in the form|\bentry\b|अर्जातील|नोंद/iu
+const FILE = /upload|attach|\bsend\b|\bcopy\b|\bscan\b|अपलोड|जोडा|पाठवा|प्रत/iu
+const SAME = /\bsame (?:document|page|proof|paper|file|certificate|bill|slip|declaration)\b|त्याच|तेच/iu
+/**
+ * An officer who writes which paper, what is wrong and what to do has already given the exact correction, even when no
+ * approved instruction covers it. The applicant is shown those words and may act on them, so nobody has to ask twice.
+ * Words that contradict themselves or are about another part of the application are never taken this way.
+ */
+export function fromWords(text: string, field: Field, said: L): Direct | undefined {
+  if (!isClear(clarity(text)) || !['plain', 'part'].includes(scopeOf(text, field).kind)) return undefined
+  const kind = WAIT.test(text) ? 'wait' : VISIT.test(text) ? 'visit' : field === 'form_entry' || (ENTRY.test(text) && !FILE.test(text)) ? 'entry' : 'document'
+  return { kind, detail: said, own: true, ...(kind === 'document' && SAME.test(text) && { same: 'full' as const }) }
+}

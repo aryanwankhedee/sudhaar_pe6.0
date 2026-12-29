@@ -58,7 +58,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await has('Application TEST-0001'); await has('a date on the document'); await has('My document was issued in an earlier year.'); await shot('08-unclear')
   await click('#to-slip'); await has('issued in an earlier year'); await shot('09-slip'); await open('TEST-0001')
   await click('#to-ask'); await shot('10-question'); await click('#send-question'); await click('#confirm-send'); await shot('11-waiting')
-  await queue('TEST-0001'); await shot('12-office-question'); await click('#r-own'); await type('#r-words', 'Give proper proof'); await p.waitForSelector('#vague'); await shot('13-office-vague')
+  await queue('TEST-0001'); await shot('12-office-question'); await click('#r-own'); await type('#r-words', 'Give proper proof'); await p.waitForSelector('#almost'); await shot('13-office-vague')
   await click('#r-document'); await type('#r-detail', 'Form 16 for 2025-26'); await p.waitForSelector('#clear'); await shot('14-office-clear'); await click('#send-reply'); await shot('15-office-sent')
   await open('TEST-0001'); await has('Form 16 for 2025-26'); await shot('16-exact-answer')
   await click('#to-correct'); await shot('17-attach'); await attach(); await shot('18-photo-look'); await click('#look-yes'); await click('#look-no'); await click('#look-yes'); await click('#look-yes'); await click('#look-no'); await has('Take the photo again'); if (await p.$('#resubmit')) errs.push('could confirm a photo the applicant rejected'); await shot('19-photo-again')

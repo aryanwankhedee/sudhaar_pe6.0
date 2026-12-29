@@ -222,6 +222,7 @@ export function nextStep(c: Application, o: Outcome | undefined, t: (en: string,
   if (c.stage === 'sent') return { title: t('Wait for the office to reply', 'कार्यालयाच्या उत्तराची वाट पाहा'), more: t(`Your question is with the ${deskName(c).en}. You do not need to visit to check.`, `तुमचा प्रश्न पाठवला आहे: ${deskName(c).mr}. चौकशीसाठी जाण्याची गरज नाही.`) }
   if (c.stage === 'resubmitted' && !c.returns) return { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: t(`Your application is with the ${deskName(c).en}.`, `तुमचा अर्ज तपासणीसाठी गेला आहे: ${deskName(c).mr}.`) }
   if (c.stage === 'resubmitted') return { title: t('Nothing to do now', 'आता काहीही करायचे नाही'), more: t(`Your corrected application is with the ${deskName(c).en}.`, `दुरुस्त केलेला अर्ज तपासणीसाठी गेला आहे: ${deskName(c).mr}.`) }
+  if (direct?.own) return { title: t('Do what the officer asked', 'अधिकाऱ्याने सांगितल्याप्रमाणे करा') }
   if (direct) return {
     document: { title: t(`Attach: ${direct.detail.en}`, `जोडा: ${direct.detail.mr}`) },
     entry: { title: t('Correct one entry in the form', 'अर्जातील एक नोंद दुरुस्त करा'), more: said(direct.detail) },

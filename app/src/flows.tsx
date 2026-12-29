@@ -154,7 +154,10 @@ export function Guidance({ id, nav, assisted, inline }: { id: CaseId; nav: Nav; 
 /** The office picked an exact correction, so there is nothing to interpret and no AI is involved. */
 function Instructed({ c, direct, nav }: { c: Application; direct: Direct; nav: Nav }) {
   const { s } = useStore(), t = useT(), detail = direct.detail[s.lang]
-  const title = {
+  const title = direct.own ? {
+    document: t('Send the corrected document', 'दुरुस्त केलेले कागदपत्र पाठवा'), entry: t('Correct the entry in the form', 'अर्जातील नोंद दुरुस्त करा'),
+    visit: t('Visit the tehsil office once', 'एकदा तहसील कार्यालयात जा'), wait: t('You do not need to do anything now', 'तुम्हाला आता काहीही करायचे नाही'),
+  }[direct.kind] : {
     document: t(`Attach this document: ${detail}`, `हे कागदपत्र जोडा: ${detail}`), entry: t(`Correct this entry: ${detail}`, `ही नोंद दुरुस्त करा: ${detail}`),
     visit: t(`Visit the office and bring: ${detail}`, `कार्यालयात या आणि सोबत आणा: ${detail}`), wait: t('You do not need to do anything now', 'तुम्हाला आता काहीही करायचे नाही'),
   }[direct.kind]
@@ -162,7 +165,7 @@ function Instructed({ c, direct, nav }: { c: Application; direct: Direct; nav: N
     document: t('Choose the file and check it yourself. Nothing is sent until you confirm.', 'फाइल निवडा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.'),
     entry: t('Write the corrected entry and check it yourself. Nothing is sent until you confirm.', 'दुरुस्त नोंद लिहा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.'),
     visit: t('Take your application number and this message with you. The office will update the application after your visit.', 'अर्ज क्रमांक आणि हा संदेश सोबत ठेवा. तुम्ही येऊन गेल्यावर कार्यालय अर्जात नोंद करेल.'),
-    wait: `${detail} ${t('The application stays with the office. Any change will show here.', 'अर्ज कार्यालयाकडेच आहे. काही बदल झाल्यास इथे दिसेल.')}`,
+    wait: `${direct.own ? '' : `${detail} `}${t('The application stays with the office. Any change will show here.', 'अर्ज कार्यालयाकडेच आहे. काही बदल झाल्यास इथे दिसेल.')}`,
   }[direct.kind]
   return (
     <div className="stack">
@@ -170,7 +173,7 @@ function Instructed({ c, direct, nav }: { c: Application; direct: Direct; nav: N
         <h2>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</h2>
         <p className="instruction">{title}</p>
         <p>{more}</p>
-        <p className="fine">{t(`Chosen by the ${deskName(c).en}. AI was not used.`, `${deskName(c).mr} येथून दिलेली सूचना. AI वापरलेले नाही.`)}</p>
+        <p className="fine">{t(`${direct.own ? 'Written' : 'Chosen'} by the ${deskName(c).en}. AI was not used.`, `${deskName(c).mr} येथून दिलेली सूचना. AI वापरलेले नाही.`)}</p>
       </section>
       <div className="actions">
         {(direct.kind === 'document' || direct.kind === 'entry') && <Btn id="to-correct" onClick={nav.correct}>{direct.kind === 'entry' ? t('Correct the entry', 'नोंद दुरुस्त करा') : t('Attach the document', 'कागदपत्र जोडा')}</Btn>}
@@ -391,6 +394,7 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
       </div>
     )
   }
+  const named = asked && !asked.own ? asked.detail[s.lang] : ''
   const entry = asked ? asked.kind === 'entry' : !isDocument(c.field)
   const damage = asked?.same === 'readable' ? 'blurred' : guided && (o.kind === 'rule' || o.kind === 'explain') ? (o.rule.action === 'replace_full_page' ? 'cut' : o.rule.action === 'sign_again' ? 'unsigned' : 'blurred') : 'plain'
   const chosen = entry ? !!c.fix?.entry.trim() && !!c.fix.value.trim() : !!c.file || !!c.replacement
@@ -398,19 +402,19 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
   // The button always answers: it sends, or it shows which box is still open.
   const missing = !entry && !same ? `same-${id}` : !matches ? `match-${id}` : undefined, left = tried && !!missing
   const confirm = () => { if (!missing) return go({ t: 'resubmit', id }); setTried(true); document.getElementById(missing)?.focus() }
-  const setFix = (p: Partial<NonNullable<Application['fix']>>) => go({ t: 'fix', id, fix: { entry: c.fix?.entry ?? asked?.detail[s.lang] ?? '', value: c.fix?.value ?? '', ...p } })
+  const setFix = (p: Partial<NonNullable<Application['fix']>>) => go({ t: 'fix', id, fix: { entry: c.fix?.entry ?? named, value: c.fix?.value ?? '', ...p } })
   return (
     <div className="stack">
       {words}
       {guided && (o.kind === 'rule' || o.kind === 'explain')
         ? <p className="follow"><small>{t('Approved instruction', 'मंजूर सूचना')}</small> {o.rule.instruction[s.lang]} <small>{o.rule.id} v{o.rule.version}</small></p>
-        : asked ? <p className="follow"><small>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</small> {entry ? t('Correct this entry', 'ही नोंद दुरुस्त करा') : t('Attach this document', 'हे कागदपत्र जोडा')}: {asked.detail[s.lang]}</p>
+        : asked ? <p className="follow"><small>{t('What the office asked you to do', 'कार्यालयाने काय करायला सांगितले आहे')}</small> {asked.own ? <>“{asked.detail[s.lang]}”</> : <>{entry ? t('Correct this entry', 'ही नोंद दुरुस्त करा') : t('Attach this document', 'हे कागदपत्र जोडा')}: {asked.detail[s.lang]}</>}</p>
         : <Notice tone="amber" title={t('Usual correction process', 'नेहमीची दुरुस्ती प्रक्रिया')}><p>{t('Sudhaar is not suggesting a correction. Use the officer’s remark to decide what to change.', 'सुधार कोणतीही दुरुस्ती सुचवत नाही. काय बदलायचे ते अधिकाऱ्याच्या शेऱ्यावरून ठरवा.')}</p></Notice>}
 
       {entry ? (
         <div className="fix">
           <label htmlFor="fix-entry">{t('Entry to correct', 'दुरुस्त करायची नोंद')}</label>
-          <input id="fix-entry" value={c.fix?.entry ?? asked?.detail[s.lang] ?? ''} maxLength={80} onChange={e => setFix({ entry: e.target.value })} />
+          <input id="fix-entry" value={c.fix?.entry ?? named} maxLength={80} onChange={e => setFix({ entry: e.target.value })} />
           <label htmlFor="fix-value">{t('What it should say', 'तिथे काय असायला हवे')}</label>
           <input id="fix-value" value={c.fix?.value ?? ''} maxLength={120} onChange={e => setFix({ value: e.target.value })} />
           <p className="fine">{t('Write it exactly as it appears on your document.', 'तुमच्या कागदपत्रावर आहे तसेच लिहा.')}</p>

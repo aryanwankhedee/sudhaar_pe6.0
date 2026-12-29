@@ -63,7 +63,8 @@ await Promise.all([
   test('Seva Kendra: a withheld reply gives its reason and is logged', async h => {
     await h.kendra('unclear'); await h.ask(); await h.id('#to-alert'); await h.id('#sms-yes'); await h.id('#clear-session')
     await h.add('T-31', 'Bottom edge cut off. Send the full page.'); await h.btn('This looks wrong'); await h.go('console'); await h.id('#tab-incidents'); await h.id('#i-review'); await h.id('#i-disable')
-    await h.reply('unclear'); await h.kendra('unclear'); ok((await h.text()).includes('Staff have switched this instruction off'), 'no reason')
+    await h.go('office'); await h.id('[data-queue=unclear]'); await h.id('#r-own'); await h.p.type('#r-words', 'The bottom of the page is cut off. Upload a full copy of the same page.'); ok((await h.text()).includes('This instruction is on hold'), 'office not told')
+    await h.id('#r-visit'); await h.reply('unclear'); await h.kendra('unclear'); ok((await h.text()).includes('Staff have switched this instruction off'), 'no reason')
     await h.btn('Contact the reviewing'); await h.p.type('.editor textarea', 'Again'); await h.ask(); ok(await h.has('#to-alert'), 'no way on to the alert')
     await h.go('console'); await h.id('#tab-checks'); ok((await h.text()).includes('IC-103'), 'not logged')
   }),
@@ -84,6 +85,14 @@ await Promise.all([
     await h.add('T-9', 'Page is blurred.'); await h.id('#to-correct'); ok(!(await h.has('#pick-full')), 'example page offered'); ok(await h.has('#choose-file'), 'no file button')
     await h.add('T-10', 'Not proper'); await h.id('#to-ask'); await h.ask(); await h.go('office'); await h.id('[data-queue=own-2]'); await h.id('#r-own'); await h.p.type('#r-words', 'Do the needful'); ok(await h.has('#vague'), 'not flagged')
     await h.p.$eval('#r-words', e => e.select()); await h.p.type('#r-words', 'Page is cut off. Send the full page.'); ok(await h.has('#clear') && !(await h.has('#vague')), 'clear reply flagged')
+  }),
+  test('An officer’s own words: part of the way says what is missing, complete words let the applicant act', async h => {
+    const write = async v => { await h.p.$eval('#r-words', e => e.select()); await h.p.type('#r-words', v); await wait() }
+    await h.add('T-11', 'Not proper'); await h.id('#to-ask'); await h.ask(); await h.go('office'); await h.id('[data-queue=own-1]'); await h.id('#r-own')
+    await write('The salary slip'); ok(await h.has('#almost') && !(await h.has('#vague')), 'one of three'); ok((await h.text()).includes('what is wrong with it and what they should do'), 'missing parts not named')
+    await write('The salary slip is older than six months.'); ok((await h.text()).includes('Add what they should do.'), 'two of three')
+    await write('The salary slip is older than six months. Upload the slip for last month.'); ok(await h.has('#clear') && !(await h.has('#vague')) && !(await h.has('#almost')), 'complete words flagged')
+    await h.id('#send-reply'); await h.open('own-1'); ok((await h.text()).includes('Do what the officer asked'), 'applicant told to ask again'); await h.id('#to-correct'); ok(await h.has('#choose-file'), 'cannot attach')
   }),
   test('Typed text is shown as text, never as markup', async h => {
     await h.add('<img src=x onerror=1>', '<b id="boom">x</b> not clear'); ok(!(await h.has('#boom')) && (await h.text()).includes('<b id="boom">'), 'markup')
