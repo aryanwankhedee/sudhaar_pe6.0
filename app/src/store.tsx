@@ -32,6 +32,8 @@ export interface View {
   scenario: CaseId | null
   /** The service page the applicant has open. */
   service?: string
+  /** The application just submitted from this screen, until the applicant has seen the confirmation. */
+  sentNow?: CaseId
   /** Where the citizen was when the view changed to staff, so coming back does not start again. */
   left?: Pick<View, 'route' | 'scenario'>
   session: Session
@@ -70,6 +72,8 @@ export type Action =
   | { t: 'open'; route: Route; at: string }
   /** Back to the citizen's own page, where they left it. */
   | { t: 'citizen' }
+  /** The confirmation has been read. */
+  | { t: 'seen' }
   | { t: 'scenario'; id: CaseId } | { t: 'examples'; on: boolean }
   | { t: 'add'; form: NewCase; via: Application['via'] } | { t: 'details'; id: CaseId; patch: Partial<Pick<Application, 'applied' | 'returned' | 'needBy' | 'needFor' | 'attached' | 'desk'>> }
   | { t: 'seems'; id: CaseId; as: 'found' | 'fine' | 'unsure' }
@@ -185,7 +189,7 @@ const archive = (c: Application): Partial<Application> =>
 /** Anything chosen or typed but not sent. */
 const CLEAR = { draft: {}, found: undefined, replacement: undefined, file: undefined, fix: undefined, usualRoute: false } as const
 
-const viewOf = ({ lang, route, scenario, service, left, session, readIn }: View): View => ({ lang, route, scenario, service, left, session, readIn })
+const viewOf = ({ lang, route, scenario, service, sentNow, left, session, readIn }: View): View => ({ lang, route, scenario, service, sentNow, left, session, readIn })
 /** Steps of the office that can be taken back. */
 const OFFICE_STEPS = ['answer', 'accept', 'sendBack'] as const
 
@@ -265,19 +269,20 @@ function step(s: State, a: Action): State {
       const seq = s.seq + 1, id = `own-${seq}`, now = short(TODAY)
       const c: Application = { ...newCase(id, { ref: `IC-${200 + seq}`, remark: '', field: 'income_proof', desk: 0, applied: TODAY, needBy: a.needBy, needFor: a.needFor, attached: a.form.docs.income_proof }, 'online', now),
         form: a.form, receipt: `RCPT-${4100 + seq * 7}`, stage: 'resubmitted', returns: 0, arrived: seq, timeline: [ev('applicant', 'Application submitted', 'अर्ज सादर केला')] }
-      return { ...s, seq, scenario: id, route: 'application', cases: { ...s.cases, [id]: c } }
+      return { ...s, seq, scenario: id, sentNow: id, route: 'application', cases: { ...s.cases, [id]: c } }
     }
     case 'details': return patch(a.id, a.patch)
     case 'attach': return patch(a.id, { file: a.file }, ...(a.file ? [ev('applicant', 'Chose a new file. Not sent yet', 'नवीन फाइल निवडली. अजून पाठवलेली नाही')] : []))
     case 'fix': return patch(a.id, { fix: a.fix })
     case 'newSession': return { ...s, session: { ...NO_SESSION, step: 'permission' } }
-    case 'go': return leave(s, { ...s, route: a.route, service: a.service ?? s.service })
+    case 'go': return leave(s, { ...s, sentNow: undefined, route: a.route, service: a.service ?? s.service })
+    case 'seen': return { ...s, sentNow: undefined, route: 'application' }
     case 'citizen': return s.left && STAFF_VIEWS.includes(s.route) ? { ...s, ...s.left } : { ...s, route: 'home' }
     case 'open': {
       const named = a.at ? Object.values(s.cases).find(c => c.ref.toLowerCase() === a.at.toLowerCase())?.id : undefined
-      return leave(s, { ...s, route: a.route, ...(a.route === 'service' ? { service: a.at || s.service } : ON_CASE.includes(a.route) ? { scenario: named ?? s.scenario } : {}) })
+      return leave(s, { ...s, route: a.route, ...(!ON_CASE.includes(a.route) && { sentNow: undefined }), ...(a.route === 'service' ? { service: a.at || s.service } : ON_CASE.includes(a.route) ? { scenario: named ?? s.scenario } : {}) })
     }
-    case 'scenario': return { ...s, scenario: a.id, route: 'application' }
+    case 'scenario': return { ...s, sentNow: undefined, scenario: a.id, route: 'application' }
     case 'failure': return { ...s, failure: a.type }
     case 'view': {
       if (s.cases[a.id].viewed) return s
@@ -365,7 +370,7 @@ function step(s: State, a: Action): State {
       const c = s.cases[a.id]
       if (!correctionFor(s, a.id).ready) return s
       const seq = s.seq + 1
-      return { ...patch(a.id, { stage: 'resubmitted', arrived: seq, receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', `Applicant confirmed and resubmitted to the ${deskName(c).en}`, `अर्जदाराने खात्री करून पुन्हा सादर केला (${deskName(c).mr})`)), seq }
+      return { ...patch(a.id, { stage: 'resubmitted', arrived: seq, receipt: `RCPT-${4100 + seq * 7}` }, ev('applicant', `Applicant confirmed and resubmitted to the ${deskName(c).en}`, `अर्जदाराने खात्री करून पुन्हा सादर केला (${deskName(c).mr})`)), seq, sentNow: a.id }
     }
     case 'report': {
       const c = s.cases[a.id], o = outcomeFor(s, a.id)

@@ -19,11 +19,12 @@ function Help({ id }: { id: CaseId }) {
   // Moving between the steps keeps the applicant at this document instead of the top of the page.
   useEffect(() => {
     if (first.current) { first.current = false; if (s.route === 'application') return }
+    if (s.sentNow) return // the confirmation is on screen; this place is shown once it is closed
     const later = setTimeout(() => box.current?.scrollIntoView({ block: 'start' }), 30)
     return () => clearTimeout(later)
-  }, [s.route, c.stage])
+  }, [s.route, c.stage, s.sentNow])
   const told = isReported(s, id, o)
-  if (c.stage === 'resubmitted') return <Receipt id={id} />
+  if (c.stage === 'resubmitted') return <div ref={box} className="help-here"><Receipt id={id} /></div>
   const main = s.route === 'application'
   const inner: ReactNode = s.route === 'ask' ? <Question key={id} id={id} nav={nav} once /> : s.route === 'correct' ? <Correction key={id} id={id} nav={nav} back={back} bare />
     : c.stage === 'sent' ? (

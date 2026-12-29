@@ -8,6 +8,7 @@ import { Sky } from '../art'
 import { Status } from '../screens/Applicant'
 import { Btn, nextStep, useRead } from '../ui'
 import { Icon, type IconName } from './Icon'
+import { sending } from './Submitted'
 import { ALSO, REGISTER, SERVICES, formOf } from './facts'
 
 type Open = { open: (service: string) => void }
@@ -38,7 +39,7 @@ function Track() {
   return (
     <section className="track">
       <h2>{t('Track your application', 'तुमचा अर्ज कुठे आहे?')}</h2>
-      <form onSubmit={e => { e.preventDefault(); find() }}>
+      <form {...sending(find)}>
         <label htmlFor="track">{t('Application number', 'अर्ज क्रमांक')}</label>
         <div><input id="track" value={ref} autoComplete="off" placeholder="IC-104" aria-invalid={missing} aria-describedby={missing ? 'track-no' : undefined} onChange={e => { setRef(e.target.value); setMissing(false) }} /><button type="submit" className="btn primary" id="track-go">{t('Track', 'शोधा')}</button></div>
       </form>
@@ -74,7 +75,7 @@ export function Home({ open }: Open) {
         <Sky />
         <div className="wrap">
           <h1>{t('Which service do you need?', 'तुम्हाला कोणती सेवा हवी आहे?')}</h1>
-          <form className="search" role="search" onSubmit={e => { e.preventDefault(); first() }}><Icon name="track" /><input id="search" type="search" value={find} autoComplete="off" aria-label={t('Search services', 'सेवा शोधा')} placeholder={t('Income certificate', 'उत्पन्न प्रमाणपत्र')} onChange={e => setFind(e.target.value)} /></form>
+          <form className="search" role="search" {...sending(first)}><Icon name="track" /><input id="search" type="search" value={find} autoComplete="off" aria-label={t('Search services', 'सेवा शोधा')} placeholder={t('Income certificate', 'उत्पन्न प्रमाणपत्र')} onChange={e => setFind(e.target.value)} /></form>
         </div>
       </div>
       <div className="wrap lift">

@@ -4,6 +4,7 @@ import type { Field, Form, L } from '../engine/types'
 import { FIELDS } from '../engine/cases'
 import { CHECKLIST } from '../service'
 import { Btn } from '../ui'
+import { sending } from './Submitted'
 import { INCOME_PAPERS, SIGNED, SOURCES_OF_INCOME, inLang } from '../formValues'
 import { MADE_UP } from './facts'
 
@@ -30,7 +31,7 @@ export function Apply() {
       <div className="band"><div className="wrap">
         <h1>{t('Apply for an income certificate', 'उत्पन्न प्रमाणपत्रासाठी अर्ज')}</h1>
       </div></div>
-      <form className="wrap page-body apply" noValidate onSubmit={e => { e.preventDefault(); send() }}>
+      <form className="wrap page-body apply" {...sending(send)}>
         <div className="made-up"><p>{t('Please don’t enter a real person’s details here.', 'कृपया इथे खऱ्या व्यक्तीची माहिती भरू नका.')}</p><Btn kind="plain" id="fill" onClick={() => { setF(MADE_UP[s.lang]); setTried(false) }}>{t('Fill with made-up details', 'काल्पनिक माहिती भरा')}</Btn></div>
         <fieldset><legend>{t('Applicant', 'अर्जदार')}</legend>{line('name', t('Name', 'नाव'), t('Enter the name.', 'नाव लिहा.'))}{line('place', t('Village or town', 'गाव किंवा शहर'), t('Enter the village or town.', 'गाव किंवा शहर लिहा.'))}</fieldset>
         <fieldset><legend>{t('Income', 'उत्पन्न')}</legend>{line('income', t('Family income in a year (₹)', 'कुटुंबाचे वार्षिक उत्पन्न (₹)'), t('Enter the income in rupees.', 'उत्पन्न रुपयांत लिहा.'), { inputMode: 'numeric' })}{pick('source', t('Income from', 'उत्पन्नाचा स्रोत'), f.source, SOURCES_OF_INCOME, source => set({ source }))}</fieldset>

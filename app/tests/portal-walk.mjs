@@ -46,7 +46,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await nav('services'); await shot('03-services'); await nav('home'); await click('#track-go'); await has('Enter your application number'); await type('#track', 'IC-999'); await click('#track-go'); await has('No application with that number'); await shot('04-track-missing'); await click('#track-add'); await has('Add an application')
 
   // 2. Apply. Empty parts are pointed out first.
-  await nav('services'); await click('[data-service=income]'); await shot('05-income'); await click('#start-apply'); await click('#apply-send'); await has('Enter the name.'); await click('#fill'); await click('#f-sure'); await shot('06-apply'); await click('#apply-send')
+  await nav('services'); await click('[data-service=income]'); await shot('05-income'); await click('#start-apply'); await click('#apply-send'); await has('Enter the name.'); await click('#fill'); await click('#f-sure'); await shot('06-apply'); await click('#apply-send'); await has('Application submitted'); await shot('07a-submitted'); await click('#submitted-done');
   await has('Your application is with the'); await shot('07-submitted'); const ref = await p.$eval('.which-app', e => e.textContent.match(/IC-2\d+/)[0])
 
   // 3. The tehsil office sends it back with an unclear remark, about one document.
@@ -67,7 +67,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   // 6. IC-104 as it opens: one press to the file, one press to send, no number typed. The officer asks for a full page.
   await click('.foot-links #reset').catch(() => {}); await role('home'); await click('[data-view=unclear]'); await click('#seems-fine'); await has('My copy looks clear to me.') ; await shot('20-ic104'); await click('#send-question'); await shot('21-ic104-sent')
   await role('office'); await click('#r-full'); await wait(200); await shot('22-ic104-office'); await click('#send-reply'); await role('home'); await nav('mine'); await click('[data-case=unclear]'); await shot('23-ic104-reply')
-  const correct = async n => { await click('#to-correct'); await click('#pick-full'); await click('#resubmit'); await has('Tick each marked box'); await click('[id^=same-]'); await click('[id^=match-]'); await shot(n); await click('#resubmit'); await has('This is not an approval') }
+  const correct = async n => { await click('#to-correct'); await click('#pick-full'); await click('#resubmit'); await has('Tick each marked box'); await click('[id^=same-]'); await click('[id^=match-]'); await shot(n); await click('#resubmit'); await has('Application resubmitted'); await shot(n + '-done'); await click('#submitted-done'); if (await p.$('.over')) errs.push('the confirmation did not close'); await has('This is not an approval') }
   await correct('24-ic104-correct'); await shot('25-ic104-receipt')
 
   // 7. IC-105: wrong advice is reported, switched off, and the applicant finishes with the reviewer's reply.

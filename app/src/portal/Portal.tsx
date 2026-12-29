@@ -11,6 +11,7 @@ import { Office } from '../screens/Office'
 import { Together } from '../screens/Together'
 import { HELPLINE } from '../service'
 import { Apply } from './Apply'
+import { Submitted } from './Submitted'
 import { SERVICES } from './facts'
 import { File } from './File'
 import { Home, Mine, Service, Services } from './Pages'
@@ -78,6 +79,7 @@ function Citizen() {
           : s.route === 'services' ? <Services open={open} /> : s.route === 'service' ? <Service id={service} /> : s.route === 'apply' ? <Apply />
           : s.route === 'mine' || inFile || s.route === 'slip' ? <Mine /> : s.route === 'add' ? <Add /> : s.route === 'help' ? <Help /> : s.route === 'how' ? <How /> : <Home open={open} />}
       </div>
+      <Submitted />
     </>
   )
 }
