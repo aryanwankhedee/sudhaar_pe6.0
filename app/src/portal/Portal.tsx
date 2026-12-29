@@ -1,3 +1,4 @@
+import { Icon, type IconName } from './Icon'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useStore, useT, withOffice, type Route } from '../store'
 import { Display, Footer, NoticeLine, useKeepFocus, type Look } from '../App'
@@ -93,15 +94,15 @@ function Role() {
     return () => { document.removeEventListener('click', away); document.removeEventListener('keydown', away) }
   }, [])
   const waiting = Object.values(s.cases).filter(withOffice).length
-  const roles: [Route, string][] = [
-    ['home', t('Citizen', 'नागरिक')], ['assisted', t('Seva Kendra', 'सेवा केंद्र')], ['office', t('Tehsil office', 'तहसील कार्यालय') + (waiting ? ` (${waiting})` : '')],
-    ['console', t('Revenue review', 'महसूल तपासणी')], ['together', t('Citizen and office, side by side', 'नागरिक आणि कार्यालय, शेजारी शेजारी')],
+  const roles: [Route, string, IconName][] = [
+    ['home', t('Citizen', 'नागरिक'), 'person'], ['assisted', t('Seva Kendra', 'सेवा केंद्र'), 'kendra'], ['office', t('Tehsil office', 'तहसील कार्यालय') + (waiting ? ` (${waiting})` : ''), 'office'],
+    ['console', t('Revenue review', 'महसूल तपासणी'), 'review'], ['together', t('Citizen and office, side by side', 'नागरिक आणि कार्यालय, शेजारी शेजारी'), 'split'],
   ]
   const now = roles.find(([r]) => r === s.route) ?? roles[0]
   return (
     <details className="display role" ref={box}>
       <summary id="role"><span className="long">{t('Viewing as', 'पाहत आहात')}: </span><b>{now[1]}</b></summary>
-      <div>{roles.map(([r, label]) => <button type="button" key={r} data-section={r} className={r === 'together' ? 'duo' : undefined} aria-current={r === now[0] ? 'true' : undefined} onClick={() => { if (box.current) box.current.open = false; go(r === 'home' ? { t: 'citizen' } : { t: 'go', route: r }) }}>{label}</button>)}</div>
+      <div>{roles.map(([r, label, icon]) => <button type="button" key={r} data-section={r} className={r === 'together' ? 'duo' : undefined} aria-current={r === now[0] ? 'true' : undefined} onClick={() => { if (box.current) box.current.open = false; go(r === 'home' ? { t: 'citizen' } : { t: 'go', route: r }) }}><Icon name={icon} />{label}</button>)}</div>
     </details>
   )
 }

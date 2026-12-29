@@ -41,7 +41,7 @@ function Track() {
       <h2>{t('Track your application', 'तुमचा अर्ज कुठे आहे?')}</h2>
       <form {...sending(find)}>
         <label htmlFor="track">{t('Application number', 'अर्ज क्रमांक')}</label>
-        <div><input id="track" value={ref} autoComplete="off" placeholder="IC-104" aria-invalid={missing} aria-describedby={missing ? 'track-no' : undefined} onChange={e => { setRef(e.target.value); setMissing(false) }} /><button type="submit" className="btn primary" id="track-go">{t('Track', 'शोधा')}</button></div>
+        <div><input id="track" value={ref} autoComplete="off" placeholder="IC-104" aria-invalid={missing} aria-describedby={missing ? 'track-no' : undefined} onChange={e => { setRef(e.target.value); setMissing(false) }} /><button type="submit" className="btn primary" id="track-go"><Icon name="track" />{t('Track', 'शोधा')}</button></div>
       </form>
       {missing && <div role="alert" id="track-no"><p className="error">{ref.trim() ? t('No application with that number here.', 'या क्रमांकाचा अर्ज इथे नाही.') : t('Enter your application number, such as IC-104.', 'तुमचा अर्ज क्रमांक लिहा, जसे IC-104.')}</p><Btn kind="link" id="track-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add it from the officer’s remark', 'अधिकाऱ्याच्या शेऱ्यावरून जोडा')}</Btn></div>}
       <p className="call"><Icon name="phone" /><b>{HELPLINE}</b><span>{t('Helpline, day and night', 'हेल्पलाइन, दिवसरात्र')}</span></p>
@@ -87,7 +87,7 @@ export function Home({ open }: Open) {
           {back.length > 0 && (
             <section className="attention" id="attention">
               <h2>{t('Sent back to you', 'तुमच्याकडे परत आलेले अर्ज')}</h2>
-              <ul>{back.map(c => <li key={c.id}><span><b>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</b> <small>{c.ref}{formOf(c) && `, ${formOf(c)!.name}`}</small></span><Status c={c} /><button type="button" className="btn primary" data-view={c.id} aria-label={t(`View correction, ${c.ref}`, `दुरुस्ती पाहा, ${c.ref}`)} onClick={() => go({ t: 'scenario', id: c.id })}>{t('View correction', 'दुरुस्ती पाहा')}</button></li>)}</ul>
+              <ul>{back.map(c => <li key={c.id}><span><b>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}</b> <small>{c.ref}{formOf(c) && `, ${formOf(c)!.name}`}</small></span><Status c={c} /><button type="button" className="btn primary" data-view={c.id} aria-label={t(`View correction, ${c.ref}`, `दुरुस्ती पाहा, ${c.ref}`)} onClick={() => go({ t: 'scenario', id: c.id })}><Icon name="correct" /><span>{t('View correction', 'दुरुस्ती पाहा')}</span></button></li>)}</ul>
             </section>
           )}
         <div className="rail"><Track /></div>
@@ -143,7 +143,7 @@ export function Service({ id }: { id: string }) {
         </dl>
         {income ? (
           <>
-            <div className="actions"><Btn id="start-apply" onClick={() => go({ t: 'go', route: 'apply' })}>{t('Apply', 'अर्ज करा')}</Btn></div>
+            <div className="actions"><Btn icon="apply" id="start-apply" onClick={() => go({ t: 'go', route: 'apply' })}>{t('Apply', 'अर्ज करा')}</Btn></div>
             <section className="block">
               <h2>{t('Keep these ready', 'हे तयार ठेवा')}</h2>
               <div className="columns3">
@@ -153,7 +153,7 @@ export function Service({ id }: { id: string }) {
             </section>
           </>
         ) : (
-          <div className="actions"><a className="btn plain" href={PORTAL} target="_blank" rel="noreferrer">{t('Apply on the official portal', 'अधिकृत पोर्टलवर अर्ज करा')}</a><Btn kind="link" onClick={() => go({ t: 'go', route: 'services' })}>{t('See other services', 'इतर सेवा पाहा')}</Btn></div>
+          <div className="actions"><a className="btn plain" href={PORTAL} target="_blank" rel="noreferrer"><Icon name="out" /><span>{t('Apply on the official portal', 'अधिकृत पोर्टलवर अर्ज करा')}</span></a><Btn kind="link" onClick={() => go({ t: 'go', route: 'services' })}>{t('See other services', 'इतर सेवा पाहा')}</Btn></div>
         )}
         {income && NOTIFIED_DAYS === x.days && <p className="fine">{t('A Seva Kendra may add its own service charge. Ask for a receipt.', 'सेवा केंद्राचे सेवा शुल्क वेगळे असू शकते. पावती मागा.')}</p>}
       </div>
@@ -182,7 +182,7 @@ export function Mine() {
       </ul> : <p className="none">{t('No applications here yet.', 'इथे अजून एकही अर्ज नाही.')}</p>}
       <div className="under-list">
         {s.cases.seeded?.stage === 'returned' && <p className="fine">{t('These are examples. IC-105 has wrong advice on purpose, to show how to report it.', 'हे नमुना अर्ज आहेत. चूक कशी कळवायची हे दाखवण्यासाठी IC-105 मध्ये मुद्दाम चुकीची सूचना आहे.')}</p>}
-        <div className="actions"><Btn id="new-apply" onClick={() => go({ t: 'go', route: 'apply' })}>{t('New application', 'नवीन अर्ज')}</Btn><Btn kind="plain" id="to-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add one made elsewhere', 'दुसरीकडे केलेला अर्ज जोडा')}</Btn></div>
+        <div className="actions"><Btn icon="apply" id="new-apply" onClick={() => go({ t: 'go', route: 'apply' })}>{t('New application', 'नवीन अर्ज')}</Btn><Btn icon="plus" kind="plain" id="to-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add one made elsewhere', 'दुसरीकडे केलेला अर्ज जोडा')}</Btn></div>
       </div>
     </div>
   )

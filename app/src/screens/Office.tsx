@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '../portal/Icon'
 import { Helped } from '../logo'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FAIL_REASON, useStore, useT, withOffice } from '../store'
@@ -131,8 +132,8 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
             ? <ReplyForm key={part} c={{ ...c, field: part }} remark part={!c.returns ? <PartPick value={part} set={setPart} /> : undefined} title={c.returns ? t('New remark for the applicant', 'अर्जदारासाठी नवीन शेरा') : t('What has to be corrected?', 'काय दुरुस्त करायचे आहे?')} button={t('Return the application', 'अर्ज परत पाठवा')} cancel={() => setReturning(false)}
                 send={r => { go({ t: 'sendBack', id: c.id, remark: r.text, direct: r.direct, field: part }); done(t(`${c.ref}: returned to the applicant`, `${c.ref}: अर्जदाराकडे परत पाठवला`)) }} />
             : <div className="actions">
-                <Btn id="accept" onClick={accept}>{c.desk === 2 ? t('Approve and issue the certificate', 'मंजूर करा आणि प्रमाणपत्र द्या') : t(`Accept and pass to the ${ALL_DESKS[c.desk + 1].en}`, `स्वीकारा आणि ${ALL_DESKS[c.desk + 1].mr} यांच्याकडे पाठवा`)}</Btn>
-                <Btn kind="plain" id="return-again" onClick={() => setReturning(true)}>{c.returns ? t('Return it again', 'पुन्हा परत पाठवा') : t('Return for correction', 'दुरुस्तीसाठी परत पाठवा')}</Btn>
+                <Btn icon="check" id="accept" onClick={accept}>{c.desk === 2 ? t('Approve and issue the certificate', 'मंजूर करा आणि प्रमाणपत्र द्या') : t(`Accept and pass to the ${ALL_DESKS[c.desk + 1].en}`, `स्वीकारा आणि ${ALL_DESKS[c.desk + 1].mr} यांच्याकडे पाठवा`)}</Btn>
+                <Btn icon="back" kind="plain" id="return-again" onClick={() => setReturning(true)}>{c.returns ? t('Return it again', 'पुन्हा परत पाठवा') : t('Return for correction', 'दुरुस्तीसाठी परत पाठवा')}</Btn>
               </div>}
         </>
       )}
@@ -144,6 +145,7 @@ function Item({ c, done }: { c: Application; done: (m: string) => void }) {
  * A picked line gives the applicant one exact next step. Free text is still allowed. It is read here the same
  * way the applicant's screen will read it, so a vague remark is noticed before it goes out.
  */
+const PICK_ICON: Record<Pick | 'own', IconName> = { readable: 'eye', full: 'page', signed: 'sign', document: 'plus', entry: 'correct', visit: 'office', wait: 'clock', own: 'ask' }
 function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Application; /** A remark rather than an answer: common wordings are completed while typing. */ remark?: boolean; part?: ReactNode; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
   const { s } = useStore(), t = useT()
   const [choice, setChoice] = useState<Pick | 'own' >()
@@ -192,7 +194,7 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
           <legend>{title}</legend>
           {part}
           <p>{t('What does the applicant need to send or do?', 'अर्जदाराने काय पाठवायचे किंवा करायचे आहे?')}</p>
-          {[...picksFor(c.field).map(k => [k, names[k]] as const), ['own', t('Write it in my own words', 'माझ्या शब्दांत लिहितो')] as const].map(([k, label]) => <label key={k} className="tick"><input type="radio" name="reply" id={`r-${k}`} checked={choice === k} onChange={() => { if (choice === 'own') setRough(own.trim()); setChoice(k) }} />{label}</label>)}
+          {[...picksFor(c.field).map(k => [k, names[k]] as const), ['own', t('Write it in my own words', 'माझ्या शब्दांत लिहितो')] as const].map(([k, label]) => <label key={k} className="tick"><input type="radio" name="reply" id={`r-${k}`} checked={choice === k} onChange={() => { if (choice === 'own') setRough(own.trim()); setChoice(k) }} /><Icon name={PICK_ICON[k]} /><span>{label}</span></label>)}
         </fieldset>
         {needs && (
           <div className="fix">
@@ -216,7 +218,7 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
           </div>
         )}
         <div className="actions">
-          <Btn id="send-reply" disabled={!out} onClick={() => out && send(out)}>{button}</Btn>
+          <Btn icon="send" id="send-reply" disabled={!out} onClick={() => out && send(out)}>{button}</Btn>
           {cancel && <Btn kind="plain" onClick={cancel}>{t('Cancel', 'रद्द करा')}</Btn>}
         </div>
       </div>

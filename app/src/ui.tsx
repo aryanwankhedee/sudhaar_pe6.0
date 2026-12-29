@@ -1,3 +1,4 @@
+import { Icon, type IconName } from './portal/Icon'
 import { SudhaarLogo } from './logo'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Application, CaseId, Check, Field, L, Lang, OfficerText, Outcome, Rule } from './engine/types'
@@ -9,9 +10,9 @@ import { CHECKLIST, INCOME_NOTE } from './service'
 import { langOf, part, read, type Reading } from './translate'
 import { CHECK_NAMES, useStore, useT } from './store'
 
-export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'link'; disabled?: boolean; id?: string }) => (
+export const Btn = (p: { children: ReactNode; onClick: () => void; kind?: 'primary' | 'plain' | 'danger' | 'link'; disabled?: boolean; id?: string; icon?: IconName }) => (
   <button type="button" id={p.id} className={`btn ${p.kind ?? 'primary'}`} onClick={p.onClick} disabled={p.disabled}>
-    <span>{p.children}</span>
+    {p.icon && <Icon name={p.icon} />}<span>{p.children}</span>
   </button>
 )
 
@@ -306,7 +307,7 @@ export function KeyDates({ c }: { c: Application }) {
           {left !== undefined && <p className={left <= 7 ? 'urgent' : ''}><b>{left < 0 ? t('The date you needed it by has passed', 'हवी असलेली तारीख उलटली आहे') : left === 0 ? t('Needed today', 'आजच हवे आहे') : t(`Needed in ${left} ${left === 1 ? 'day' : 'days'}`, `${left} दिवसांत हवे आहे`)}</b>{c.needFor ? <><br />{t('For', 'यासाठी')}: {c.needFor}</> : null}</p>}
           {age !== undefined && <p>{age === 0 ? t('You applied today.', 'तुम्ही आज अर्ज केला.') : t(`${age} ${age === 1 ? 'day' : 'days'} since you applied.`, `अर्ज करून ${age} दिवस झाले.`)} <span className="fine">{t(`The notified service time is ${NOTIFIED_DAYS} days, counted from a complete application.`, `पूर्ण अर्ज मिळाल्यापासून ${NOTIFIED_DAYS} दिवसांत सेवा देणे अपेक्षित आहे.`)}</span></p>}
           {over && <Btn kind="link" onClick={() => go({ t: 'go', route: 'help' })}>{t('What you can do about a delay', 'उशीर झाल्यास काय करता येईल')}</Btn>}
-          {<Btn kind="link" id="edit-dates" onClick={() => setEdit(true)}>{c.applied || c.needBy ? t('Change dates', 'तारखा बदला') : t('Add the dates', 'तारखा जोडा')}</Btn>}
+          {<Btn icon="calendar" kind="link" id="edit-dates" onClick={() => setEdit(true)}>{c.applied || c.needBy ? t('Change dates', 'तारखा बदला') : t('Add the dates', 'तारखा जोडा')}</Btn>}
         </>
       )}
     </section>
@@ -341,7 +342,7 @@ export function ReportButton({ id, viaOperator = false, big }: { id: CaseId; via
   const { do: go } = useStore()
   return (
     <button type="button" className={big ? 'btn danger wide' : 'btn link'} onClick={() => go({ t: 'report', id, viaOperator })}>
-      <span>This looks wrong. Ask for review. <span className="nowrap" lang="mr">/ चूक कळवा</span></span>
+      <Icon name="flag" /><span>This looks wrong. Ask for review. <span className="nowrap" lang="mr">/ चूक कळवा</span></span>
     </button>
   )
 }
@@ -380,7 +381,7 @@ export function ReportReceipt({ id }: { id: CaseId }) {
           <label htmlFor={`why-${id}`}>{t('Or write it in your own words', 'किंवा तुमच्या शब्दांत लिहा')}</label>
           <input id={`why-${id}`} value={reason} onChange={e => setReason(e.target.value)} />
           <label className="tick"><input type="checkbox" id={`spent-${id}`} checked={spent} onChange={e => setSpent(e.target.checked)} />{t('I have already spent money or acted on this', 'मी आधीच खर्च केला आहे किंवा त्यानुसार काही केले आहे')}</label>
-          <Btn kind="plain" disabled={!reason.trim() && !spent} onClick={() => go({ t: 'reason', ref: inc.ref, reason: reason.trim() || t('No reason given', 'कारण दिले नाही'), spent })}>{t('Add to my report', 'हे कारण जोडा')}</Btn>
+          <Btn icon="plus" kind="plain" disabled={!reason.trim() && !spent} onClick={() => go({ t: 'reason', ref: inc.ref, reason: reason.trim() || t('No reason given', 'कारण दिले नाही'), spent })}>{t('Add to my report', 'हे कारण जोडा')}</Btn>
         </fieldset>
       ) : <p className="fine">{t('Reason added:', 'जोडलेले कारण:')} {inc.reason}</p>}
     </section>

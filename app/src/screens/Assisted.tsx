@@ -1,3 +1,4 @@
+import { Icon } from '../portal/Icon'
 import { SudhaarLogo } from '../logo'
 import { useEffect, useState } from 'react'
 import { SMS_TEXT, outcomeFor, useStore, useT, type AssistStep } from '../store'
@@ -63,7 +64,7 @@ export function Assisted() {
                   <Question id={id} nav={nav} assisted />
                 </>
               )}
-              {s.cases[id].stage === 'sent' && <div className="actions"><Btn id="to-alert" onClick={to('alert')}>{t('Next: offer an alert', 'पुढे: संदेशाबद्दल विचारा')}</Btn></div>}
+              {s.cases[id].stage === 'sent' && <div className="actions"><Btn icon="sms" id="to-alert" onClick={to('alert')}>{t('Next: offer an alert', 'पुढे: संदेशाबद्दल विचारा')}</Btn></div>}
             </div>
           )}
 
@@ -73,8 +74,8 @@ export function Assisted() {
                 <h2>{t('Would the applicant like an SMS when a reply is ready?', 'उत्तर आल्यावर अर्जदाराला SMS हवा आहे का?')}</h2>
                 <p>{t('This is optional. It saves a trip made only to check for an update. The message has no name, income, document or remark in it, because a phone may be shared at home.', 'हे बंधनकारक नाही. यामुळे फक्त चौकशीसाठी मारावी लागणारी फेरी वाचते. घरातील इतर लोकही फोन वापरत असतील, म्हणून संदेशात नाव, उत्पन्न, कागदपत्र किंवा शेरा नसतो.')}</p>
                 <div className="choices" role="group">
-                  <button type="button" id="sms-yes" aria-pressed={sms === true} onClick={() => go({ t: 'sms', id, on: true })}>{t('Yes, send an SMS', 'हो, SMS पाठवा')}</button>
-                  <button type="button" id="sms-no" aria-pressed={sms === false} onClick={() => go({ t: 'sms', id, on: false })}>{t('No SMS', 'SMS नको')}</button>
+                  <button type="button" id="sms-yes" aria-pressed={sms === true} onClick={() => go({ t: 'sms', id, on: true })}><Icon name="sms" />{t('Yes, send an SMS', 'हो, SMS पाठवा')}</button>
+                  <button type="button" id="sms-no" aria-pressed={sms === false} onClick={() => go({ t: 'sms', id, on: false })}><Icon name="no-sms" />{t('No SMS', 'SMS नको')}</button>
                 </div>
                 <p className="fine">{t('The message goes to the number already held by the portal.', 'पोर्टलकडे आधीपासून असलेल्या क्रमांकावरच संदेश जातो.')}</p>
                 {sms !== undefined && <ExitBox id={id} />}
@@ -90,7 +91,7 @@ export function Assisted() {
               <SudhaarLogo />
               <h2>{t('Read the reply aloud', 'उत्तर मोठ्याने वाचून दाखवा')}</h2>
               <Question id={id} nav={nav} assisted />
-              {s.cases[id].stage === 'sent' && <div className="actions"><Btn id="to-alert" onClick={to('alert')}>{t('Next: offer an alert', 'पुढे: संदेशाबद्दल विचारा')}</Btn></div>}
+              {s.cases[id].stage === 'sent' && <div className="actions"><Btn icon="sms" id="to-alert" onClick={to('alert')}>{t('Next: offer an alert', 'पुढे: संदेशाबद्दल विचारा')}</Btn></div>}
             </div>
           )}
 
@@ -168,7 +169,7 @@ function ExitBox({ id }: { id: CaseId }) {
           <label className="tick"><input type="checkbox" id="handed" checked={handed} onChange={e => go({ t: 'session', patch: { handedOver: e.target.checked ? key : '' } })} />{t('Read back and handed over', 'वाचून दाखवले आणि लिहून दिले')}</label>
         </>
       )}
-      <Btn kind="link" id="kendra-slip" onClick={() => setSlip(!slip)}>{slip ? t('Hide the slip', 'चिठ्ठी लपवा') : t('Print a slip to hand over', 'देण्यासाठी चिठ्ठी प्रिंट करा')}</Btn>
+      <Btn icon="print" kind="link" id="kendra-slip" onClick={() => setSlip(!slip)}>{slip ? t('Hide the slip', 'चिठ्ठी लपवा') : t('Print a slip to hand over', 'देण्यासाठी चिठ्ठी प्रिंट करा')}</Btn>
       {slip && <Slip id={id} />}
       <Btn id="clear-session" disabled={!!ref && !handed} onClick={() => { go({ t: 'clearSession' }); top() }}>{t('End session and clear this screen', 'काम संपवा आणि स्क्रीनवरील माहिती पुसा')}</Btn>
       <p className="fine">{t('Clears permission and everything on this computer. The question and any reply stay with the application.', 'परवानगी संपते आणि या संगणकावरील सर्व माहिती पुसली जाते. प्रश्न आणि आलेले उत्तर अर्जासोबत राहतात.')}</p>
@@ -200,7 +201,7 @@ function Start() {
       <section>
         <h2>{t('New applicant', 'नवीन अर्जदार')}</h2>
         <p>{t('Ask for permission first, then copy the officer’s remark.', 'आधी परवानगी विचारा, नंतर अधिकाऱ्याचा शेरा लिहा.')}</p>
-        <Btn id="kendra-new" onClick={() => go({ t: 'newSession' })}>{t('Start', 'सुरू करा')}</Btn>
+        <Btn icon="person" id="kendra-new" onClick={() => go({ t: 'newSession' })}>{t('Start', 'सुरू करा')}</Btn>
       </section>
       <section>
         <h2>{t('Applicant coming back', 'परत आलेले अर्जदार')}</h2>

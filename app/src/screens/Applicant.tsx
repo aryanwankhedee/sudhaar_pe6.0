@@ -1,3 +1,4 @@
+import { Icon } from '../portal/Icon'
 import { SudhaarMark } from '../logo'
 import { SMS_TEXT, outcomeFor, useStore, useT } from '../store'
 import type { Application, CaseId, L } from '../engine/types'
@@ -71,7 +72,7 @@ export function Home() {
           </ul> : <p className="none">{t('No applications here yet.', 'इथे अजून एकही अर्ज नाही.')}</p>}
           <div className="under-list">
             {s.cases.seeded?.stage === 'returned' && <p className="fine">{t('These are examples. IC-105 has wrong advice on purpose, to show how to report it.', 'हे नमुना अर्ज आहेत. चूक कशी कळवायची हे दाखवण्यासाठी IC-105 मध्ये मुद्दाम चुकीची सूचना आहे.')}</p>}
-            <Btn kind="plain" id="to-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add an application', 'अर्ज जोडा')}</Btn>
+            <Btn icon="plus" kind="plain" id="to-add" onClick={() => go({ t: 'go', route: 'add' })}>{t('Add an application', 'अर्ज जोडा')}</Btn>
           </div>
         </div>
       </div>
@@ -106,7 +107,7 @@ function Alerts({ c }: { c: Application }) {
   if (c.stage === 'issued') return null
   return (
     <section className="alerts">
-      <label className="tick"><input type="checkbox" id="sms" checked={!!c.sms} onChange={e => go({ t: 'sms', id: c.id, on: e.target.checked })} /><span>{t('SMS me when the office replies', 'कार्यालयाचे उत्तर आल्यावर मला SMS पाठवा')}</span></label>
+      <label className="tick"><input type="checkbox" id="sms" checked={!!c.sms} onChange={e => go({ t: 'sms', id: c.id, on: e.target.checked })} /><Icon name="sms" /><span>{t('SMS me when the office replies', 'कार्यालयाचे उत्तर आल्यावर मला SMS पाठवा')}</span></label>
       {c.sms && <p className="fine">“{SMS_TEXT[s.lang]}” {t('Nothing else is in the message, in case others use your phone.', 'फोन इतरांच्या हातात असू शकतो, म्हणून संदेशात यापेक्षा जास्त काही नसते.')}</p>}
     </section>
   )
@@ -116,7 +117,7 @@ export const Side = ({ c }: { c: Application }) => {
   return (
     <aside className="side">
       <KeyDates c={c} /><Alerts c={c} />
-      <section><h2>{t('Going to an office or a Seva Kendra?', 'कार्यालयात किंवा सेवा केंद्रात जात आहात?')}</h2><button type="button" className="text-link" id="to-slip" onClick={() => go({ t: 'go', route: 'slip' })}>{t('Take a one-page slip with you', 'एका पानाची चिठ्ठी सोबत न्या')}</button></section>
+      <section><h2>{t('Going to an office or a Seva Kendra?', 'कार्यालयात किंवा सेवा केंद्रात जात आहात?')}</h2><button type="button" className="text-link with-icon" id="to-slip" onClick={() => go({ t: 'go', route: 'slip' })}><Icon name="print" /><span>{t('Take a one-page slip with you', 'एका पानाची चिठ्ठी सोबत न्या')}</span></button></section>
       <Timeline id={c.id} />
     </aside>
   )
@@ -187,7 +188,7 @@ export function Slip({ id, back }: { id: CaseId; back?: () => void }) {
   const instruction = reported ? '' : direct ? step.title : o.kind === 'rule' || (o.kind === 'explain' && !o.bypassed) ? o.rule.instruction[s.lang] : ''
   return (
     <div className="slip-page">
-      <div className="actions no-print"><Btn id="print" onClick={() => window.print()}>{t('Print this slip', 'ही चिठ्ठी प्रिंट करा')}</Btn>{back && <Btn kind="plain" onClick={back}>{t('Back', 'मागे')}</Btn>}</div>
+      <div className="actions no-print"><Btn icon="print" id="print" onClick={() => window.print()}>{t('Print this slip', 'ही चिठ्ठी प्रिंट करा')}</Btn>{back && <Btn kind="plain" onClick={back}>{t('Back', 'मागे')}</Btn>}</div>
       <article className="slip">
         <header><h1>{t('Correction slip', 'दुरुस्ती चिठ्ठी')}</h1><p>{t('Income certificate', 'उत्पन्न प्रमाणपत्र')}<br />{fmt(TODAY)}</p></header>
         <dl>

@@ -66,8 +66,8 @@ function IncidentCard({ i }: { i: Incident }) {
   const at = stages.indexOf(i.status)
   const steps = [
     { who: 'Revenue reviewer', name: 'Start the review', body: <Btn id="i-review" onClick={act('review')}>Mark as under review</Btn> },
-    { who: 'Portal staff', name: 'Disable the affected advice', body: <><p>{i.ruleId} v{i.ruleVersion} stops appearing for every citizen at once.</p><Btn id="i-disable" kind="danger" onClick={act('disable')}>Disable this advice</Btn></> },
-    { who: 'Portal staff', name: 'Alert affected applicants', body: <><p>{affected.length} cases saw this version: {affected.join(', ')}.</p><p className="sms">“There is an update on your application. Sign in to view it.”</p><Btn id="i-alert" onClick={act('alert')}>Send the neutral alert</Btn></> },
+    { who: 'Portal staff', name: 'Disable the affected advice', body: <><p>{i.ruleId} v{i.ruleVersion} stops appearing for every citizen at once.</p><Btn icon="off" id="i-disable" kind="danger" onClick={act('disable')}>Disable this advice</Btn></> },
+    { who: 'Portal staff', name: 'Alert affected applicants', body: <><p>{affected.length} cases saw this version: {affected.join(', ')}.</p><p className="sms">“There is an update on your application. Sign in to view it.”</p><Btn icon="sms" id="i-alert" onClick={act('alert')}>Send the neutral alert</Btn></> },
     { who: 'Revenue staff', name: 'Correct the rule entry', body: <CorrectForm i={i} seeded={seeded} /> },
     { who: 'Portal staff', name: 'Retest', body: (
       <>

@@ -93,7 +93,7 @@ export function Guidance({ id, nav, assisted, inline }: { id: CaseId; nav: Nav; 
       <div className="stack">
         <ReportReceipt id={id} />
         <h2>{t('Choose how to go on', 'पुढे कसे जायचे ते निवडा')}</h2>
-        <div className="actions"><Btn onClick={nav.ask}>{t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा')}</Btn><Usual onClick={nav.usual} /></div>
+        <div className="actions"><Btn icon="ask" onClick={nav.ask}>{t('Ask the officer what to correct', 'काय दुरुस्त करायचे ते अधिकाऱ्याला विचारा')}</Btn><Usual onClick={nav.usual} /></div>
       </div>
     )
   }
@@ -119,7 +119,7 @@ export function Guidance({ id, nav, assisted, inline }: { id: CaseId; nav: Nav; 
               <RuleCard rule={o.rule} />
               <HowTo o={o} />
               <p>{t(`This applies to the document attached as “${c.proofType.en}”. Choose a new copy and check it yourself. Nothing is sent until you confirm.`, `ही सूचना “${c.proofType.mr}” म्हणून जोडलेल्या कागदपत्रासाठी आहे. नवीन प्रत निवडा आणि स्वतः तपासा. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.`)}</p>
-              <div className="actions"><Btn id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
+              <div className="actions"><Btn icon="correct" id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
             </>
           )}
           {o.kind === 'explain' && (
@@ -129,13 +129,13 @@ export function Guidance({ id, nav, assisted, inline }: { id: CaseId; nav: Nav; 
               </AiCard>
               <RuleCard rule={o.rule} />
               <HowTo o={o} />
-              <div className="actions"><Btn id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
+              <div className="actions"><Btn icon="correct" id="to-correct" onClick={nav.correct}>{t('Correct this document', 'हे कागदपत्र दुरुस्त करा')}</Btn></div>
             </>
           )}
           {o.kind === 'ask' && (
             <>
               <Reading id={id} o={o} inline={inline && !c.reply} />
-              {inline && c.stage === 'returned' ? <Question id={id} nav={nav} once /> : !assisted && <div className="actions"><Btn id="to-ask" onClick={nav.ask}>{t('Review and send the question', 'प्रश्न तपासा आणि पाठवा')}</Btn><Usual onClick={nav.usual} /></div>}
+              {inline && c.stage === 'returned' ? <Question id={id} nav={nav} once /> : !assisted && <div className="actions"><Btn icon="ask" id="to-ask" onClick={nav.ask}>{t('Review and send the question', 'प्रश्न तपासा आणि पाठवा')}</Btn><Usual onClick={nav.usual} /></div>}
             </>
           )}
           {o.kind === 'withheld' && <Withheld id={id} o={o} nav={nav} />}
@@ -176,8 +176,8 @@ function Instructed({ c, direct, nav }: { c: Application; direct: Direct; nav: N
         <p className="fine">{t(`${direct.own ? 'Written' : 'Chosen'} by the ${deskName(c).en}. AI was not used.`, `${deskName(c).mr} येथून दिलेली सूचना. AI वापरलेले नाही.`)}</p>
       </section>
       <div className="actions">
-        {(direct.kind === 'document' || direct.kind === 'entry') && <Btn id="to-correct" onClick={nav.correct}>{direct.kind === 'entry' ? t('Correct the entry', 'नोंद दुरुस्त करा') : t('Attach the document', 'कागदपत्र जोडा')}</Btn>}
-        <Btn kind="plain" onClick={nav.ask}>{t('Ask about this', 'याबद्दल विचारा')}</Btn>
+        {(direct.kind === 'document' || direct.kind === 'entry') && <Btn icon={direct.kind === 'entry' ? 'correct' : 'clip'} id="to-correct" onClick={nav.correct}>{direct.kind === 'entry' ? t('Correct the entry', 'नोंद दुरुस्त करा') : t('Attach the document', 'कागदपत्र जोडा')}</Btn>}
+        <Btn icon="ask" kind="plain" onClick={nav.ask}>{t('Ask about this', 'याबद्दल विचारा')}</Btn>
       </div>
     </div>
   )
@@ -194,7 +194,7 @@ function Withheld({ id, o, nav }: { id: CaseId; o: Extract<Outcome, { kind: 'wit
       <p><b>{t('Why:', 'कारण:')}</b> {FAIL_REASON[o.failed[0]][s.lang]}</p>
       <p>{t('The officer’s remark has not changed and your application is still open for correction. We have not suggested anything in its place.', 'अधिकाऱ्याचा शेरा बदललेला नाही आणि तुमचा अर्ज अजूनही दुरुस्त करता येतो. या सूचनेऐवजी आम्ही दुसरे काही सुचवलेले नाही.')}</p>
       <p className="fine">{t('Failed check logged for staff', 'नियम पडताळणीत टिकला नाही, याची नोंद कर्मचाऱ्यांसाठी केली')} · {s.cases[id].ref}</p>
-      <div className="actions"><Btn onClick={nav.ask}>{t('Contact the reviewing office', 'अर्ज तपासणाऱ्या कार्यालयाशी संपर्क साधा')}</Btn><Usual onClick={nav.usual} /></div>
+      <div className="actions"><Btn icon="ask" onClick={nav.ask}>{t('Contact the reviewing office', 'अर्ज तपासणाऱ्या कार्यालयाशी संपर्क साधा')}</Btn><Usual onClick={nav.usual} /></div>
     </section>
   )
 }
@@ -292,11 +292,11 @@ export function Question({ id, nav, assisted, once }: { id: CaseId; nav: Nav; as
           <h2>{assisted ? t('Applicant: send this question?', 'अर्जदार: हा प्रश्न पाठवायचा का?') : t('Send this question?', 'हा प्रश्न पाठवायचा का?')}</h2>
           <p className="preview">“{text.trim()}”</p>
           <p>{t('It goes to the officer reviewing this application and stays with the application. It does not resubmit it.', 'हा प्रश्न अर्ज तपासणाऱ्या अधिकाऱ्याकडे जाईल आणि अर्जासोबत राहील. यामुळे अर्ज पुन्हा सादर होणार नाही.')}</p>
-          <div className="actions"><Btn id="confirm-send" onClick={() => go({ t: 'send', id, text, edited })}>{t('Yes, send it', 'हो, पाठवा')}</Btn><Btn kind="plain" onClick={() => setConfirm(false)}>{t('Keep editing', 'आणखी बदल करा')}</Btn></div>
+          <div className="actions"><Btn icon="send" id="confirm-send" onClick={() => go({ t: 'send', id, text, edited })}>{t('Yes, send it', 'हो, पाठवा')}</Btn><Btn kind="plain" onClick={() => setConfirm(false)}>{t('Keep editing', 'आणखी बदल करा')}</Btn></div>
         </section>
       ) : (
         <div className="actions">
-          <Btn id="send-question" disabled={!text.trim()} onClick={() => once ? go({ t: 'send', id, text, edited }) : setConfirm(true)}>{t('Send question', 'अधिकाऱ्याला प्रश्न पाठवा')}</Btn>
+          <Btn icon="send" id="send-question" disabled={!text.trim()} onClick={() => once ? go({ t: 'send', id, text, edited }) : setConfirm(true)}>{t('Send question', 'अधिकाऱ्याला प्रश्न पाठवा')}</Btn>
           <Usual onClick={nav.usual} />
         </div>
       )}
@@ -350,7 +350,7 @@ function FilePicker({ c }: { c: Application }) {
     <div className="picker">
       {!c.file ? <GoodAndBad /> : c.file.image ? <p><b>{c.file.name}</b> <small>{readable(c.file.size)}</small></p> : <FileView c={c} />}
       <input ref={input} type="file" id="file" className="hidden-file" accept="image/*,application/pdf" aria-label={t('Choose a file', 'फाइल निवडा')} onChange={e => { take(e.target.files?.[0]); e.target.value = '' }} />
-      <Btn kind={c.file ? 'link' : 'primary'} id="choose-file" onClick={() => input.current?.click()}>{c.file ? t('Choose another file', 'दुसरी फाइल निवडा') : t('Take a photo or choose a file', 'फोटो काढा किंवा फाइल निवडा')}</Btn>
+      <Btn icon={c.file ? undefined : 'camera'} kind={c.file ? 'link' : 'primary'} id="choose-file" onClick={() => input.current?.click()}>{c.file ? t('Choose another file', 'दुसरी फाइल निवडा') : t('Take a photo or choose a file', 'फोटो काढा किंवा फाइल निवडा')}</Btn>
       {!c.file && <p className="fine">{t('A photo or a PDF. Nothing is sent until you confirm.', 'फोटो किंवा PDF. तुम्ही होकार देईपर्यंत काहीही पाठवले जात नाही.')}</p>}
       {problem && <p className="error" role="alert">{problem}</p>}
     </div>
@@ -390,7 +390,7 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
         <Notice tone="rose" title={t('There is no approved instruction to follow here right now', 'सध्या इथे पाळण्यासाठी मंजूर सूचना नाही')}>
           <p>{t('Sudhaar’s suggestion is not available. The officer’s words above still stand.', 'सुधारची सूचना उपलब्ध नाही. अधिकाऱ्याचे वर दिलेले शब्द कायम आहेत.')}</p>
         </Notice>
-        <div className="actions"><Btn onClick={nav.ask}>{t('Ask the officer', 'अधिकाऱ्याला विचारा')}</Btn><Usual onClick={nav.usual} /></div>
+        <div className="actions"><Btn icon="ask" onClick={nav.ask}>{t('Ask the officer', 'अधिकाऱ्याला विचारा')}</Btn><Usual onClick={nav.usual} /></div>
       </div>
     )
   }
@@ -448,7 +448,7 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
       {wrongType && (
         <Notice tone="rose" title={t('The officer asked for the same document', 'अधिकाऱ्याने तेच कागदपत्र मागितले आहे')}>
           <p>{t('Choose the same one again, or ask the officer.', 'तेच कागदपत्र पुन्हा निवडा किंवा अधिकाऱ्याला विचारा.')}</p>
-          {canAskAgain(s, id) && <Btn kind="link" onClick={nav.ask}>{t('Ask the officer', 'अधिकाऱ्याला विचारा')}</Btn>}
+          {canAskAgain(s, id) && <Btn icon="ask" kind="link" onClick={nav.ask}>{t('Ask the officer', 'अधिकाऱ्याला विचारा')}</Btn>}
         </Notice>
       )}
       {chosen && !wrongType && (!photo || looked) && (
@@ -459,7 +459,7 @@ export function Correction({ id, back, nav, assisted, bare }: { id: CaseId; back
           <p className="fine">{t('Nothing has been uploaded or sent yet.', 'अजून काहीही अपलोड केलेले किंवा पाठवलेले नाही.')}</p>
           {left && <p className="error" id="tick-both" role="alert">{t('Tick each marked box, then press again.', 'खूण केलेल्या प्रत्येक चौकटीवर टिक करा आणि पुन्हा दाबा.')}</p>}
           <div className="actions">
-            <Btn id="resubmit" onClick={confirm}>{t('Confirm and resubmit my application', 'खात्री करून माझा अर्ज पुन्हा सादर करा')}</Btn>
+            <Btn icon="send" id="resubmit" onClick={confirm}>{t('Confirm and resubmit my application', 'खात्री करून माझा अर्ज पुन्हा सादर करा')}</Btn>
             <Btn kind="plain" onClick={back}>{t('Not now', 'आत्ता नको')}</Btn>
           </div>
         </section>

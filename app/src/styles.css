@@ -334,3 +334,15 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
 @container app (max-width: 640px) { .wrap.marked > .sudhaar-logo { position: static; margin-bottom: 10px } }
 
 .tick.bad { color: var(--red) } .tick.bad input { outline: 2px solid var(--red); outline-offset: 1px }
+
+/* Small line icons beside a label. The label always says the same thing. */
+.icon { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
+.btn .icon, .choices .icon, .with-icon .icon { width: 21px; height: 21px } .btn { gap: 10px } .btn.link .icon { width: 19px; height: 19px } .btn.link { gap: 8px }
+.with-icon { display: inline-flex; align-items: center; gap: 8px } .choices button .icon { vertical-align: -4px; margin-right: 10px }
+.tick > .icon { width: 22px; height: 22px; margin-top: 3px; color: var(--muted); transition: color .15s } .tick:has(input:checked) > .icon { color: var(--blue) }
+.btn .icon + span::after { content: none !important }
+.role button .icon { width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px }
+@media (prefers-reduced-motion: no-preference) {
+  .btn .icon { transition: transform .18s } .btn:hover:not(:disabled) .i-send { transform: translate(3px, -3px) } .btn:hover .i-correct { transform: rotate(-9deg) } .btn:hover .i-plus { transform: rotate(90deg) } .btn:hover .i-camera, .btn:hover .i-ask, .btn:hover .i-check { transform: scale(1.12) } .btn:hover .i-back { transform: translateX(-3px) }
+  .tick:has(input:checked) > .icon { animation: pop .3s ease-out } @keyframes pop { 40% { transform: scale(1.22) } }
+}
