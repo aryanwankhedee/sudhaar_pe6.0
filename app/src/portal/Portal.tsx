@@ -96,7 +96,7 @@ function Role() {
   const waiting = Object.values(s.cases).filter(withOffice).length
   const roles: [Route, string, IconName][] = [
     ['home', t('Citizen', 'नागरिक'), 'person'], ['assisted', t('Seva Kendra', 'सेवा केंद्र'), 'kendra'], ['office', t('Tehsil office', 'तहसील कार्यालय') + (waiting ? ` (${waiting})` : ''), 'office'],
-    ['console', t('Revenue review', 'महसूल तपासणी'), 'review'], ['together', t('Citizen and office, side by side', 'नागरिक आणि कार्यालय, शेजारी शेजारी'), 'split'],
+    ['console', t('Revenue review team', 'महसूल तपासणी पथक'), 'review'], ['together', t('Citizen and office, side by side', 'नागरिक आणि कार्यालय, शेजारी शेजारी'), 'split'],
   ]
   const now = roles.find(([r]) => r === s.route) ?? roles[0]
   return (

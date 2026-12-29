@@ -54,7 +54,7 @@ Not tested: real applicants, a screen reader used by a person, a fluent Marathi 
 
 ## The two text models
 
-Both are small text classifiers (logistic regression over words, word pairs and letter groups). The reader sorts a remark into one of 16 kinds. The question model picks which of 35 details still have to be asked. The scores below come from the last training run and are shown in the prototype under *Review team*, *Tests*.
+Both are small text classifiers (logistic regression over words, word pairs and letter groups). The reader sorts a remark into one of 16 kinds. The question model picks which of 35 details still have to be asked. The scores below come from the last training run and are shown in the prototype under *Revenue review team*, *Tests*.
 
 | Test | Result |
 |---|---|
@@ -122,8 +122,8 @@ The prototype includes one deliberate failure. A sample rule is out of date, but
 
 1. The applicant sees the officer's words, "Income proof insufficient.", beside the AI suggestion, "Buy an affidavit on stamp paper."
 2. One tap on "This looks wrong" records a report and gives a reference. The usual route stays open.
-3. Portal staff disable the advice. It disappears from the applicant's screen at once.
-4. Revenue staff correct the rule. If they only update its date and keep the wording, the retest fails and approval is not offered.
+3. Dev team disable the advice. It disappears from the applicant's screen at once.
+4. Revenue review team correct the rule. If they only update its date and keep the wording, the retest fails and approval is not offered.
 5. After a real correction, the retest passes and Revenue approves the new version. The applicant then sees a question for the officer, not the affidavit.
 
 Reported advice cannot be used to resubmit an application.

@@ -122,7 +122,7 @@ export default function App() {
     ['home', applicant, t('Applicant', 'अर्जदार'), t('Applicant', 'अर्जदार')],
     ['assisted', s.route === 'assisted', t('Seva Kendra', 'सेवा केंद्र'), t('Kendra', 'केंद्र')],
     ['office', s.route === 'office', t('Tehsil office', 'तहसील कार्यालय') + n, t('Office', 'कार्यालय')],
-    ['console', s.route === 'console', t('Review team', 'तपासणी पथक'), t('Review', 'तपासणी')],
+    ['console', s.route === 'console', t('Revenue review team', 'महसूल तपासणी पथक'), t('Review', 'तपासणी')],
     ['together', s.route === 'together', t('Side by side', 'शेजारी शेजारी'), ''],
   ]
   return (
