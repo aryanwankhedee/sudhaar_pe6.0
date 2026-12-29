@@ -179,9 +179,9 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
   const points: [boolean, string][] = score ? [[score.which, t('Names the paper or entry', 'कागद किंवा नोंद सांगते')], [score.wrong, t('Says what is wrong with it', 'काय चूक आहे ते सांगते')], [score.todo, t('Says what to do', 'काय करायचे ते सांगते')]] : []
   const vague = !full && (seen?.kind === 'ask' || seen?.kind === 'withheld')
   const scope = vague && said ? scopeOf(said.text.text, c.field) : undefined
-  // Part of the way there: say only what is still missing, so one more line finishes it.
+  // Part of the way there: say only what is still missing, so the officer knows what to add.
   const have = score ? [score.which, score.wrong, score.todo].filter(Boolean).length : 0
-  const missing = !score ? [] : [!score.which && t('which paper or entry', 'कोणता कागद किंवा नोंद'), !score.wrong && t('what is wrong with it', 'काय चूक आहे'), !score.todo && t('what they should do', 'त्यांनी काय करायचे')].filter(Boolean)
+  const missing = !score ? [] : [!score.which && t('Say which paper or entry', 'कोणता कागद किंवा नोंद ते सांगा'), !score.wrong && t('Say what is wrong with it', 'काय चूक आहे ते सांगा'), !score.todo && t('Say what they should do', 'त्यांनी काय करायचे ते सांगा')].filter(x => x !== false)
   const mixed = scope?.kind === 'elsewhere' || scope?.kind === 'unclear'
   const able = full && {
     document: t('They can send the corrected document straight away.', 'ते दुरुस्त कागदपत्र लगेच पाठवू शकतील.'), entry: t('They can correct the entry straight away.', 'ते नोंद लगेच दुरुस्त करू शकतील.'),
@@ -225,7 +225,7 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
       <aside className={`mirror ${out ? '' : 'blank'}`} aria-live="polite">
         <small>{vague || full ? t('How clear it is', 'संदेश किती स्पष्ट आहे') : t('What the applicant will see', 'अर्जदाराला असे दिसेल')}</small>
         {out && step ? able ? <div id="clear"><strong>{t('They will know what to do', 'काय करायचे ते त्यांना समजेल')}</strong><p>{able}</p><p className="fine">“{out.text.text}”</p></div> : (vague
-          ? have > 0 && !mixed && !held && missing.length > 0 ? <div id="almost"><strong>{have === 2 ? t('Almost there', 'जवळपास झाले') : t('Good start', 'चांगली सुरुवात')}</strong><p>{t(`Add ${missing.join(' and ')}.`, `हेही लिहा: ${missing.join(' आणि ')}.`)}</p><p className="fine">{t('Then they can correct it without asking.', 'मग त्यांना न विचारता दुरुस्ती करता येईल.')}</p></div>
+          ? have > 0 && !mixed && !held && missing.length > 0 ? <div id="almost"><strong>{t('Changes still required', 'अजून हे बदल हवेत')}</strong><ul className="plain">{missing.map(m => <li key={m}>{m}</li>)}</ul></div>
           : <div id="vague"><strong>{held ? t('This instruction is on hold', 'ही सूचना सध्या थांबवली आहे') : mixed ? t('Check which document you mean', 'कोणते कागदपत्र ते पुन्हा पाहा') : t('They will have to ask again', 'त्यांना पुन्हा विचारावे लागेल')}</strong><p>{scope?.kind === 'elsewhere' ? t(`Your words are about another part: ${FIELDS[scope.field].en}. This one is ${FIELDS[c.field].en}.`, `तुमचे शब्द दुसऱ्या भागाबद्दल आहेत: ${FIELDS[scope.field].mr}. हा भाग: ${FIELDS[c.field].mr}.`) : scope?.kind === 'unclear' ? t('It is not clear which document needs a change.', 'कोणत्या कागदपत्रात बदल हवा ते स्पष्ट नाही.') : held ? FAIL_REASON[held][s.lang] : seen!.kind === 'ask' ? seen!.missing[s.lang] : t('No approved instruction matches it.', 'याच्याशी जुळणारी मंजूर सूचना नाही.')}</p>{!mixed && !held && <p className="fine">{t('Pick what they should do from the list. AI will finish the message from your words.', 'त्यांनी काय करायचे ते यादीतून निवडा. तुमच्या शब्दांवरून AI संदेश पूर्ण करेल.')}</p>}</div>
           : <div id="clear"><strong>{step.title}</strong>{step.more && <p>{step.more}</p>}<p className="fine">“{out.text.text}”</p></div>)
           : <p className="fine">{t('Pick or write a reply to see it here.', 'उत्तर निवडा किंवा लिहा. ते इथे दिसेल.')}</p>}
