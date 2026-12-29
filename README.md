@@ -10,82 +10,21 @@ The applicant always makes the final choice, and only the Revenue Department dec
 
 > **Working prototype.** It shows how Sudhaar would work inside Aaple Sarkar. It is a team's proposal, not the official portal, and it is not connected to it. The portal around Sudhaar is our own plain design: it uses no emblem, logo or sign-in form. The correction rules have not been issued by the department. Everything typed stays in the browser tab.
 
-![A returned application with Sudhaar open on the flagged document](docs/screenshots/portal/05-returned-file.jpg)
+## Two demos
 
-## Two versions
+| | v1: Sudhaar | v2: Sudhaar in Aaple Sarkar |
+|---|---|---|
+| | [![v1 home: a list of returned applications](docs/screenshots/v1/01-home.jpg)](https://claude.ai/artifact/QBukw9DSUUrdfjRRxoewF6) | [![v2 home: the full portal with search, services and returned applications](docs/screenshots/v2/00-cover.jpg)](https://claude.ai/artifact/J3cQUkPCgLdmcFVxfrvaKR) |
+| **Open it** | [**Live demo**](https://claude.ai/artifact/QBukw9DSUUrdfjRRxoewF6) | [**Live demo**](https://claude.ai/artifact/J3cQUkPCgLdmcFVxfrvaKR) |
+| **What it is** | The first demo: Sudhaar on its own | The current demo: Sudhaar as a feature inside a full Aaple Sarkar portal |
+| **Opens on** | A list of returned applications | The portal's home page: search, services, apply, track, my applications |
+| **Where Sudhaar appears** | Under the officer's remark | Inside the returned application, on the document the officer flagged |
+| **Best for seeing** | Any remark you type, and rules drafted from repeated answers | The whole route, from applying to resubmitting |
+| **What to try** | [v1 guide](demos/v1-sudhaar/README.md) | [v2 guide](demos/v2-aaple-sarkar/README.md) |
+| **Offline file** | [`Sudhaar-v1.html`](demos/v1-sudhaar/Sudhaar-v1.html) | [`Sudhaar-v2-in-Aaple-Sarkar.html`](demos/v2-aaple-sarkar/Sudhaar-v2-in-Aaple-Sarkar.html) |
+| **Status** | Kept as it was (build 4.3) | Current (build 5.6) |
 
-| File | What it shows |
-|---|---|
-| [`prototype/Sudhaar-in-Aaple-Sarkar.html`](prototype/Sudhaar-in-Aaple-Sarkar.html) | **The current one (5.5).** The Aaple Sarkar portal in our own design: search, services, apply, track, my applications. Sudhaar opens inside a returned application, on the document the officer flagged |
-| [`prototype/Sudhaar-prototype.html`](prototype/Sudhaar-prototype.html) | The earlier version (4.3), kept as it was. It opens on the list of applications |
-
-Download either file and double-click it. Each is one file, works offline in a current browser, and needs no installation or account.
-
-## What to try in the portal
-
-Three made-up applications are waiting when it opens. No number or remark has to be typed. Use made-up details, not a real person's. *Viewing as*, at the top left, switches between the citizen, Seva Kendra, tehsil office and review team, and shows the citizen and the office side by side.
-
-**IC-104, the remark leaves the next step out**
-1. Press *View correction*. The file opens with the officer's words on the income proof and Sudhaar under them.
-2. Say how your copy looks, if you want to. The question changes to match. Press *Send question*.
-3. As the tehsil office, pick *The same document, showing the full page* and send it.
-4. Back in the file, press *Correct this document*, choose the example page, check it, confirm and resubmit. The receipt says it is not an approval.
-
-**IC-105, wrong advice on purpose**
-1. Compare the suggestion with the officer's words and press *This looks wrong*.
-2. In *Revenue review*, *Reports*: start the review, disable the advice, then reply to the applicant.
-3. Open IC-105 again. The wrong suggestion is withdrawn and the correct next step is there. Correct it and resubmit.
-
-**IC-106, a standard code:** the approved instruction appears at once. No AI is used.
-
-**The whole route:** *Services*, *Income certificate*, *Apply*, *Fill with made-up details*. The tehsil office can accept the application or return it with a remark on any part of it.
-
-## What to try in the earlier version
-
-**One full round, on one screen:** press *Side by side*. The applicant's phone is on the left and the staff screen on the right.
-
-1. On the phone, open **IC-103**. The officer's remark is already on the application, and Sudhaar opens under it.
-2. Sudhaar writes one short question and lists three things that may be true of the document. Tick one, and the question is rewritten around it. Send it.
-3. The question arrives on the staff screen. Type a rough reply such as `old proof` and see the warning. Then pick *A different or extra document* and name it. The AI words the message from that choice, and the officer can change it. Send it. The answer appears on the phone.
-4. Attach a photo and answer the five questions about it, then confirm and resubmit. The office can return it again, or accept it at each desk until the certificate is issued.
-
-**A repeated answer becomes a rule:** when officers give the same answer to one remark at least six times, *Review team* can draft a rule from it. To see this, add and answer six applications with the remark `not clear view.` Draft a rule from it, run the tests, name the order it rests on and approve it. The next applicant with that remark sees the instruction without asking.
-
-**Any other remark:** press *Add an application* under the list. The rest of a common remark shows faintly as you type, and Tab or a tap accepts it. The answer opens beside it.
-
-| Try this remark | What happens |
-|---|---|
-| Page is cut off. Send the full page. | The words are explained, and a current rule must support the correction |
-| C01: Unreadable scan | The fixed instruction for that code appears. AI is not used |
-| Talathi report pending | The question asks who has to arrange the report |
-| Bottom of 7/12 cut and not signed by talathi | Two problems, so one short question for each |
-| नाव जुळत नाही. | The question asks where the name does not match |
-
-**Reading in the other language:** every application has a small *English | मराठी* switch. It changes the remark, question and replies for the person reading, in the office, the review team, the Seva Kendra and on the applicant's side. The original wording stays underneath.
-
-*How it decides* shows each step for any remark, including what the AI took it to be about.
-
-| Section | What it covers |
-|---|---|
-| Applicant | A remark box that completes common remarks, an answer that opens beside it, checks before asking, question, correction, photo check, dates, history, one-page slip, and help with documents, fee, time limit and appeals |
-| Seva Kendra | An operator helps on a shared computer: permission, reading aloud, SMS choice, slip, clearing the screen |
-| Tehsil office | Work queue with search and filters, help with wording a reply, a view of what the applicant will see, and undo |
-| Review team | Which remarks cause the most questions, rules drafted from repeated answers, reports of wrong advice, failed checks and tests. English only |
-| Side by side | The applicant's phone and a staff screen together |
-
-*Text size*, at the top right, also has a stronger contrast setting. *Listen* reads a remark aloud on devices that have a voice for that language.
-
-### Example applications in the earlier version
-
-Three made-up cases. *Remove the examples*, at the foot of every page, takes them out.
-
-| Application | What it shows |
-|---|---|
-| IC-103 | An unclear remark |
-| IC-118 | A Marathi remark and question waiting at the tehsil office, for the language switch and the reply form |
-| IC-105 | Wrong advice. Press *This looks wrong*, then open **Review team**, *Reports*, and work through the steps |
-
-In IC-105 one safety check is switched off on purpose. The same examples open at a Seva Kendra. For an expired rule, type `C07: Attachment needs correction`. *Clear what I entered* returns to the start. So does reloading the page.
+New here? Start with v2. To use a demo offline, download its file and double-click it. Each is one file, works in a current browser, and needs no installation or account.
 
 ## The AI
 
@@ -150,8 +89,11 @@ The process, desks, documents, fee, time limit and appeal steps come from [publi
 ## How it is built
 
 ```
-prototype/   The built prototype, ready to open
+demos/       The two built demos, each with its own guide
+  v1-sudhaar/       Sudhaar on its own
+  v2-aaple-sarkar/  Sudhaar inside the Aaple Sarkar portal
 app/         Source code (React, TypeScript, Vite)
+  src/portal/    The v2 portal around Sudhaar
   src/engine/    Rules, checks, repeated answers, and the 60 rule tests
   src/translate/ English and Marathi word list, translations and remark completion
   src/reader/    The two models: kinds, details to ask, questions, wording help and trained weights
@@ -172,12 +114,15 @@ You need Node.js 22.12 or later.
 ```bash
 cd app
 npm ci
-npm run dev        # open the address it prints
-npm run build      # writes one file, app/dist/index.html
-npm test           # 216 engine, reader, translation and workflow tests
+npm run dev           # v1 at the address it prints, v2 at /portal.html
+npm run build         # v1 screens: app/dist/index.html
+npm run build:portal  # v2: app/dist-portal/portal.html
+npm test              # 266 engine, reader, translation, portal and workflow tests
 ```
 
-`npm run test:regressions` and `npm run test:ui` click through the built page and need Google Chrome.
+Both demos share the code in `app/`, which has moved on since v1 was finished. Building v1 today gives its screens with the newer shared code, so the file in `demos/v1-sudhaar/` is the original.
+
+`npm run test:regressions` and `npm run test:ui` click through the v1 build, and `npm run test:portal` through the v2 build. They need Google Chrome.
 
 ## Known limitations
 

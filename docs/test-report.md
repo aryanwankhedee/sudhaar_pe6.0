@@ -1,6 +1,8 @@
 # Product and safety test report
 
-Prototype version 4.3.0, tested on 27 December 2026.
+The two [demos](../README.md#two-demos) are named v1 (Sudhaar on its own, build 4.3) and v2 (Sudhaar in Aaple Sarkar, builds 5.0 onwards). The version numbers in this report are build numbers.
+
+Build 4.3.0 was tested on 27 December 2026.
 
 ## Version 5.5, the portal
 
