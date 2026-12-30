@@ -8,3 +8,7 @@ screenshots/
 Thumbs.db
 .idea/
 .vscode/
+# Copied in by site/build.sh
+site/v1/
+site/v2/
+site/img/

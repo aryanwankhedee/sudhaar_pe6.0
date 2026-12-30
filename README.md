@@ -92,6 +92,7 @@ The process, desks, documents, fee, time limit and appeal steps come from [publi
 demos/       The two built demos, each with its own guide
   v1-sudhaar/       Sudhaar on its own
   v2-aaple-sarkar/  Sudhaar inside the Aaple Sarkar portal
+site/        The page for choosing a demo, and the script that prepares the hosted site
 app/         Source code (React, TypeScript, Vite)
   src/portal/    The v2 portal around Sudhaar
   src/engine/    Rules, checks, repeated answers, and the 60 rule tests
@@ -123,6 +124,10 @@ npm test              # 266 engine, reader, translation, portal and workflow tes
 Both demos share the code in `app/`, which has moved on since v1 was finished. Building v1 today gives its screens with the newer shared code, so the file in `demos/v1-sudhaar/` is the original.
 
 `npm run test:regressions` and `npm run test:ui` click through the v1 build, and `npm run test:portal` through the v2 build. They need Google Chrome.
+
+### Host it
+
+`netlify.toml` sets up [Netlify](https://www.netlify.com): import this repository there and deploy, with no settings to change. The site has a page to choose a demo at `/`, v1 at `/v1` and v2 at `/v2`, and it updates whenever `main` changes. To see it on your own computer, run `sh site/build.sh`, then `npx serve site`.
 
 ## Known limitations
 

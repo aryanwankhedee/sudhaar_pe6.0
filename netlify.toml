@@ -1,0 +1,4 @@
+# Hosts the two demos: / to choose, /v1 and /v2.
+[build]
+  command = "sh site/build.sh"
+  publish = "site"
