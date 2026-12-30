@@ -71,8 +71,8 @@ function Detail({ r, draft }: { r: RemarkReport; draft?: Rule }) {
       {r.verdict === 'more' && <p className="fine">A rule can be drafted after {NEEDED} answers, if at least 9 in 10 agree.</p>}
       {draft && (
         <ol className="workflow">
-          <li className="done"><b>1</b><div><strong>Draft the rule</strong><small>Portal staff, done</small><div className="body"><p className="follow"><small>{draft.id}, for the exact remark “{draft.origin!.remark}”</small>{draft.instruction.en}</p></div></div></li>
-          <li className={draft.tried?.passed ? 'done' : 'now'}><b>2</b><div><strong>Test it</strong><small>Portal staff{draft.tried?.passed && ', done'}</small>
+          <li className="done"><b>1</b><div><strong>Draft the rule</strong><small>Dev team, done</small><div className="body"><p className="follow"><small>{draft.id}, for the exact remark “{draft.origin!.remark}”</small>{draft.instruction.en}</p></div></div></li>
+          <li className={draft.tried?.passed ? 'done' : 'now'}><b>2</b><div><strong>Test it</strong><small>Dev team{draft.tried?.passed && ', done'}</small>
             <div className="body">{draft.tried ? <p>{draft.tried.ok} of {draft.tried.of} rule tests passed. The remark {draft.tried.own ? 'now leads to this instruction' : 'does not reach this instruction'}.</p> : <><p>Runs the 60 rule tests with this rule switched on, then the remark itself.</p><Btn id="try-rule" onClick={() => go({ t: 'tryRule', id: draft.id })}>Run the tests</Btn></>}</div></div></li>
           <li className={draft.tried?.passed ? 'now' : ''}><b>3</b><div><strong>Approve it</strong><small>Revenue approver</small>
             {draft.tried?.passed && <div className="body fix"><label htmlFor="rule-source">Order or circular this instruction rests on</label><input id="rule-source" maxLength={80} value={source} onChange={e => setSource(e.target.value)} /><p className="fine">Repeated answers are not an authority. Without a source the rule stays off.</p>

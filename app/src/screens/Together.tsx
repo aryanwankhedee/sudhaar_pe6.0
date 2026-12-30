@@ -19,7 +19,7 @@ export function Together({ phone }: { phone: ReactNode }) {
         <div className="label">
           <div className="switch" role="group" aria-label={t('Staff screen', 'कर्मचाऱ्यांची स्क्रीन')}>
             <button type="button" id="side-office" aria-pressed={side === 'office'} onClick={() => setSide('office')}>{t('Tehsil office', 'तहसील कार्यालय')}</button>
-            <button type="button" id="side-console" aria-pressed={side === 'console'} onClick={() => setSide('console')}>{t('Review team', 'तपासणी पथक')}</button>
+            <button type="button" id="side-console" aria-pressed={side === 'console'} onClick={() => setSide('console')}>{t('Revenue review team', 'महसूल तपासणी पथक')}</button>
           </div>
           <LangSwitch value={s.panes.staff.lang} onChange={lang => go({ t: 'pane', pane: 'staff', a: { t: 'lang', lang } })} label={t('Language of the staff screen', 'कर्मचाऱ्यांच्या स्क्रीनची भाषा')} />
         </div>

@@ -31,8 +31,8 @@ export function Console() {
     <div className="console">
       <div className="band"><div className="wrap wide marked">
         <SudhaarLogo />
-        <h1>Review team</h1>
-        <p className="lead">For portal and Revenue staff. {stale} expired {stale === 1 ? 'rule' : 'rules'}, {off} switched off.</p>
+        <h1>Revenue review team</h1>
+        <p className="lead">For Revenue reviewers and the dev team. {stale} expired {stale === 1 ? 'rule' : 'rules'}, {off} switched off.</p>
         <div className="tabs" role="tablist">
           {tabs.map(([k, v]) => <button type="button" role="tab" id={`tab-${k}`} aria-selected={tab === k} key={k} onClick={() => setTab(k)}>{v}</button>)}
         </div>
@@ -66,10 +66,10 @@ function IncidentCard({ i }: { i: Incident }) {
   const at = stages.indexOf(i.status)
   const steps = [
     { who: 'Revenue reviewer', name: 'Start the review', body: <Btn id="i-review" onClick={act('review')}>Mark as under review</Btn> },
-    { who: 'Portal staff', name: 'Disable the affected advice', body: <><p>{i.ruleId} v{i.ruleVersion} stops appearing for every citizen at once.</p><Btn icon="off" id="i-disable" kind="danger" onClick={act('disable')}>Disable this advice</Btn></> },
-    { who: 'Portal staff', name: 'Alert affected applicants', body: <><p>{affected.length} cases saw this version: {affected.join(', ')}.</p><p className="sms">“There is an update on your application. Sign in to view it.”</p><Btn icon="sms" id="i-alert" onClick={act('alert')}>Send the neutral alert</Btn></> },
-    { who: 'Revenue staff', name: 'Correct the rule entry', body: <CorrectForm i={i} seeded={seeded} /> },
-    { who: 'Portal staff', name: 'Retest', body: (
+    { who: 'Dev team', name: 'Disable the affected advice', body: <><p>{i.ruleId} v{i.ruleVersion} stops appearing for every citizen at once.</p><Btn icon="off" id="i-disable" kind="danger" onClick={act('disable')}>Disable this advice</Btn></> },
+    { who: 'Dev team', name: 'Alert affected applicants', body: <><p>{affected.length} cases saw this version: {affected.join(', ')}.</p><p className="sms">“There is an update on your application. Sign in to view it.”</p><Btn icon="sms" id="i-alert" onClick={act('alert')}>Send the neutral alert</Btn></> },
+    { who: 'Revenue review team', name: 'Correct the rule entry', body: <CorrectForm i={i} seeded={seeded} /> },
+    { who: 'Dev team', name: 'Retest', body: (
       <>
         <p>{i.corrective}</p>
         {i.retest && !i.retest.passed && (
@@ -180,10 +180,10 @@ function Rules() {
 
 function Failed() {
   const { s, do: go } = useStore()
-  if (!s.failedChecks.length) return <section className="empty"><h2>No failed checks yet</h2><p>When Sudhaar withholds a suggestion, the reason is logged here and the portal team is alerted.</p>{s.cases.expired && <Btn onClick={() => go({ t: 'scenario', id: 'expired' })}>Open example IC-104</Btn>}</section>
+  if (!s.failedChecks.length) return <section className="empty"><h2>No failed checks yet</h2><p>When Sudhaar withholds a suggestion, the reason is logged here and the dev team is alerted.</p>{s.cases.expired && <Btn onClick={() => go({ t: 'scenario', id: 'expired' })}>Open example IC-104</Btn>}</section>
   return (
     <div className="stack">
-      <Notice tone="amber" title={`Portal team alerted: ${s.failedChecks.length} suggestion${s.failedChecks.length > 1 ? 's' : ''} withheld`}><p>Each applicant kept the original remark and the usual correction route.</p></Notice>
+      <Notice tone="amber" title={`Dev team alerted: ${s.failedChecks.length} suggestion${s.failedChecks.length > 1 ? 's' : ''} withheld`}><p>Each applicant kept the original remark and the usual correction route.</p></Notice>
       <div className="scroll"><table><thead><tr><th>Time</th><th>Case</th><th>Rule</th><th>Reason shown to the applicant</th></tr></thead>
         <tbody>{s.failedChecks.map(f => <tr key={f.key}><td>{f.at}</td><td>{f.caseRef}</td><td>{f.rule}</td><td>{f.reason}</td></tr>)}</tbody></table></div>
     </div>

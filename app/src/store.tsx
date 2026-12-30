@@ -408,12 +408,12 @@ function step(s: State, a: Action): State {
       const i = s.incidents.find(x => x.ref === a.ref)!
       if (a.do === 'review' && i.status === 'reported') return setIncident(i.ref, { status: 'review' }, 'Revenue reviewer', 'Started the review')
       if (a.do === 'escalate' && !i.escalated) return setIncident(i.ref, { escalated: true }, 'Revenue reviewer', 'Sent to the supervisor as urgent')
-      if (a.do === 'disable' && i.status === 'review') return setIncident(i.ref, { status: 'disabled' }, 'Portal staff', `Disabled ${i.ruleId} v${i.ruleVersion} for every citizen`, s.rules.map(r => (r.id === i.ruleId && r.version === i.ruleVersion && r.status === 'active' ? { ...r, status: 'disabled' as const } : r)))
+      if (a.do === 'disable' && i.status === 'review') return setIncident(i.ref, { status: 'disabled' }, 'Dev team', `Disabled ${i.ruleId} v${i.ruleVersion} for every citizen`, s.rules.map(r => (r.id === i.ruleId && r.version === i.ruleVersion && r.status === 'active' ? { ...r, status: 'disabled' as const } : r)))
       if (a.do === 'alert' && i.status === 'disabled') {
         const seen = s.exposures.filter(e => e.ruleId === i.ruleId && e.version === i.ruleVersion)
         const cases = { ...s.cases }
         for (const e of seen) cases[e.caseId] = { ...cases[e.caseId], alerted: 'withdrawn', timeline: [...cases[e.caseId].timeline, ev('staff', 'Alert received: a suggestion was withdrawn', 'सूचना मागे घेतल्याचा संदेश आला')] }
-        return { ...setIncident(i.ref, { status: 'alerted' }, 'Portal staff', `Alerted ${seen.length + others(s).length} affected cases with a neutral message`), cases }
+        return { ...setIncident(i.ref, { status: 'alerted' }, 'Dev team', `Alerted ${seen.length + others(s).length} affected cases with a neutral message`), cases }
       }
       if (a.do === 'retest' && i.status === 'corrected') {
         const draft = s.rules.find(r => r.id === i.ruleId && r.version === i.fixVersion)!
@@ -421,7 +421,7 @@ function step(s: State, a: Action): State {
         const incidentCheck = checkVersion(s, i, draft)
         const passed = ok === suite.length && incidentCheck
         return setIncident(i.ref, { status: passed ? 'retested' : 'corrected', retest: { version: draft.version, passed, suite: `${ok} of ${suite.length}`, incidentCheck } },
-          'Portal staff', passed ? `Retest passed for v${draft.version}` : `Retest failed for v${draft.version}. The entry needs another correction`)
+          'Dev team', passed ? `Retest passed for v${draft.version}` : `Retest failed for v${draft.version}. The entry needs another correction`)
       }
       if (a.do === 'approve' && i.status === 'retested' && i.retest?.passed) {
         const v = i.retest.version // only the version that passed, never a later draft
@@ -447,7 +447,7 @@ function step(s: State, a: Action): State {
       const text = a.choice === 'ask' ? 'Replaced the instruction. This remark now leads to a question for the officer.'
         : a.choice === 'keep' ? 'Updated the source date and kept the old wording.' : 'Confirmed the instruction and reissued it with a rechecked source.'
       const rules = [...s.rules.map(r => (r.id === i.ruleId && r.version === i.fixVersion ? { ...r, status: 'superseded' as const } : r)), next]
-      return setIncident(i.ref, { status: 'corrected', corrective: `v${version}: ${text}`, fixVersion: version, retest: undefined }, 'Revenue staff', `${text} Version ${version} is waiting for a retest`, rules)
+      return setIncident(i.ref, { status: 'corrected', corrective: `v${version}: ${text}`, fixVersion: version, retest: undefined }, 'Revenue review team', `${text} Version ${version} is waiting for a retest`, rules)
     }
   }
 }

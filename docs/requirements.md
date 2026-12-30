@@ -9,14 +9,14 @@ This maps the Round 1 deck and the Round 2 brief to the prototype. Page numbers 
 | Known code uses an approved rule without AI | Deck p. 4 | Remark "C01: Unreadable scan" |
 | AI quotes and explains clear text, checked against the rules | Deck p. 4 | Any clear remark |
 | Unclear remark leads to an editable question, sent by the applicant | Deck p. 4 | Any vague remark, or example IC-103 |
-| Advice is withheld and logged if a rule fails a check | Deck p. 4 | Remark "C07: Attachment needs correction", then Review team |
+| Advice is withheld and logged if a rule fails a check | Deck p. 4 | Remark "C07: Attachment needs correction", then Revenue review team |
 | Nothing is submitted automatically | Deck p. 4 | Every correction screen |
 | English and Marathi | Deck pp. 3–4 | Language switch |
 | Assisted access with permission and reading aloud | Deck p. 3 | Seva Kendra |
 | Private, optional SMS for a basic phone | Deck p. 3 | Seva Kendra, step 3 |
 | Outage time kept apart from correction time | Deck p. 3 | Seva Kendra, session bar |
-| Applicant can challenge wrong AI advice and recover | Deck p. 7, brief p. 2 | Example IC-105, then Review team |
-| Revenue staff correct, retest and approve | Deck p. 7 | Review team |
+| Applicant can challenge wrong AI advice and recover | Deck p. 7, brief p. 2 | Example IC-105, then Revenue review team |
+| Revenue review team correct, retest and approve | Deck p. 7 | Revenue review team |
 | The department keeps authority over approval | Deck p. 4, brief p. 1 | Receipt, and the tehsil office section |
 
 ## Added for a complete service

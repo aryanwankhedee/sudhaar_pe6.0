@@ -12,7 +12,7 @@ import { word } from '../reader/wording'
 import { scopeOf } from '../reader/scope'
 import { TODAY } from '../engine/rules'
 import { phrase } from '../engine/validate'
-import { CHECKLIST } from '../service'
+import { papersFor } from '../formValues'
 import { both, langOf, read } from '../translate'
 import { Btn, Officer, ReadIn, nextStep, usePart, useRead } from '../ui'
 import { FileView, Sent } from '../flows'
@@ -149,21 +149,21 @@ const PICK_ICON: Record<Pick | 'own', IconName> = { readable: 'eye', full: 'page
 function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Application; /** A remark rather than an answer: common wordings are completed while typing. */ remark?: boolean; part?: ReactNode; title: string; button: string; send: (r: Reply) => void; cancel?: () => void }) {
   const { s } = useStore(), t = useT()
   const [choice, setChoice] = useState<Pick | 'own' >()
-  const [detail, setDetail] = useState(''), [own, setOwn] = useState(''), box = useRef<HTMLElement>(null)
+  const [paper, setPaper] = useState(''), [detail, setDetail] = useState(''), [own, setOwn] = useState(''), box = useRef<HTMLElement>(null)
   // The wording is drafted from what the officer picked. Once they change it, it is theirs.
   const [edit, setEdit] = useState<string>(), [rough, setRough] = useState('')
-  useEffect(() => { setDetail(''); setEdit(undefined) }, [choice])
-  const known = CHECKLIST[c.field]?.items ?? []
+  useEffect(() => { setDetail(''); setPaper(''); setEdit(undefined) }, [choice])
+  const papers = papersFor(c.field), listed = papers.flatMap(([f, items]) => items.map(l => ({ key: `${f}/${l.en}`, l }))).find(x => x.key === paper)?.l, typed = choice !== 'document' || paper === 'other'
   const names: Record<Pick, string> = {
     readable: t('The same document, a copy that can be read', 'तेच कागदपत्र, वाचता येईल अशी प्रत'), full: t('The same document, showing the full page', 'तेच कागदपत्र, पूर्ण पान दिसेल असे'),
     signed: t('The same self-declaration, signed', 'तेच स्वघोषणापत्र, सही करून'), document: t('A different or extra document', 'वेगळे किंवा आणखी एक कागदपत्र'),
     entry: t('A correction to an entry in the form', 'अर्जातील एका नोंदीची दुरुस्ती'), visit: t('A visit to the office', 'कार्यालयात भेट'), wait: t('Nothing. The office will handle it', 'काहीही नाही. कार्यालय पाहून घेईल'),
   }
   const ask: Partial<Record<string, string>> = {
-    document: t('Exact name of the document', 'कागदपत्राचे नेमके नाव'), entry: t('Which entry, and what is wrong with it?', 'कोणती नोंद आणि त्यात काय चूक आहे?'),
+    document: t('Name of the document', 'कागदपत्राचे नाव'), entry: t('Which entry, and what is wrong with it?', 'कोणती नोंद आणि त्यात काय चूक आहे?'),
     visit: t('What should the applicant bring?', 'अर्जदाराने काय आणावे?'), wait: t('What the office is doing', 'कार्यालय काय करत आहे'),
   }
-  const d = detail.trim(), named: L = known.find(k => k.en === d || k.mr === d) ?? both(d), needs = !!choice && !!ask[choice]
+  const d = typed ? detail.trim() : listed?.[s.lang] ?? '', named: L = !typed && listed ? listed : both(d), needs = !!choice && !!ask[choice]
   const drafted = choice && choice !== 'own' && !(needs && !d) ? word(choice, named, rough || c.remark.text, c.field, s.lang === 'mr', c.attached) : undefined
   const said: Reply | undefined = !choice || (needs && !d) ? undefined
     : choice === 'own' ? (own.trim() ? { text: asOfficerText(own) } : undefined)
@@ -179,9 +179,9 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
   const points: [boolean, string][] = score ? [[score.which, t('Names the paper or entry', 'कागद किंवा नोंद सांगते')], [score.wrong, t('Says what is wrong with it', 'काय चूक आहे ते सांगते')], [score.todo, t('Says what to do', 'काय करायचे ते सांगते')]] : []
   const vague = !full && (seen?.kind === 'ask' || seen?.kind === 'withheld')
   const scope = vague && said ? scopeOf(said.text.text, c.field) : undefined
-  // Part of the way there: say only what is still missing, so one more line finishes it.
+  // Part of the way there: say only what is still missing, so the officer knows what to add.
   const have = score ? [score.which, score.wrong, score.todo].filter(Boolean).length : 0
-  const missing = !score ? [] : [!score.which && t('which paper or entry', 'कोणता कागद किंवा नोंद'), !score.wrong && t('what is wrong with it', 'काय चूक आहे'), !score.todo && t('what they should do', 'त्यांनी काय करायचे')].filter(Boolean)
+  const missing = !score ? [] : [!score.which && t('Say which paper or entry', 'कोणता कागद किंवा नोंद ते सांगा'), !score.wrong && t('Say what is wrong with it', 'काय चूक आहे ते सांगा'), !score.todo && t('Say what they should do', 'त्यांनी काय करायचे ते सांगा')].filter(x => x !== false)
   const mixed = scope?.kind === 'elsewhere' || scope?.kind === 'unclear'
   const able = full && {
     document: t('They can send the corrected document straight away.', 'ते दुरुस्त कागदपत्र लगेच पाठवू शकतील.'), entry: t('They can correct the entry straight away.', 'ते नोंद लगेच दुरुस्त करू शकतील.'),
@@ -198,9 +198,18 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
         </fieldset>
         {needs && (
           <div className="fix">
-            <label htmlFor="r-detail">{ask[choice!]}</label>
-            <input id="r-detail" maxLength={120} value={detail} onChange={e => setDetail(e.target.value)} list={choice === 'document' && known.length ? 'known' : undefined} />
-            {choice === 'document' && known.length > 0 && <datalist id="known">{known.map(k => <option key={k.en} value={k[s.lang]} />)}</datalist>}
+            {choice === 'document' && <>
+              <label htmlFor="r-paper">{t('Which document?', 'कोणते कागदपत्र?')}</label>
+              <select id="r-paper" value={paper} onChange={e => { setPaper(e.target.value); setEdit(undefined); if (e.target.value === 'other') setTimeout(() => document.getElementById('r-detail')?.focus()) }}>
+                <option value="" disabled>{t('Choose a document', 'कागदपत्र निवडा')}</option>
+                {papers.map(([f, items]) => <optgroup key={f} label={FIELDS[f][s.lang]}>{items.map(l => <option key={l.en} value={`${f}/${l.en}`}>{l[s.lang]}</option>)}</optgroup>)}
+                <option value="other">{t('Others', 'इतर')}</option>
+              </select>
+            </>}
+            {typed && <>
+              <label htmlFor="r-detail">{ask[choice!]}</label>
+              <input id="r-detail" maxLength={120} value={detail} onChange={e => setDetail(e.target.value)} />
+            </>}
           </div>
         )}
         {choice === 'own' && (
@@ -225,7 +234,7 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
       <aside className={`mirror ${out ? '' : 'blank'}`} aria-live="polite">
         <small>{vague || full ? t('How clear it is', 'संदेश किती स्पष्ट आहे') : t('What the applicant will see', 'अर्जदाराला असे दिसेल')}</small>
         {out && step ? able ? <div id="clear"><strong>{t('They will know what to do', 'काय करायचे ते त्यांना समजेल')}</strong><p>{able}</p><p className="fine">“{out.text.text}”</p></div> : (vague
-          ? have > 0 && !mixed && !held && missing.length > 0 ? <div id="almost"><strong>{have === 2 ? t('Almost there', 'जवळपास झाले') : t('Good start', 'चांगली सुरुवात')}</strong><p>{t(`Add ${missing.join(' and ')}.`, `हेही लिहा: ${missing.join(' आणि ')}.`)}</p><p className="fine">{t('Then they can correct it without asking.', 'मग त्यांना न विचारता दुरुस्ती करता येईल.')}</p></div>
+          ? have > 0 && !mixed && !held && missing.length > 0 ? <div id="almost"><strong>{t('Changes still required', 'अजून हे बदल हवेत')}</strong><ul className="plain">{missing.map(m => <li key={m}>{m}</li>)}</ul></div>
           : <div id="vague"><strong>{held ? t('This instruction is on hold', 'ही सूचना सध्या थांबवली आहे') : mixed ? t('Check which document you mean', 'कोणते कागदपत्र ते पुन्हा पाहा') : t('They will have to ask again', 'त्यांना पुन्हा विचारावे लागेल')}</strong><p>{scope?.kind === 'elsewhere' ? t(`Your words are about another part: ${FIELDS[scope.field].en}. This one is ${FIELDS[c.field].en}.`, `तुमचे शब्द दुसऱ्या भागाबद्दल आहेत: ${FIELDS[scope.field].mr}. हा भाग: ${FIELDS[c.field].mr}.`) : scope?.kind === 'unclear' ? t('It is not clear which document needs a change.', 'कोणत्या कागदपत्रात बदल हवा ते स्पष्ट नाही.') : held ? FAIL_REASON[held][s.lang] : seen!.kind === 'ask' ? seen!.missing[s.lang] : t('No approved instruction matches it.', 'याच्याशी जुळणारी मंजूर सूचना नाही.')}</p>{!mixed && !held && <p className="fine">{t('Pick what they should do from the list. AI will finish the message from your words.', 'त्यांनी काय करायचे ते यादीतून निवडा. तुमच्या शब्दांवरून AI संदेश पूर्ण करेल.')}</p>}</div>
           : <div id="clear"><strong>{step.title}</strong>{step.more && <p>{step.more}</p>}<p className="fine">“{out.text.text}”</p></div>)
           : <p className="fine">{t('Pick or write a reply to see it here.', 'उत्तर निवडा किंवा लिहा. ते इथे दिसेल.')}</p>}

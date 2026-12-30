@@ -89,10 +89,18 @@ await Promise.all([
   test('An officer’s own words: part of the way says what is missing, complete words let the applicant act', async h => {
     const write = async v => { await h.p.$eval('#r-words', e => e.select()); await h.p.type('#r-words', v); await wait() }
     await h.add('T-11', 'Not proper'); await h.id('#to-ask'); await h.ask(); await h.go('office'); await h.id('[data-queue=own-1]'); await h.id('#r-own')
-    await write('The salary slip'); ok(await h.has('#almost') && !(await h.has('#vague')), 'one of three'); ok((await h.text()).includes('what is wrong with it and what they should do'), 'missing parts not named')
-    await write('The salary slip is older than six months.'); ok((await h.text()).includes('Add what they should do.'), 'two of three')
+    await write('The salary slip'); const one = await h.text(); ok(await h.has('#almost') && !(await h.has('#vague')), 'one of three'); ok(['Changes still required', 'Say what is wrong with it', 'Say what they should do'].every(x => one.includes(x)), 'missing parts not named')
+    await write('The salary slip is older than six months.'); ok((await h.text()).includes('Say what they should do') && !(await h.text()).includes('Say what is wrong with it'), 'two of three')
     await write('The salary slip is older than six months. Upload the slip for last month.'); ok(await h.has('#clear') && !(await h.has('#vague')) && !(await h.has('#almost')), 'complete words flagged')
     await h.id('#send-reply'); await h.open('own-1'); ok((await h.text()).includes('Do what the officer asked'), 'applicant told to ask again'); await h.id('#to-correct'); ok(await h.has('#choose-file'), 'cannot attach')
+  }),
+  test('Document dropdown: every group, Others last with a box to type in, and the applicant gets the one chosen', async h => {
+    await h.add('T-12', 'Not proper'); await h.id('#to-ask'); await h.ask(); await h.go('office'); await h.id('[data-queue=own-1]'); await h.id('#r-document')
+    const list = await h.p.$eval('#r-paper', e => ({ groups: e.querySelectorAll('optgroup').length, last: e.options[e.options.length - 1].text, n: e.options.length })); ok(list.groups === 5 && list.last === 'Others' && list.n > 30, JSON.stringify(list))
+    ok(!(await h.has('#r-detail')), 'typing box shown early'); ok(await h.p.$eval('#send-reply', e => e.disabled), 'can send without a document')
+    await h.p.select('#r-paper', 'other'); await wait(); ok(await h.has('#r-detail') && await h.p.$eval('#send-reply', e => e.disabled), 'Others needs a name'); await h.p.type('#r-detail', 'Pension book'); await wait(); ok((await h.text()).includes('Attach: Pension book'), 'typed name')
+    await h.p.select('#r-paper', 'income_proof/Form 16'); await wait(); ok(!(await h.has('#r-detail')) && (await h.text()).includes('Attach: Form 16'), 'listed name')
+    await h.id('#send-reply'); await h.open('own-1'); ok((await h.text()).includes('Attach this document: Form 16'), 'applicant not told')
   }),
   test('Typed text is shown as text, never as markup', async h => {
     await h.add('<img src=x onerror=1>', '<b id="boom">x</b> not clear'); ok(!(await h.has('#boom')) && (await h.text()).includes('<b id="boom">'), 'markup')

@@ -22,7 +22,7 @@ The applicant always makes the final choice, and only the Revenue Department dec
 | **Best for seeing** | Any remark you type, and rules drafted from repeated answers | The whole route, from applying to resubmitting |
 | **What to try** | [v1 guide](demos/v1-sudhaar/README.md) | [v2 guide](demos/v2-aaple-sarkar/README.md) |
 | **Offline file** | [`Sudhaar-v1.html`](demos/v1-sudhaar/Sudhaar-v1.html) | [`Sudhaar-v2-in-Aaple-Sarkar.html`](demos/v2-aaple-sarkar/Sudhaar-v2-in-Aaple-Sarkar.html) |
-| **Status** | Kept as it was (build 4.3) | Current (build 5.6) |
+| **Status** | Kept as it was (build 4.3) | Current (build 5.7) |
 
 New here? Start with v2. To use a demo offline, download its file and double-click it. Each is one file, works in a current browser, and needs no installation or account.
 
