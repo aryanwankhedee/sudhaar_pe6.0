@@ -59,7 +59,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
   await click('#to-slip'); await has('issued in an earlier year'); await shot('09-slip'); await open('TEST-0001')
   await click('#to-ask'); await shot('10-question'); await click('#send-question'); await click('#confirm-send'); await shot('11-waiting')
   await queue('TEST-0001'); await shot('12-office-question'); await click('#r-own'); await type('#r-words', 'Give proper proof'); await p.waitForSelector('#almost'); await shot('13-office-vague')
-  await click('#r-document'); await type('#r-detail', 'Form 16 for 2025-26'); await p.waitForSelector('#clear'); await shot('14-office-clear'); await click('#send-reply'); await shot('15-office-sent')
+  await click('#r-document'); await p.select('#r-paper', 'other'); await type('#r-detail', 'Form 16 for 2025-26'); await p.waitForSelector('#clear'); await shot('14-office-clear'); await click('#send-reply'); await shot('15-office-sent')
   await open('TEST-0001'); await has('Form 16 for 2025-26'); await shot('16-exact-answer')
   await click('#to-correct'); await shot('17-attach'); await attach(); await shot('18-photo-look'); await click('#look-yes'); await click('#look-no'); await click('#look-yes'); await click('#look-yes'); await click('#look-no'); await has('Take the photo again'); if (await p.$('#resubmit')) errs.push('could confirm a photo the applicant rejected'); await shot('19-photo-again')
   await text('Look again'); await looks(); await shot('20-photo-good'); await confirm(); await shot('21-resubmitted')
@@ -102,7 +102,7 @@ for (const [w, h, tag] of [[1366, 768, 'd'], [390, 844, 'm'], [360, 740, 's']].f
     await go('together'); await p.$eval('.phone-body [data-section], .phone-body .brand', e => e.click()); await wait(); await shot('64-together', false)
     const phone = s => click('.phone-body ' + s), staff = s => click('.monitor-body ' + s)
     await phone('#to-add'); await type('.phone-body #add-remark', 'Sign not present'); await type('.phone-body #add-ref', 'TEST-0005'); await phone('#add-go'); await phone('#to-ask'); await phone('#send-question'); await phone('#confirm-send')
-    await shot('65-together-sent', false); if (!(await p.$('.monitor-body #fresh'))) errs.push('the question did not arrive on the staff side'); await staff('#r-document'); await type('.monitor-body #r-detail', 'Form 16'); await staff('#send-reply'); await wait(300); if (!(await p.$eval('.phone-body', e => e.innerText)).includes('Form 16')) errs.push('the reply did not reach the phone'); await shot('66-together-reply', false)
+    await shot('65-together-sent', false); if (!(await p.$('.monitor-body #fresh'))) errs.push('the question did not arrive on the staff side'); await staff('#r-document'); await p.select('.monitor-body #r-paper', 'income_proof/Form 16'); await staff('#send-reply'); await wait(300); if (!(await p.$eval('.phone-body', e => e.innerText)).includes('Form 16')) errs.push('the reply did not reach the phone'); await shot('66-together-reply', false)
   }
   await go('home'); await click('#display'); await click('#size-130'); await click('#contrast'); await click('#display'); await shot('67-large-strong'); await go('office'); await shot('68-large-office', false); await go('home'); await text('TEST-0004'); await shot('69-large-application')
   await click('#reset'); if ((await p.$$('[data-case]')).length !== 3) errs.push('applications survived Clear'); await shot('70-cleared', false)

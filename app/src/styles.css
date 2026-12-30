@@ -190,7 +190,7 @@ html { scroll-padding-top: 40px } ::selection { background: var(--deep); color: 
 .sent { background: var(--tint); border-radius: 4px; padding: 16px 22px 18px } .sent header { display: flex; flex-wrap: wrap; gap: 0 14px; color: var(--muted) } .sent p { font-size: 21px; line-height: 1.4 }
 
 /* Files, photo check and entries */
-.fix { display: grid; gap: 6px; max-width: 540px } .fix input, .fix textarea { width: 100%; margin-bottom: 8px }
+.fix { display: grid; gap: 6px; max-width: 540px } .fix input, .fix select, .fix textarea { width: 100%; margin-bottom: 8px }
 .hidden-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none }
 .file { display: grid; gap: 8px } .file img { max-width: 100%; max-height: 320px; border: 1px solid var(--line); display: block } .file figcaption { overflow-wrap: anywhere } .file b { font-weight: 600 }
 .samples { display: grid } .sent-file { max-width: 260px }
