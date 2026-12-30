@@ -1,5 +1,5 @@
 import { Icon } from '../portal/Icon'
-import { SudhaarMark } from '../logo'
+import { SudhaarLogo, SudhaarMark } from '../logo'
 import { SMS_TEXT, outcomeFor, useStore, useT } from '../store'
 import type { Application, CaseId, L } from '../engine/types'
 import { deskName, directOf, isExample } from '../engine/cases'
@@ -202,7 +202,7 @@ export function Slip({ id, back }: { id: CaseId; back?: () => void }) {
         {!instruction && c.stage === 'returned' && <section className="do"><h2>{t('To ask at the office', 'कार्यालयात विचारा')}</h2><p>{o.kind === 'ask' ? (c.draft[s.lang] ?? draftFor(s, id)?.[s.lang]) : t('What exactly should be corrected?', 'नेमके काय दुरुस्त करायचे आहे?')}</p></section>}
         {(c.receipt || c.reviewRef) && <p>{[c.receipt, c.reviewRef].filter(Boolean).join(', ')}</p>}
         <section className="write"><h2>{t('For the office to write', 'कार्यालयाने लिहिण्यासाठी')}</h2><i /><i /><i /></section>
-        <p className="fine">{t('Made with Sudhaar, a proposal for Aaple Sarkar. This is not a government receipt or an approval.', 'आपले सरकारसाठी प्रस्तावित ‘सुधार’ द्वारे तयार केलेली. ही शासकीय पावती किंवा मंजुरी नाही.')}</p>
+        <div className="made"><SudhaarLogo /><p className="fine">{t('Made with Sudhaar, a proposal for Aaple Sarkar. This is not a government receipt or an approval.', 'आपले सरकारसाठी प्रस्तावित ‘सुधार’ द्वारे तयार केलेली. ही शासकीय पावती किंवा मंजुरी नाही.')}</p></div>
       </article>
     </div>
   )

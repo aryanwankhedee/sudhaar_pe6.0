@@ -346,3 +346,5 @@ table { border-collapse: collapse; width: 100%; font-size: 16.5px; line-height: 
   .btn .icon { transition: transform .18s } .btn:hover:not(:disabled) .i-send { transform: translate(3px, -3px) } .btn:hover .i-correct { transform: rotate(-9deg) } .btn:hover .i-plus { transform: rotate(90deg) } .btn:hover .i-camera, .btn:hover .i-ask, .btn:hover .i-check { transform: scale(1.12) } .btn:hover .i-back { transform: translateX(-3px) }
   .tick:has(input:checked) > .icon { animation: pop .3s ease-out } @keyframes pop { 40% { transform: scale(1.22) } }
 }
+.mirror > header { display: grid; justify-items: start; gap: 10px } .mirror > header .sudhaar-logo { width: 82px; height: 26px }
+.slip > .made { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px } .slip > .made p { flex: 1 1 260px; min-width: 0 }

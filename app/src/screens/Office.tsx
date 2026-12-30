@@ -1,5 +1,5 @@
 import { Icon, type IconName } from '../portal/Icon'
-import { Helped } from '../logo'
+import { Helped, SudhaarLogo } from '../logo'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FAIL_REASON, useStore, useT, withOffice } from '../store'
 import type { Application, CaseId, Field, L } from '../engine/types'
@@ -215,7 +215,7 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
         {choice === 'own' && (
           <div className="fix">
             <label htmlFor="r-words">{t('Your words to the applicant', 'अर्जदारासाठी तुमचे शब्द')}</label>
-            {remark ? <RemarkBox id="r-words" rows={2} value={own} invalid={false} write={setOwn} /> : <textarea id="r-words" rows={3} maxLength={600} value={own} onChange={e => setOwn(e.target.value)} />}
+            {remark ? <RemarkBox id="r-words" rows={2} value={own} invalid={false} write={setOwn} /> : <Helped><textarea id="r-words" rows={3} maxLength={600} value={own} onChange={e => setOwn(e.target.value)} /></Helped>}
             <ul className="ticks points" id="points">{points.map(([ok, l]) => <li key={l} className={ok ? 'pass' : 'todo'}>{l}<span className="hide">: {ok ? t('yes', 'हो') : t('not yet', 'अजून नाही')}</span></li>)}</ul>
           </div>
         )}
@@ -232,7 +232,7 @@ function ReplyForm({ c, remark, part, title, button, send, cancel }: { c: Applic
         </div>
       </div>
       <aside className={`mirror ${out ? '' : 'blank'}`} aria-live="polite">
-        <small>{vague || full ? t('How clear it is', 'संदेश किती स्पष्ट आहे') : t('What the applicant will see', 'अर्जदाराला असे दिसेल')}</small>
+        <header><SudhaarLogo /><small>{vague || full ? t('How clear it is', 'संदेश किती स्पष्ट आहे') : t('What the applicant will see', 'अर्जदाराला असे दिसेल')}</small></header>
         {out && step ? able ? <div id="clear"><strong>{t('They will know what to do', 'काय करायचे ते त्यांना समजेल')}</strong><p>{able}</p><p className="fine">“{out.text.text}”</p></div> : (vague
           ? have > 0 && !mixed && !held && missing.length > 0 ? <div id="almost"><strong>{t('Changes still required', 'अजून हे बदल हवेत')}</strong><ul className="plain">{missing.map(m => <li key={m}>{m}</li>)}</ul></div>
           : <div id="vague"><strong>{held ? t('This instruction is on hold', 'ही सूचना सध्या थांबवली आहे') : mixed ? t('Check which document you mean', 'कोणते कागदपत्र ते पुन्हा पाहा') : t('They will have to ask again', 'त्यांना पुन्हा विचारावे लागेल')}</strong><p>{scope?.kind === 'elsewhere' ? t(`Your words are about another part: ${FIELDS[scope.field].en}. This one is ${FIELDS[c.field].en}.`, `तुमचे शब्द दुसऱ्या भागाबद्दल आहेत: ${FIELDS[scope.field].mr}. हा भाग: ${FIELDS[c.field].mr}.`) : scope?.kind === 'unclear' ? t('It is not clear which document needs a change.', 'कोणत्या कागदपत्रात बदल हवा ते स्पष्ट नाही.') : held ? FAIL_REASON[held][s.lang] : seen!.kind === 'ask' ? seen!.missing[s.lang] : t('No approved instruction matches it.', 'याच्याशी जुळणारी मंजूर सूचना नाही.')}</p>{!mixed && !held && <p className="fine">{t('Pick what they should do from the list. AI will finish the message from your words.', 'त्यांनी काय करायचे ते यादीतून निवडा. तुमच्या शब्दांवरून AI संदेश पूर्ण करेल.')}</p>}</div>
